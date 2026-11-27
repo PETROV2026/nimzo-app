@@ -1,8 +1,7 @@
-import { formTitle } from '@nimzo/shared';
+import { formDefinitionCodes, formDefinitionFor, formTitle } from '@nimzo/shared';
 import { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { SelectField } from '@/components/select-field';
-import { definitionCodes, getDefinition } from '@/forms/definitions';
 import { FormRenderer } from '@/forms/form-renderer';
 import type { FormValues } from '@/forms/form-values';
 import { useServiceForms } from '@/service-forms/service-forms-db';
@@ -11,11 +10,11 @@ export default function FormPreviewScreen() {
   const forms = useServiceForms();
   const [code, setCode] = useState('work_order');
   const [values, setValues] = useState<FormValues>({});
-  const definition = getDefinition(code);
+  const definition = formDefinitionFor(code);
 
   const options = useMemo(() => {
     const titles = new Map(forms.map((form) => [form.code, formTitle(form)]));
-    return definitionCodes
+    return formDefinitionCodes
       .map((value) => ({ value, label: titles.get(value) ?? value }))
       .sort((a, b) => a.label.localeCompare(b.label, 'es'));
   }, [forms]);

@@ -5,6 +5,7 @@ export * from './database-errors';
 export * from './feedback';
 export * from './field-values';
 export * from './form-definition';
+export * from './form-registry';
 export * from './mexican-states';
 export * from './password';
 export * from './privacy-notice';

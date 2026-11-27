@@ -17,7 +17,7 @@ import {
   type ServiceTarget,
   useServiceTargetComplete,
 } from '@/components/service-forms/service-client-section';
-import { getDefinition } from '@/forms/definitions';
+import { formDefinitionCodes, formDefinitionFor } from '@nimzo/shared';
 import { FormRenderer } from '@/forms/form-renderer';
 import { type FormValues, hasAnswer, visibleValues } from '@/forms/form-values';
 import { SignaturesBlock, validateSignatures } from '@/forms/signatures-block';
@@ -67,7 +67,7 @@ function LockedNotice({ message, actionLabel, onAction }: LockedNoticeProps) {
 function FinishedReport({ report, onReopen }: { report: LocalReport; onReopen: () => void }) {
   const session = useSession();
   const technicianId = session.status === 'signed-in' ? session.session.user.id : '';
-  const definition = getDefinition(report.formCode);
+  const definition = formDefinitionFor(report.formCode);
   const [confirming, setConfirming] = useState(false);
   const target = {
     clientId: report.clientId,
@@ -163,7 +163,7 @@ function ReportForm({ params, initial }: { params: ServiceParams; initial: Local
   const technicianId = session.status === 'signed-in' ? session.session.user.id : '';
   const profileSignaturePath =
     session.status === 'signed-in' ? (session.profile?.signaturePath ?? null) : null;
-  const definition = getDefinition(params.code);
+  const definition = formDefinitionFor(params.code);
   const [target, setTarget] = useState<ServiceTarget | null>(() => initialTarget(params, initial));
   const [editing, setEditing] = useState(() => initialTarget(params, initial) === null);
   const [answered, setAnswered] = useState(false);

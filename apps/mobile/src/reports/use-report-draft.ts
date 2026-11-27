@@ -17,7 +17,7 @@ const saveDelayMs = 600;
 
 type ReportDraftOptions = {
   technicianId: string;
-  definition: FormDefinition | undefined;
+  definition: FormDefinition | null;
   target: ReportTarget | null;
   editingTarget: boolean;
   initial: LocalReport | null;
