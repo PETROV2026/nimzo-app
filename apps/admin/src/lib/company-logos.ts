@@ -1,9 +1,4 @@
-import {
-  companyLogoBucket,
-  companyLogoMaxBytes,
-  companyLogoMinPixels,
-  companyLogoTypes,
-} from '@nimzo/shared';
+import { companyLogoBucket, companyLogoProblem, companyLogoTypes } from '@nimzo/shared';
 
 import { supabase } from '@/lib/supabase';
 
@@ -12,26 +7,13 @@ const extensions: Record<(typeof companyLogoTypes)[number], string> = {
   'image/webp': 'webp',
 };
 
-async function longestSide(file: File) {
+export async function validateCompanyLogo(file: File) {
   try {
     const { width, height } = await createImageBitmap(file);
-    return Math.max(width, height);
+    return companyLogoProblem({ type: file.type, bytes: file.size, width, height });
   } catch {
-    return null;
+    return 'No se pudo leer la imagen. Prueba con otro archivo.';
   }
-}
-
-export async function validateCompanyLogo(file: File) {
-  if (!(companyLogoTypes as readonly string[]).includes(file.type)) {
-    return 'Usa un archivo PNG o WebP.';
-  }
-  if (file.size > companyLogoMaxBytes) return 'El logo pesa más de 512 KB. Reduce la imagen.';
-  const side = await longestSide(file);
-  if (side === null) return 'No se pudo leer la imagen. Prueba con otro archivo.';
-  if (side < companyLogoMinPixels) {
-    return `El logo es muy pequeño. Debe medir al menos ${companyLogoMinPixels} px de su lado más largo.`;
-  }
-  return null;
 }
 
 export async function uploadCompanyLogo(userId: string, file: File) {

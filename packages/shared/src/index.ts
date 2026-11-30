@@ -1,6 +1,7 @@
 export * from './auth';
 export * from './branches';
 export * from './clients';
+export * from './company-logo';
 export * from './database-errors';
 export * from './feedback';
 export * from './field-values';
