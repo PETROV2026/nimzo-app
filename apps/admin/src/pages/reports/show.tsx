@@ -1,6 +1,7 @@
 import Grid from '@mui/material/Grid2';
 import Skeleton from '@mui/material/Skeleton';
 import Typography from '@mui/material/Typography';
+import Stack from '@mui/material/Stack';
 import { formatFolio, formTitle, type Report } from '@nimzo/shared';
 import { useList } from '@refinedev/core';
 import { useParams } from 'react-router';
@@ -14,6 +15,7 @@ import { listPath } from '@/lib/list-path';
 
 import { formatSentAt } from './format';
 import { ClientBox } from './client-box';
+import { ReportAnswers } from './report-answers';
 
 export type ReportDetail = Report & {
   technician: { full_name: string; email: string | null } | null;
@@ -59,8 +61,15 @@ export function ReportShow() {
         <Skeleton variant="rectangular" height={240} />
       ) : (
         <Grid container spacing={2.5} sx={{ alignItems: 'flex-start' }}>
-                    <Grid size={{ xs: 12, lg: 8, xl: 9 }}>
-            <ClientBox snapshot={report.snapshot} />
+                              <Grid size={{ xs: 12, lg: 8, xl: 9 }}>
+            <Stack spacing={2.5}>
+              <ClientBox snapshot={report.snapshot} />
+              <ReportAnswers
+                formCode={report.form_code}
+                formVersion={report.form_version}
+                answers={report.answers}
+              />
+            </Stack>
           </Grid>
           <Grid size={{ xs: 12, lg: 4, xl: 3 }}>
             <Postbox title="Detalles">
