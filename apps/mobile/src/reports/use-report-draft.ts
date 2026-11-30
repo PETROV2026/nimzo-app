@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Keyboard } from 'react-native';
 import { useBranches, useClients, useSystems } from '@/clients/use-clients';
 import { createSignatures, type SignaturesValue } from '@/forms/signatures-block';
-import { type FormValues, sameAnswers } from '@/forms/form-values';
+import { type FormValues, sameAnswers } from '@nimzo/shared';
 import { isSealed, type ReportTarget, resolveTarget } from '@/reports/report-rules';
 import {
   changeTarget,

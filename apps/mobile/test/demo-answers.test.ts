@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { formDefinitionSchema } from '../../../packages/shared/src/form-definition.ts';
 
 import { demoAnswers } from '../src/dev/demo-answers.ts';
-import { missingRequired, visibleValues } from '../src/forms/form-values.ts';
+import { missingRequired, visibleValues } from '../../../packages/shared/src/form-values.ts';
 
 const folder = path.resolve(import.meta.dirname, '../../../packages/shared/formatos');
 

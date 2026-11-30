@@ -38,7 +38,7 @@ import {
   hiddenInNodes,
   isEmptyValue,
   isField,
-} from '@/forms/form-values';
+} from '@nimzo/shared';
 import type {
   CheckboxValue,
   CheckValue,

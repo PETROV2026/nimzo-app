@@ -19,7 +19,7 @@ import Animated, {
 import { Button } from '@/components/button';
 import { Icon, type IconName } from '@/components/icon';
 import { useFormProgress } from '@/forms/form-context';
-import type { Progress } from '@/forms/form-values';
+import type { Progress } from '@nimzo/shared';
 import { colors } from '@/theme';
 
 export type NavTarget = { id: string; title: string; number?: number; icon?: IconName };

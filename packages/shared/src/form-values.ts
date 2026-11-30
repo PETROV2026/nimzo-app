@@ -6,7 +6,7 @@ import type {
   FormObservations,
   FormSection,
   FormServiceType,
-} from '@nimzo/shared';
+} from './form-definition.ts';
 
 export type FormValues = Record<string, unknown>;
 
@@ -492,7 +492,7 @@ function tokenize(expression: string): Token[] | undefined {
     if (!match) return undefined;
     if (match[1]) tokens.push({ kind: 'number', value: Number(match[1]) });
     else if (match[2]) tokens.push({ kind: 'name', value: match[2] });
-    else tokens.push({ kind: 'op', value: match[3] });
+        else if (match[3]) tokens.push({ kind: 'op', value: match[3] });
     index = pattern.lastIndex;
   }
   return tokens;

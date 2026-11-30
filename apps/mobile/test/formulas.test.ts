@@ -8,7 +8,7 @@ import {
   type FormNode,
   formDefinitionSchema,
 } from '../../../packages/shared/src/form-definition.ts';
-import { calcValue, expressionNames } from '../src/forms/form-values.ts';
+import { calcValue, expressionNames } from '../../../packages/shared/src/form-values.ts';
 import { pumpChartData } from '../src/forms/pump-chart.ts';
 
 const formatos = path.resolve(import.meta.dirname, '../../../packages/shared/formatos');

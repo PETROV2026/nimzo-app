@@ -19,7 +19,7 @@ import {
 } from '@/components/service-forms/service-client-section';
 import { formDefinitionCodes, formDefinitionFor } from '@nimzo/shared';
 import { FormRenderer } from '@/forms/form-renderer';
-import { type FormValues, hasAnswer, visibleValues } from '@/forms/form-values';
+import { type FormValues, hasAnswer, visibleValues } from '@nimzo/shared';
 import { SignaturesBlock, validateSignatures } from '@/forms/signatures-block';
 import { isFullySigned } from '@/reports/report-rules';
 import { useOpenForm } from '@/reports/photo-cleanup';

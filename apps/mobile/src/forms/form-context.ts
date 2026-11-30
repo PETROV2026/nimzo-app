@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
 import type { ViewInstance } from 'react-native';
-import type { FormProgress } from '@/forms/form-values';
+import type { FormProgress } from '@nimzo/shared';
 
 export type FormLayout = {
   numbers: ReadonlyMap<string, string>;

@@ -5,7 +5,7 @@ import { db } from '@/db/database';
 import { demoAnswers } from '@/dev/demo-answers';
 import { demoSignaturePng } from '@/dev/demo-signature';
 import { formDefinitionCodes, formDefinitionFor } from '@nimzo/shared';
-import { visibleValues } from '@/forms/form-values';
+import { visibleValues } from '@nimzo/shared';
 import { saveSignaturePng } from '@/forms/signature-files';
 import { deletePhoto } from '@/lib/save-photo';
 import { buildSnapshot } from '@/reports/report-rules';

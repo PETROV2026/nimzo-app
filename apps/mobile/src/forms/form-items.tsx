@@ -21,7 +21,7 @@ import {
   type FormValues,
   itemKeyProblem,
   serviceTypeKey,
-} from '@/forms/form-values';
+} from '@nimzo/shared';
 import { NoteNode, Nodes, ScopeProvider, singularOf } from '@/forms/render-node';
 import { colors } from '@/theme';
 
