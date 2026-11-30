@@ -183,6 +183,7 @@ export type Database = {
           id: string;
           is_active: boolean;
           last_sign_in_at: string | null;
+          logo_path: string | null;
           phone: string | null;
           role: Database['public']['Enums']['user_role'];
           search_text: string | null;
@@ -198,6 +199,7 @@ export type Database = {
           id: string;
           is_active?: boolean;
           last_sign_in_at?: string | null;
+          logo_path?: string | null;
           phone?: string | null;
           role?: Database['public']['Enums']['user_role'];
           search_text?: string | null;
@@ -213,6 +215,7 @@ export type Database = {
           id?: string;
           is_active?: boolean;
           last_sign_in_at?: string | null;
+          logo_path?: string | null;
           phone?: string | null;
           role?: Database['public']['Enums']['user_role'];
           search_text?: string | null;
