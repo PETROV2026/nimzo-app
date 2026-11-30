@@ -23,6 +23,7 @@ import { Postbox } from '@/components/postbox';
 
 import { AnswerValue } from './answer-value';
 import { ListAnswers, rowsOf, TableAnswers } from './answer-tables';
+import { PhotoAnswers } from './photo-answers';
 
 const Row = styled(Box)(({ theme }) => ({
   display: 'flex',
@@ -59,6 +60,7 @@ function GroupAnswers({ group, values }: { group: FormGroup; values: FormValues 
 
 function AnswerNode({ node, values }: { node: FormNode; values: FormValues }) {
   if (isField(node)) {
+    if (node.type === 'photos') return <PhotoAnswers label={node.label} value={values[node.id]} />;
     const value =
       node.type === 'calc' ? calcValue(node.expression, values, values) : values[node.id];
     return (

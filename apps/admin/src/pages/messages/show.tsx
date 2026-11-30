@@ -1,5 +1,4 @@
 import Box from '@mui/material/Box';
-import ButtonBase from '@mui/material/ButtonBase';
 import Chip from '@mui/material/Chip';
 import Grid from '@mui/material/Grid2';
 import Skeleton from '@mui/material/Skeleton';
@@ -11,16 +10,14 @@ import {
   feedbackScreenLabel,
 } from '@nimzo/shared';
 import { useOne } from '@refinedev/core';
-import { useEffect, useState } from 'react';
 import { useParams } from 'react-router';
 
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { Notice } from '@/components/notice';
 import { PageHeader } from '@/components/page-header';
-import { PhotoDialog } from '@/components/photo-dialog';
 import { Postbox } from '@/components/postbox';
 import { DetailItem } from '@/components/detail-item';
-import { supabase } from '@/lib/supabase';
+import { PhotoGrid } from '@/components/photo-grid';
 import { listPath } from '@/lib/list-path';
 
 import { formatMessageDate } from './format';
@@ -28,88 +25,6 @@ import { formatMessageDate } from './format';
 type MessageDetail = FeedbackMessage & {
   technician: { full_name: string; email: string | null } | null;
 };
-
-type SignedPhotos = { key: string; urls: (string | null)[] } | null;
-
-function usePhotoUrls(paths: string[]) {
-  const key = paths.join('|');
-  const [photos, setPhotos] = useState<SignedPhotos>(null);
-
-  useEffect(() => {
-    if (!key) return;
-    let cancelled = false;
-    const list = key.split('|');
-    void supabase.storage
-      .from(feedbackFilesBucket)
-      .createSignedUrls(list, 300)
-      .then(({ data }) => {
-        if (cancelled) return;
-        setPhotos({
-          key,
-          urls: list.map((path) => data?.find((item) => item.path === path)?.signedUrl ?? null),
-        });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [key]);
-
-  return { loading: Boolean(key) && photos?.key !== key, urls: photos?.urls ?? [] };
-}
-
-function Photos({ paths }: { paths: string[] }) {
-  const { loading, urls } = usePhotoUrls(paths);
-  const [openUrl, setOpenUrl] = useState<string | null>(null);
-  const available = urls.filter((url) => url !== null);
-
-  if (paths.length === 0) {
-    return <Typography color="text.secondary">El técnico no adjuntó imágenes.</Typography>;
-  }
-
-  return (
-    <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>
-      {paths.map((path, index) =>
-        loading ? (
-          <Skeleton key={path} variant="rectangular" width={200} height={200} />
-        ) : urls[index] ? (
-          <ButtonBase
-            key={path}
-            onClick={() => setOpenUrl(urls[index])}
-            aria-label={`Ampliar la imagen ${index + 1}`}
-            aria-haspopup="dialog"
-            sx={{ borderRadius: 1 }}
-          >
-            <Box
-              component="img"
-              src={urls[index] ?? undefined}
-              alt=""
-              sx={{
-                display: 'block',
-                width: 200,
-                height: 200,
-                objectFit: 'cover',
-                border: 1,
-                borderColor: 'divider',
-                borderRadius: 1,
-              }}
-            />
-          </ButtonBase>
-        ) : (
-          <Typography key={path} color="text.secondary">
-            No se pudo cargar la imagen {index + 1}. Recarga la página para intentar de nuevo.
-          </Typography>
-        ),
-      )}
-      {openUrl && (
-        <PhotoDialog
-          urls={available}
-          initialIndex={available.indexOf(openUrl)}
-          onClose={() => setOpenUrl(null)}
-        />
-      )}
-    </Box>
-  );
-}
 
 export function MessageShow() {
   const { id = '' } = useParams();
@@ -145,7 +60,11 @@ export function MessageShow() {
                 </Typography>
               </Postbox>
               <Postbox title="Imágenes">
-                <Photos paths={result.photo_paths} />
+                <PhotoGrid
+  bucket={feedbackFilesBucket}
+  paths={result.photo_paths}
+  emptyText="El técnico no adjuntó imágenes."
+/>
               </Postbox>
             </Box>
           </Grid>

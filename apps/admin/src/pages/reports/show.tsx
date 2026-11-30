@@ -16,6 +16,7 @@ import { listPath } from '@/lib/list-path';
 import { formatSentAt } from './format';
 import { ClientBox } from './client-box';
 import { ReportAnswers } from './report-answers';
+import { SignaturesBox } from './signatures-box';
 
 export type ReportDetail = Report & {
   technician: { full_name: string; email: string | null } | null;
@@ -68,6 +69,20 @@ export function ReportShow() {
                 formCode={report.form_code}
                 formVersion={report.form_version}
                 answers={report.answers}
+              />
+                            <SignaturesBox
+                signers={[
+                  {
+                    path: report.supervisor_signature_path,
+                    name: report.supervisor_name,
+                    role: 'Supervisor',
+                  },
+                  {
+                    path: report.technician_signature_path,
+                    name: report.technician?.full_name ?? 'Técnico',
+                    role: 'Técnico',
+                  },
+                ]}
               />
             </Stack>
           </Grid>
