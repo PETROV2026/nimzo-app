@@ -42,6 +42,7 @@ import { CredentialsDialog } from './credentials-dialog';
 import { PasswordInput } from './password-input';
 import { RoleField } from './role-field';
 import { SignatureBox } from './signature-box';
+import { LogoBox } from './logo-box';
 import { formatLastSignIn } from './format';
 import { useAdminUsers } from './use-admin-users';
 
@@ -295,6 +296,7 @@ export function UserEdit() {
                   name={user.full_name || user.email || ''}
                 />
               )}
+              {user?.role === 'technician' && <LogoBox userId={user.id} path={user.logo_path} />}
 
               <Postbox title="Rol">
                 {loading || !user ? (
