@@ -11,7 +11,7 @@ import {
   feedbackScreenLabel,
 } from '@nimzo/shared';
 import { useOne } from '@refinedev/core';
-import { type ReactNode, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams } from 'react-router';
 
 import { Breadcrumbs } from '@/components/breadcrumbs';
@@ -19,6 +19,7 @@ import { Notice } from '@/components/notice';
 import { PageHeader } from '@/components/page-header';
 import { PhotoDialog } from '@/components/photo-dialog';
 import { Postbox } from '@/components/postbox';
+import { DetailItem } from '@/components/detail-item';
 import { supabase } from '@/lib/supabase';
 import { listPath } from '@/lib/list-path';
 
@@ -54,17 +55,6 @@ function usePhotoUrls(paths: string[]) {
   }, [key]);
 
   return { loading: Boolean(key) && photos?.key !== key, urls: photos?.urls ?? [] };
-}
-
-function Detail({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <Box sx={{ py: 1, '&:not(:last-of-type)': { borderBottom: 1, borderColor: 'divider' } }}>
-      <Typography variant="body2" color="text.secondary">
-        {label}
-      </Typography>
-      <Typography component="div">{children}</Typography>
-    </Box>
-  );
 }
 
 function Photos({ paths }: { paths: string[] }) {
@@ -161,27 +151,27 @@ export function MessageShow() {
           </Grid>
           <Grid size={{ xs: 12, lg: 4, xl: 3 }}>
             <Postbox title="Detalles">
-              <Detail label="Tipo">
+              <DetailItem label="Tipo">
                 <Chip
                   size="small"
                   label={feedbackKindLabels[result.kind]}
                   color={result.kind === 'bug' ? 'warning' : 'primary'}
                   variant={result.kind === 'bug' ? 'filled' : 'outlined'}
                 />
-              </Detail>
-              <Detail label="Técnico">
+              </DetailItem>
+              <DetailItem label="Técnico">
                 {result.technician?.full_name ?? '—'}
                 {result.technician?.email && (
                   <Typography variant="body2" color="text.secondary">
                     {result.technician.email}
                   </Typography>
                 )}
-              </Detail>
-              <Detail label="Pantalla">{feedbackScreenLabel(result.screen)}</Detail>
-              <Detail label="Escrito">{formatMessageDate(result.written_at)}</Detail>
-              <Detail label="Recibido">{formatMessageDate(result.created_at)}</Detail>
-              <Detail label="Versión de la app">{result.app_version}</Detail>
-              <Detail label="Versión de Android">{result.os_version}</Detail>
+              </DetailItem>
+              <DetailItem label="Pantalla">{feedbackScreenLabel(result.screen)}</DetailItem>
+              <DetailItem label="Escrito">{formatMessageDate(result.written_at)}</DetailItem>
+              <DetailItem label="Recibido">{formatMessageDate(result.created_at)}</DetailItem>
+              <DetailItem label="Versión de la app">{result.app_version}</DetailItem>
+              <DetailItem label="Versión de Android">{result.os_version}</DetailItem>
             </Postbox>
           </Grid>
         </Grid>

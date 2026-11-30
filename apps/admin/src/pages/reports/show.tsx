@@ -1,0 +1,86 @@
+import Grid from '@mui/material/Grid2';
+import Skeleton from '@mui/material/Skeleton';
+import Typography from '@mui/material/Typography';
+import { formatFolio, formTitle, type Report } from '@nimzo/shared';
+import { useList } from '@refinedev/core';
+import { useParams } from 'react-router';
+
+import { Breadcrumbs } from '@/components/breadcrumbs';
+import { DetailItem } from '@/components/detail-item';
+import { Notice } from '@/components/notice';
+import { PageHeader } from '@/components/page-header';
+import { Postbox } from '@/components/postbox';
+import { listPath } from '@/lib/list-path';
+
+import { formatSentAt } from './format';
+import { ClientBox } from './client-box';
+
+export type ReportDetail = Report & {
+  technician: { full_name: string; email: string | null } | null;
+  form: { name: string; subtitle: string | null } | null;
+};
+
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function ReportShow() {
+  const { id = '' } = useParams();
+  const validId = uuidPattern.test(id);
+  const { result, query } = useList<ReportDetail>({
+    resource: 'reports',
+    filters: [{ field: 'id', operator: 'eq', value: id }],
+    pagination: { pageSize: 1 },
+    meta: { select: '*, technician:profiles(full_name, email), form:service_forms(name, subtitle)' },
+    queryOptions: { enabled: validId },
+  });
+
+  const report = result.data[0];
+  const notFound = !validId || (query.isSuccess && !report);
+  const folio = report ? formatFolio(report.folio) : undefined;
+
+  return (
+    <>
+      <Breadcrumbs
+        items={[
+          { label: 'Reportes', to: listPath('/reports') },
+          { label: folio && `Folio ${folio}` },
+        ]}
+      />
+      <PageHeader title={folio ? `Reporte ${folio}` : 'Reporte'} />
+
+      {notFound ? (
+        <Notice severity="warning" title="No existe este reporte">
+          Revisa el enlace o regresa a Reportes para buscarlo.
+        </Notice>
+      ) : query.isError ? (
+        <Notice severity="error" title="No se pudo cargar el reporte">
+          Revisa tu conexión o que tu sesión siga activa, y recarga la página.
+        </Notice>
+      ) : !report ? (
+        <Skeleton variant="rectangular" height={240} />
+      ) : (
+        <Grid container spacing={2.5} sx={{ alignItems: 'flex-start' }}>
+                    <Grid size={{ xs: 12, lg: 8, xl: 9 }}>
+            <ClientBox snapshot={report.snapshot} />
+          </Grid>
+          <Grid size={{ xs: 12, lg: 4, xl: 3 }}>
+            <Postbox title="Detalles">
+              <DetailItem label="Folio">{folio}</DetailItem>
+              <DetailItem label="Formato">
+                {report.form ? formTitle(report.form) : report.form_code}
+              </DetailItem>
+              <DetailItem label="Enviado">{formatSentAt(report.sent_at)}</DetailItem>
+              <DetailItem label="Técnico">
+                {report.technician?.full_name ?? '—'}
+                {report.technician?.email && (
+                  <Typography variant="body2" color="text.secondary">
+                    {report.technician.email}
+                  </Typography>
+                )}
+              </DetailItem>
+            </Postbox>
+          </Grid>
+        </Grid>
+      )}
+    </>
+  );
+}
