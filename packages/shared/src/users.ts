@@ -62,6 +62,9 @@ export type UserEditValues = z.output<typeof userEditSchema>;
 
 export const signatureBucket = 'signatures';
 export const signatureMaxBytes = 1048576;
+export const companyLogoBucket = 'company-logos';
+export const companyLogoMaxBytes = 524288;
+export const companyLogoTypes = ['image/png', 'image/webp'] as const;
 
 export const userRoleDescriptions: Record<z.infer<typeof userRoleSchema>, string> = {
   technician: 'Llena, firma y envía los formatos desde la app móvil.',
