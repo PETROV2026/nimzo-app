@@ -21,7 +21,10 @@ export type ReportObservation = {
   text: string;
   row: FormValues;
 };
-export type ReportSummary = { counts: Record<CheckStatus, number>; observations: ReportObservation[] };
+export type ReportSummary = {
+  counts: Record<CheckStatus, number>;
+  observations: ReportObservation[];
+};
 
 const severity = ['impairment', 'critical_deficiency', 'noncritical_deficiency'];
 
@@ -59,7 +62,9 @@ function rank(classification: string | null) {
 }
 
 export function classificationLabel(classification: string | null) {
-  return classification ? (classificationLabels.get(classification) ?? classification) : 'Sin clasificar';
+  return classification
+    ? (classificationLabels.get(classification) ?? classification)
+    : 'Sin clasificar';
 }
 
 export function reportParts(definition: FormDefinition, values: FormValues): ReportPart[] {
@@ -129,7 +134,8 @@ export function reportSummary(parts: ReportPart[]): ReportSummary {
 }
 
 export function summaryHeadline({ counts, observations }: ReportSummary) {
-  const count = (value: string) => observations.filter((item) => item.classification === value).length;
+  const count = (value: string) =>
+    observations.filter((item) => item.classification === value).length;
   if (count('impairment') > 0) return 'Fuera de servicio';
   const critical = count('critical_deficiency');
   if (critical > 0) {

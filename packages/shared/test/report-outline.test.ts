@@ -66,7 +66,9 @@ const observationsForm = formDefinitionSchema.parse({
   version: 1,
   report: [],
   serviceObservations: true,
-  sections: [{ id: 'main', title: 'Inspección', children: [{ id: 'a', type: 'check', label: 'A' }] }],
+  sections: [
+    { id: 'main', title: 'Inspección', children: [{ id: 'a', type: 'check', label: 'A' }] },
+  ],
 });
 
 test('observations get their own numbered part and go from most to least severe', () => {

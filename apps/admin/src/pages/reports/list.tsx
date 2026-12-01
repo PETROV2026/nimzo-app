@@ -105,7 +105,11 @@ export function ReportList() {
         sortable: false,
         renderCell: ({ row }) => (
           <Box sx={{ lineHeight: 1.4, py: 1 }}>
-            <Link component={RouterLink} to={`/clients/${row.client_id}/edit`} onClick={(event) => event.stopPropagation()}>
+            <Link
+              component={RouterLink}
+              to={`/clients/${row.client_id}/edit`}
+              onClick={(event) => event.stopPropagation()}
+            >
               {row.client?.name ?? '—'}
             </Link>
             {row.branch && (

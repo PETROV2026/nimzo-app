@@ -61,10 +61,10 @@ export function MessageShow() {
               </Postbox>
               <Postbox title="Imágenes">
                 <PhotoGrid
-  bucket={feedbackFilesBucket}
-  paths={result.photo_paths}
-  emptyText="El técnico no adjuntó imágenes."
-/>
+                  bucket={feedbackFilesBucket}
+                  paths={result.photo_paths}
+                  emptyText="El técnico no adjuntó imágenes."
+                />
               </Postbox>
             </Box>
           </Grid>

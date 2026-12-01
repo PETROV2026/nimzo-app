@@ -44,7 +44,7 @@ type SessionContextValue = AuthStatus & {
   signOut: () => Promise<void>;
   updateProfile: (changes: ProfileChanges) => Promise<string | null>;
   saveSignature: (png: Uint8Array) => Promise<string | null>;
-    saveLogo: (logo: LogoFile | null) => Promise<string | null>;
+  saveLogo: (logo: LogoFile | null) => Promise<string | null>;
 };
 
 const mobileRoles: readonly UserRole[] = ['technician'];
@@ -209,8 +209,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }
 
   async function updateProfile({ fullName, ...changes }: ProfileChanges) {
-    if (!userId || !currentProfile)
-      return profileMissingMessage;
+    if (!userId || !currentProfile) return profileMissingMessage;
     const { data, error } = await supabase
       .from('profiles')
       .update({ full_name: fullName, ...changes })
@@ -229,8 +228,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }
 
   async function saveSignature(png: Uint8Array) {
-    if (!userId || !currentProfile)
-      return profileMissingMessage;
+    if (!userId || !currentProfile) return profileMissingMessage;
     if (png.byteLength > signatureMaxBytes) {
       return 'La firma es demasiado grande. Bórrala y vuelve a firmar.';
     }
@@ -255,7 +253,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return null;
   }
 
-    async function saveLogo(logo: LogoFile | null) {
+  async function saveLogo(logo: LogoFile | null) {
     if (!userId || !currentProfile) return profileMissingMessage;
     const logos = supabase.storage.from(companyLogoBucket);
     const path = logo
@@ -302,7 +300,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   return (
     <SessionContext
-      value={{ ...authStatus, accessError, signIn, signOut, updateProfile, saveSignature, saveLogo }}
+      value={{
+        ...authStatus,
+        accessError,
+        signIn,
+        signOut,
+        updateProfile,
+        saveSignature,
+        saveLogo,
+      }}
     >
       {children}
     </SessionContext>

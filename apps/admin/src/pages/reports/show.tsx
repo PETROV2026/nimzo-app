@@ -41,7 +41,10 @@ export function ReportShow() {
     resource: 'reports',
     filters: [{ field: 'id', operator: 'eq', value: id }],
     pagination: { pageSize: 1 },
-    meta: { select:'*, technician:profiles(full_name, email, phone, logo_path), form:service_forms(name, subtitle)', },
+    meta: {
+      select:
+        '*, technician:profiles(full_name, email, phone, logo_path), form:service_forms(name, subtitle)',
+    },
     queryOptions: { enabled: validId },
   });
 
@@ -49,7 +52,7 @@ export function ReportShow() {
   const notFound = !validId || (query.isSuccess && !report);
   const folio = report ? formatFolio(report.folio) : undefined;
 
-    const definition = report ? formDefinitionFor(report.form_code) : null;
+  const definition = report ? formDefinitionFor(report.form_code) : null;
   const { open } = useNotification();
   const [printing, setPrinting] = useState(false);
 
@@ -77,8 +80,7 @@ export function ReportShow() {
           { label: folio && `Folio ${folio}` },
         ]}
       />
-      <PageHeader
-        title={folio ? `Reporte ${folio}` : 'Reporte'}/>
+      <PageHeader title={folio ? `Reporte ${folio}` : 'Reporte'} />
       {notFound ? (
         <Notice severity="warning" title="No existe este reporte">
           Revisa el enlace o regresa a Reportes para buscarlo.
@@ -91,7 +93,7 @@ export function ReportShow() {
         <Skeleton variant="rectangular" height={240} />
       ) : (
         <Grid container spacing={2.5} sx={{ alignItems: 'flex-start' }}>
-                              <Grid size={{ xs: 12, lg: 8, xl: 9 }}>
+          <Grid size={{ xs: 12, lg: 8, xl: 9 }}>
             <Stack spacing={2.5}>
               <ClientBox snapshot={report.snapshot} />
               <ReportAnswers
@@ -99,7 +101,7 @@ export function ReportShow() {
                 formVersion={report.form_version}
                 answers={report.answers}
               />
-                            <SignaturesBox
+              <SignaturesBox
                 signers={[
                   {
                     path: report.supervisor_signature_path,
@@ -117,22 +119,22 @@ export function ReportShow() {
           </Grid>
           <Grid size={{ xs: 12, lg: 4, xl: 3 }}>
             <Stack spacing={2}>
-            <Postbox title="Detalles">
-              <DetailItem label="Folio">{folio}</DetailItem>
-              <DetailItem label="Formato">
-                {report.form ? formTitle(report.form) : report.form_code}
-              </DetailItem>
-              <DetailItem label="Enviado">{formatSentAt(report.sent_at)}</DetailItem>
-              <DetailItem label="Técnico">
-                {report.technician?.full_name ?? '—'}
-                {report.technician?.email && (
-                  <Typography variant="body2" color="text.secondary">
-                    {report.technician.email}
-                  </Typography>
-                )}
-              </DetailItem>
-            </Postbox>
-            {definition && (
+              <Postbox title="Detalles">
+                <DetailItem label="Folio">{folio}</DetailItem>
+                <DetailItem label="Formato">
+                  {report.form ? formTitle(report.form) : report.form_code}
+                </DetailItem>
+                <DetailItem label="Enviado">{formatSentAt(report.sent_at)}</DetailItem>
+                <DetailItem label="Técnico">
+                  {report.technician?.full_name ?? '—'}
+                  {report.technician?.email && (
+                    <Typography variant="body2" color="text.secondary">
+                      {report.technician.email}
+                    </Typography>
+                  )}
+                </DetailItem>
+              </Postbox>
+              {definition && (
                 <Button
                   variant="contained"
                   fullWidth

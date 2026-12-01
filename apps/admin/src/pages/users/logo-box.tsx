@@ -41,7 +41,10 @@ export function LogoBox({ userId, path }: { userId: string; path: string | null 
       resource: 'profiles',
       id: userId,
       values: { logo_path: nextPath },
-      successNotification: { type: 'success', message: nextPath ? 'Logo guardado' : 'Logo quitado' },
+      successNotification: {
+        type: 'success',
+        message: nextPath ? 'Logo guardado' : 'Logo quitado',
+      },
       errorNotification: { type: 'error', message: 'No se pudo guardar el logo' },
     });
     if (path) void removeCompanyLogo(path);

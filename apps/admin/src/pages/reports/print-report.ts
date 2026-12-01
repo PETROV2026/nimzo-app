@@ -58,8 +58,8 @@ export async function printReport(report: ReportDetail, definition: FormDefiniti
     signedUrls(companyLogoBucket, logoPath ? [logoPath] : []),
   ]);
 
-const folio = formatFolio(report.folio);
-const clientName = (report.snapshot as ReportPdfSnapshot).client?.name;
+  const folio = formatFolio(report.folio);
+  const clientName = (report.snapshot as ReportPdfSnapshot).client?.name;
 
   const html = reportPdfHtml({
     definition,

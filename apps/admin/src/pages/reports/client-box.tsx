@@ -10,7 +10,11 @@ type ReportSnapshot = {
   system?: Partial<Tables<'systems'>> | null;
 };
 
-type Contact = { contact_name?: string | null; contact_phone?: string | null; contact_email?: string | null };
+type Contact = {
+  contact_name?: string | null;
+  contact_phone?: string | null;
+  contact_email?: string | null;
+};
 
 function ContactLines({ contact }: { contact: Contact | undefined }) {
   const details = [contact?.contact_phone, contact?.contact_email].filter(Boolean).join(' · ');

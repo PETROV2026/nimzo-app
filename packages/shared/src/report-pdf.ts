@@ -291,7 +291,10 @@ function partHtml(part: ReportPart, ctx: Context) {
   ctx.part = part.number;
   ctx.count = 0;
   const body = part.blocks
-    .map((block) => `${block.title ? `<h3>${e(block.title)}</h3>` : ''}${nodesHtml(block.nodes, part.values, ctx)}`)
+    .map(
+      (block) =>
+        `${block.title ? `<h3>${e(block.title)}</h3>` : ''}${nodesHtml(block.nodes, part.values, ctx)}`,
+    )
     .join('');
   return `<section class="part"><header class="part-head"><span class="part-number">${part.number}</span><h2>${e(part.title)}</h2></header>${body}</section>`;
 }
@@ -303,7 +306,9 @@ function infoCard(title: string, rows: [string, string | null | undefined][]) {
   return `<div class="card"><h3>${e(title)}</h3><dl class="pairs">${pairs.join('')}</dl></div>`;
 }
 
-function contactOf(item: { contact_name?: string | null; contact_phone?: string | null } | undefined) {
+function contactOf(
+  item: { contact_name?: string | null; contact_phone?: string | null } | undefined,
+) {
   return [item?.contact_name, item?.contact_phone].filter(Boolean).join(', ');
 }
 
@@ -329,7 +334,9 @@ function attentionHtml(summary: ReportSummary) {
 function coverHtml(input: ReportPdfInput, summary: ReportSummary, ctx: Context) {
   const { client, branch, system } = input.snapshot;
   const contact = [input.technician.phone, input.technician.email].filter(Boolean).join(', ');
-  const logo = input.images.logo ? `<div class="logo"><img src="${e(input.images.logo)}" alt=""></div>` : '';
+  const logo = input.images.logo
+    ? `<div class="logo"><img src="${e(input.images.logo)}" alt=""></div>`
+    : '';
   const address = [branch?.address, branch?.city, branch?.state].filter(Boolean).join(', ');
   const head = [...input.definition.report, ...(input.definition.header ?? [])];
   return `
@@ -338,9 +345,25 @@ function coverHtml(input: ReportPdfInput, summary: ReportSummary, ctx: Context) 
     ${input.formSubtitle ? `<p class="subtitle">${e(input.formSubtitle)}</p>` : ''}
     ${resultHtml(summary)}
     <div class="cards">
-      ${infoCard('Cliente', [['Empresa', client?.name], ['RFC', client?.tax_id], ['Contacto', contactOf(client)], ['Correo', client?.contact_email]])}
-      ${infoCard('Sucursal', [['Nombre', branch?.name], ['Dirección', address], ['Contacto', contactOf(branch)]])}
-      ${system ? infoCard('Sistema', [['Nombre', system.name], ['Ubicación', system.location]]) : ''}
+      ${infoCard('Cliente', [
+        ['Empresa', client?.name],
+        ['RFC', client?.tax_id],
+        ['Contacto', contactOf(client)],
+        ['Correo', client?.contact_email],
+      ])}
+      ${infoCard('Sucursal', [
+        ['Nombre', branch?.name],
+        ['Dirección', address],
+        ['Contacto', contactOf(branch)],
+      ])}
+      ${
+        system
+          ? infoCard('Sistema', [
+              ['Nombre', system.name],
+              ['Ubicación', system.location],
+            ])
+          : ''
+      }
       <div class="card service"><h3>Servicio</h3>${nodesHtml(head, input.answers, ctx)}</div>
     </div>
     ${attentionHtml(summary)}`;
@@ -375,9 +398,10 @@ export function reportPdfHtml(input: ReportPdfInput) {
   };
   const cover = coverHtml(input, summary, ctx);
   const { ok, x, na } = summary.counts;
-  const legend = ok + x + na > 0
-    ? `<div class="parts-legend"><span class="chip ok">OK</span>Correcto<span class="chip x">X</span>Incorrecto<span class="chip na">N/A</span>No aplica</div>`
-    : '';
+  const legend =
+    ok + x + na > 0
+      ? `<div class="parts-legend"><span class="chip ok">OK</span>Correcto<span class="chip x">X</span>Incorrecto<span class="chip na">N/A</span>No aplica</div>`
+      : '';
   const body = parts.map((part) => partHtml(part, ctx)).join('');
   const comments =
     typeof input.answers.comments === 'string' && input.answers.comments.trim()

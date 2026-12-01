@@ -39,7 +39,10 @@ function AnswerRow({ label, children }: { label: string; children: React.ReactNo
   return (
     <Row>
       <Typography>{label}</Typography>
-      <Typography component="div" sx={{ textAlign: 'right', maxWidth: '50%', whiteSpace: 'pre-wrap' }}>
+      <Typography
+        component="div"
+        sx={{ textAlign: 'right', maxWidth: '50%', whiteSpace: 'pre-wrap' }}
+      >
         {children}
       </Typography>
     </Row>
@@ -178,15 +181,20 @@ export function ReportAnswers({ formCode, formVersion, answers }: ReportAnswersP
           <NodeList nodes={section.children} values={values} />
         </Postbox>
       ))}
-            <ItemAnswers definition={definition} values={values} />
+      <ItemAnswers definition={definition} values={values} />
       {definition.serviceObservations && (
         <Postbox title="Observaciones">
           <ObservationsAnswers node={definition.serviceObservations} values={values} />
         </Postbox>
       )}
       <Postbox title={definition.commentsLabel}>
-        <Typography sx={{ whiteSpace: 'pre-wrap' }} color={values.comments ? undefined : 'text.secondary'}>
-          {typeof values.comments === 'string' && values.comments ? values.comments : 'Sin comentarios'}
+        <Typography
+          sx={{ whiteSpace: 'pre-wrap' }}
+          color={values.comments ? undefined : 'text.secondary'}
+        >
+          {typeof values.comments === 'string' && values.comments
+            ? values.comments
+            : 'Sin comentarios'}
         </Typography>
       </Postbox>
     </Stack>
