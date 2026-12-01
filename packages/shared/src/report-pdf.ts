@@ -358,7 +358,7 @@ function coverHtml(input: ReportPdfInput, summary: ReportSummary, ctx: Context) 
       ${infoCard('Cliente', [['Empresa', client?.name], ['RFC', client?.tax_id], ['Contacto', contactOf(client)], ['Correo', client?.contact_email]])}
       ${infoCard('Sucursal', [['Nombre', branch?.name], ['Dirección', address], ['Contacto', contactOf(branch)]])}
       ${system ? infoCard('Sistema', [['Nombre', system.name], ['Ubicación', system.location]]) : ''}
-      <div class="card"><h3>Servicio</h3>${nodesHtml(head, input.answers, ctx)}</div>
+      <div class="card service"><h3>Servicio</h3>${nodesHtml(head, input.answers, ctx)}</div>
     </div>
     ${attentionHtml(summary)}`;
 }
@@ -366,7 +366,7 @@ function coverHtml(input: ReportPdfInput, summary: ReportSummary, ctx: Context) 
 function signaturesHtml(input: ReportPdfInput) {
   const card = (role: string, name: string, src: string | null) =>
     `<div class="signature"><span class="role">${role}</span><div class="ink">${src ? `<img src="${e(src)}" alt="Firma de ${e(name)}">` : ''}</div><strong>${e(name)}</strong></div>`;
-  return `<section class="signatures"><h2 class="plain">Firmas</h2><p class="lead">Con su firma, el supervisor confirma que el técnico realizó el servicio descrito en este reporte. Firmado el ${e(stampFormat.format(new Date(input.signedAt)))}.</p><div class="signature-grid">${card('Recibió · Supervisor del cliente', input.supervisorName, input.images.supervisorSignature)}${card('Realizó · Técnico', input.technician.name, input.images.technicianSignature)}</div><div class="sealed"><span>Enviado el ${e(stampFormat.format(new Date(input.sentAt)))}. Después de enviarse no se puede modificar.</span><strong>Folio ${e(input.folio)}</strong></div></section>`;
+  return `<section class="signatures"><h2 class="plain">Firmas</h2><p class="lead">Con su firma, el supervisor confirma que el técnico realizó el servicio descrito en este reporte.</p><div class="signature-grid">${card('Recibió · Supervisor del cliente', input.supervisorName, input.images.supervisorSignature)}${card('Realizó · Técnico', input.technician.name, input.images.technicianSignature)}</div><div class="sealed"><span>Firmado el ${e(stampFormat.format(new Date(input.signedAt)))} · Enviado el ${e(stampFormat.format(new Date(input.sentAt)))} · Después de enviarse no se puede modificar.</span><strong>Folio ${e(input.folio)}</strong></div></section>`;
 }
 
 function pageCss(input: ReportPdfInput) {
@@ -391,7 +391,8 @@ export function reportPdfHtml(input: ReportPdfInput) {
     legendShown: false,
   };
   const cover = coverHtml(input, summary, ctx);
-  const legend = parts.length
+  const { ok, x, na } = summary.counts;
+  const legend = ok + x + na > 0
     ? `<div class="parts-legend"><span class="chip ok">OK</span>Correcto<span class="chip x">X</span>Incorrecto<span class="chip na">N/A</span>No aplica</div>`
     : '';
   const body = parts.map((part) => partHtml(part, ctx)).join('');

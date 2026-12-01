@@ -2,9 +2,12 @@ import Grid from '@mui/material/Grid2';
 import Skeleton from '@mui/material/Skeleton';
 import Typography from '@mui/material/Typography';
 import Stack from '@mui/material/Stack';
-import { formatFolio, formTitle, type Report } from '@nimzo/shared';
-import { useList } from '@refinedev/core';
+import PictureAsPdfOutlined from '@mui/icons-material/PictureAsPdfOutlined';
+import Button from '@mui/material/Button';
+import { formatFolio, formDefinitionFor, formTitle, type Report } from '@nimzo/shared';
+import { useList, useNotification } from '@refinedev/core';
 import { useParams } from 'react-router';
+import { useState } from 'react';
 
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { DetailItem } from '@/components/detail-item';
@@ -17,9 +20,15 @@ import { formatSentAt } from './format';
 import { ClientBox } from './client-box';
 import { ReportAnswers } from './report-answers';
 import { SignaturesBox } from './signatures-box';
+import { printReport } from './print-report';
 
 export type ReportDetail = Report & {
-  technician: { full_name: string; email: string | null } | null;
+  technician: {
+    full_name: string;
+    email: string | null;
+    phone: string | null;
+    logo_path: string | null;
+  } | null;
   form: { name: string; subtitle: string | null } | null;
 };
 
@@ -32,13 +41,33 @@ export function ReportShow() {
     resource: 'reports',
     filters: [{ field: 'id', operator: 'eq', value: id }],
     pagination: { pageSize: 1 },
-    meta: { select: '*, technician:profiles(full_name, email), form:service_forms(name, subtitle)' },
+    meta: { select:'*, technician:profiles(full_name, email, phone, logo_path), form:service_forms(name, subtitle)', },
     queryOptions: { enabled: validId },
   });
 
   const report = result.data[0];
   const notFound = !validId || (query.isSuccess && !report);
   const folio = report ? formatFolio(report.folio) : undefined;
+
+    const definition = report ? formDefinitionFor(report.form_code) : null;
+  const { open } = useNotification();
+  const [printing, setPrinting] = useState(false);
+
+  async function downloadPdf() {
+    if (!report || !definition) return;
+    setPrinting(true);
+    try {
+      await printReport(report, definition);
+    } catch {
+      open?.({
+        type: 'error',
+        message: 'No se pudo preparar el PDF',
+        description: 'Revisa tu conexión e intenta de nuevo.',
+      });
+    } finally {
+      setPrinting(false);
+    }
+  }
 
   return (
     <>
@@ -48,7 +77,22 @@ export function ReportShow() {
           { label: folio && `Folio ${folio}` },
         ]}
       />
-      <PageHeader title={folio ? `Reporte ${folio}` : 'Reporte'} />
+      <PageHeader
+        title={folio ? `Reporte ${folio}` : 'Reporte'}
+        action={
+          report && definition ? (
+            <Button
+              variant="outlined"
+              size="small"
+              startIcon={<PictureAsPdfOutlined fontSize="small" />}
+              onClick={downloadPdf}
+              loading={printing}
+            >
+              Descargar PDF
+            </Button>
+          ) : undefined
+        }
+      />
 
       {notFound ? (
         <Notice severity="warning" title="No existe este reporte">
