@@ -288,17 +288,12 @@ function nodesHtml(nodes: FormNode[], values: FormValues, ctx: Context): string 
 }
 
 function partHtml(part: ReportPart, ctx: Context) {
-  const { counts } = reportSummary([part]);
-  const answered = counts.ok + counts.x;
-  const score = answered
-    ? `<span class="score${counts.x ? ' bad' : ''}">${counts.ok} de ${answered} correctas</span>`
-    : '';
   ctx.part = part.number;
   ctx.count = 0;
   const body = part.blocks
     .map((block) => `${block.title ? `<h3>${e(block.title)}</h3>` : ''}${nodesHtml(block.nodes, part.values, ctx)}`)
     .join('');
-  return `<section class="part"><header class="part-head"><span class="part-number">${part.number}</span><h2>${e(part.title)}</h2>${score}</header>${body}</section>`;
+  return `<section class="part"><header class="part-head"><span class="part-number">${part.number}</span><h2>${e(part.title)}</h2></header>${body}</section>`;
 }
 
 function infoCard(title: string, rows: [string, string | null | undefined][]) {

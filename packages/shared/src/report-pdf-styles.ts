@@ -60,8 +60,6 @@ h1 { font-size: 26pt; margin: 22px 0 2px; }
 .part-head { display: flex; align-items: center; gap: 10px; margin: 6px 0 8px; break-after: avoid; }
 .part-number { width: 24px; height: 24px; border-radius: 50%; background: #1a1a1a; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; }
 .part-head h2 { flex: 1; font-size: 15pt; margin: 0; }
-.score { font-size: 9pt; font-weight: 600; color: #17807a; }
-.score.bad { color: #c2452d; }
 h3 { font-size: 11pt; margin: 12px 0 6px; break-after: avoid; }
 .group { margin: 10px 0; }
 table { width: 100%; border-collapse: collapse; margin: 4px 0 12px; }
@@ -96,7 +94,7 @@ figcaption { font-size: 8pt; color: #555; margin-top: 3px; }
 .role { display: block; background: #f5f5f5; font-size: 8pt; letter-spacing: 0.4px; text-transform: uppercase; color: #555; padding: 5px 10px; }
 .ink { height: 80px; margin: 0 14px; border-bottom: 1px solid #1a1a1a; display: flex; align-items: center; justify-content: center; }
 .ink img { max-width: 100%; max-height: 72px; object-fit: contain; }
-.signature strong { display: block; padding: 6px 10px 0; }
+.signature strong { display: block; padding: 6px 10px 0; text-align: center; }
 .sealed { display: flex; justify-content: space-between; gap: 16px; margin-top: 16px; padding: 10px 12px; background: #f5f5f5; border-radius: 6px; font-size: 9pt; color: #555; }
 .sealed strong { color: #1a1a1a; white-space: nowrap; }
 .card.service { grid-column: 1 / -1; }
