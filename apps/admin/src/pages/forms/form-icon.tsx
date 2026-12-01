@@ -4,7 +4,13 @@ import Box from '@mui/material/Box';
 import { formIconUrl } from '@/lib/form-icons';
 import { tokens } from '@/theme';
 
-export function FormIcon({ path, size = 40 }: { path: string | null | undefined; size?: number }) {
+type FormIconProps = {
+  path: string | null | undefined;
+  size?: number;
+  fallbackColor?: string;
+};
+
+export function FormIcon({ path, size = 40, fallbackColor = tokens.teal }: FormIconProps) {
   const url = formIconUrl(path);
   return (
     <Box
@@ -15,7 +21,7 @@ export function FormIcon({ path, size = 40 }: { path: string | null | undefined;
         flexShrink: 0,
         display: 'grid',
         placeItems: 'center',
-        color: tokens.teal,
+        color: fallbackColor,
       }}
     >
       {url ? (
