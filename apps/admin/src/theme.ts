@@ -8,6 +8,7 @@ export const tokens = {
   sidebar: '#484349',
   sidebarSub: '#3D393E',
   sidebarHover: '#FFBA49',
+  navFlyout: '#2A272B',
   canvas: '#F2F2F2',
   panel: '#FFFFFF',
   border: '#DEDDDE',
