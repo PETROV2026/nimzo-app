@@ -31,7 +31,7 @@ Setup once per clone: `pnpm supabase login` and `pnpm supabase link --project-re
 CI runs the same checks as `pnpm check`. Run it before declaring work done.
 
 - pnpm is pinned in `package.json` (`packageManager`). If `pnpm` isn't on PATH, use `corepack pnpm`.
-- pnpm blocks dependency install scripts and very new releases (supply-chain protection). Approved build scripts live under `allowBuilds` in `pnpm-workspace.yaml`; add new ones with `pnpm approve-builds <pkg>` only when a package really needs it. When `pnpm audit:deps` flags a transitive dependency its parent has not fixed yet, pin the patched version under `overrides` in `pnpm-workspace.yaml` (currently `node-forge`, pulled in by `@expo/cli`) and remove the entry once the parent ships the fix.
+- pnpm blocks dependency install scripts and very new releases (supply-chain protection). Approved build scripts live under `allowBuilds` in `pnpm-workspace.yaml`; add new ones with `pnpm approve-builds <pkg>` only when a package really needs it. When `pnpm audit:deps` flags a transitive dependency its parent has not fixed yet, pin the patched version under `overrides` in `pnpm-workspace.yaml` (currently `node-forge`, pulled in by `@expo/cli`, and `cross-spawn`, pulled in by Expo and React Native tooling) and remove the entry once the parent ships the fix.
 - In `apps/mobile`, install packages with `npx expo install <pkg>` so versions match the Expo SDK. See `apps/mobile/CLAUDE.md`.
 
 **There is a single Supabase cloud project, shared by development and production. No local Supabase or Docker is used.** This is a deliberate, temporary choice while there are no real customers; a separate dev project must be created before launch. Consequences:
