@@ -13,6 +13,7 @@ export * from './mexican-states';
 export * from './password';
 export * from './privacy-notice';
 export * from './report';
+export * from './report-outline';
 export * from './roles';
 export * from './search';
 export * from './service-forms';
