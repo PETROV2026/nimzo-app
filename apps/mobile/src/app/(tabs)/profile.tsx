@@ -11,6 +11,7 @@ import { announce } from '@/components/announcement-toast';
 import { createDemoReports, deleteDemoReports } from '@/dev/demo-reports';
 import { showDeveloperTools } from '@/dev/developer-tools';
 import { Button } from '@/components/button';
+import { CompanyLogoCard } from '@/components/company-logo-card';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { ConnectionStatus } from '@/components/connection-status';
 import { EditProfileDialog } from '@/components/edit-profile-dialog';
@@ -52,7 +53,7 @@ export default function ProfileScreen() {
     return null;
   }
 
-  const { profile, signOut, saveSignature } = session;
+  const { profile, signOut, saveSignature, saveLogo } = session;
   const roomy = width >= roomyWidth;
   const contactLayout = !roomy ? 'stacked' : width > height ? 'row' : 'grid';
   const canEdit = online && profile !== null;
@@ -175,6 +176,12 @@ export default function ProfileScreen() {
         />
         <SignaturePreview signaturePath={profile ? profile.signaturePath : undefined} name={name} />
       </View>
+      <CompanyLogoCard
+        path={profile?.logoPath ?? null}
+        canEdit={canEdit}
+        onSave={saveLogo}
+        onSaved={(title) => showToast(title, 'Aparecerá en tus próximos reportes en PDF.')}
+      />
       <View className="gap-5 rounded-2xl border border-border bg-background p-6">
         <SectionHeader
           title="Datos de contacto"

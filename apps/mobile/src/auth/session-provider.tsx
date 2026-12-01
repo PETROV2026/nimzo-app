@@ -1,4 +1,5 @@
 import {
+  companyLogoBucket,
   mexicanStateSchema,
   signatureBucket,
   signatureMaxBytes,
@@ -7,6 +8,8 @@ import {
   type UserRole,
 } from '@nimzo/shared';
 import { isAuthRetryableFetchError, type Session } from '@supabase/supabase-js';
+import { randomUUID } from 'expo-crypto';
+import { File } from 'expo-file-system';
 import { createContext, use, useEffect, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 import { writeLastEmail } from '@/lib/last-email';
@@ -23,8 +26,10 @@ export type Profile = {
   state: MexicanState | null;
   city: string | null;
   signaturePath: string | null;
+  logoPath: string | null;
 };
 
+export type LogoFile = { uri: string; type: string };
 type ProfileChanges = Pick<Profile, 'fullName' | 'phone' | 'state' | 'city'>;
 
 type AuthStatus =
@@ -39,19 +44,22 @@ type SessionContextValue = AuthStatus & {
   signOut: () => Promise<void>;
   updateProfile: (changes: ProfileChanges) => Promise<string | null>;
   saveSignature: (png: Uint8Array) => Promise<string | null>;
+    saveLogo: (logo: LogoFile | null) => Promise<string | null>;
 };
 
 const mobileRoles: readonly UserRole[] = ['technician'];
 
 const noAccessMessage =
   'Tu cuenta no tiene acceso a la app. Si eres administrador, entra desde el panel web.';
+const profileMissingMessage = 'No se pudo cargar tu perfil. Revisa tu conexión e intenta de nuevo.';
+const logoErrorMessage = 'No se pudo guardar el logo. Intenta de nuevo.';
 
 const SessionContext = createContext<SessionContextValue | null>(null);
 
 async function fetchMobileProfile(userId: string): Promise<Profile | null> {
   const { data, error } = await supabase
     .from('profiles')
-    .select('full_name, role, is_active, phone, state, city, signature_path')
+    .select('full_name, role, is_active, phone, state, city, signature_path, logo_path')
     .eq('id', userId)
     .maybeSingle();
   if (error) throw error;
@@ -63,13 +71,14 @@ async function fetchMobileProfile(userId: string): Promise<Profile | null> {
     state: mexicanStateSchema.nullable().catch(null).parse(data.state),
     city: data.city,
     signaturePath: data.signature_path,
+    logoPath: data.logo_path,
   };
 }
 
 function cachedProfile(userId: string): Profile | null {
   const cached = readCachedProfile<Profile>(userId);
   return cached && typeof cached.fullName === 'string' && mobileRoles.includes(cached.role)
-    ? cached
+    ? { ...cached, logoPath: cached.logoPath ?? null }
     : null;
 }
 
@@ -201,7 +210,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   async function updateProfile({ fullName, ...changes }: ProfileChanges) {
     if (!userId || !currentProfile)
-      return 'No se pudo cargar tu perfil. Revisa tu conexión e intenta de nuevo.';
+      return profileMissingMessage;
     const { data, error } = await supabase
       .from('profiles')
       .update({ full_name: fullName, ...changes })
@@ -221,7 +230,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   async function saveSignature(png: Uint8Array) {
     if (!userId || !currentProfile)
-      return 'No se pudo cargar tu perfil. Revisa tu conexión e intenta de nuevo.';
+      return profileMissingMessage;
     if (png.byteLength > signatureMaxBytes) {
       return 'La firma es demasiado grande. Bórrala y vuelve a firmar.';
     }
@@ -246,6 +255,33 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return null;
   }
 
+    async function saveLogo(logo: LogoFile | null) {
+    if (!userId || !currentProfile) return profileMissingMessage;
+    const logos = supabase.storage.from(companyLogoBucket);
+    const path = logo
+      ? `${userId}/logo-${randomUUID()}.${logo.type === 'image/webp' ? 'webp' : 'png'}`
+      : null;
+    if (logo && path) {
+      const { error } = await logos.upload(path, await new File(logo.uri).bytes(), {
+        contentType: logo.type,
+      });
+      if (error) return logoErrorMessage;
+    }
+    const { error } = await supabase
+      .from('profiles')
+      .update({ logo_path: path })
+      .eq('id', userId)
+      .select('id')
+      .single();
+    if (error) {
+      if (path) await logos.remove([path]);
+      return logoErrorMessage;
+    }
+    if (currentProfile.logoPath) void logos.remove([currentProfile.logoPath]);
+    keepProfile({ ...currentProfile, logoPath: path });
+    return null;
+  }
+
   function keepProfile(nextProfile: Profile) {
     if (!userId) return;
     writeCachedProfile(userId, nextProfile);
@@ -266,7 +302,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   return (
     <SessionContext
-      value={{ ...authStatus, accessError, signIn, signOut, updateProfile, saveSignature }}
+      value={{ ...authStatus, accessError, signIn, signOut, updateProfile, saveSignature, saveLogo }}
     >
       {children}
     </SessionContext>
