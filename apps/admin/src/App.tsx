@@ -134,6 +134,7 @@ const resources = [
     edit: '/clients/:id/edit',
     meta: {
       label: 'Clientes',
+      group: 'Catálogos',
       icon: <BusinessOutlined />,
       canDelete: false,
       submenu: [
@@ -149,6 +150,7 @@ const resources = [
     edit: '/branches/:id/edit',
     meta: {
       label: 'Sucursales',
+      group: 'Catálogos',
       icon: <PlaceOutlined />,
       canDelete: false,
       submenu: [
@@ -160,7 +162,12 @@ const resources = [
   {
     name: 'systems',
     list: '/systems',
-    meta: { label: 'Sistemas', icon: <LocalFireDepartmentOutlined />, canDelete: false },
+    meta: {
+      label: 'Sistemas',
+      group: 'Catálogos',
+      icon: <LocalFireDepartmentOutlined />,
+      canDelete: false,
+    },
   },
   {
     name: 'service_forms',
@@ -169,6 +176,7 @@ const resources = [
     edit: '/forms/:id/edit',
     meta: {
       label: 'Formatos',
+      group: 'Catálogos',
       icon: <DescriptionOutlined />,
       canDelete: false,
       submenu: [
@@ -189,13 +197,18 @@ const resources = [
   {
     name: 'reports',
     list: '/reports',
-    meta: { label: 'Reportes', icon: <ReceiptLongOutlined />, canDelete: false },
+    meta: {
+      label: 'Reportes',
+      group: 'Actividad',
+      icon: <ReceiptLongOutlined />,
+      canDelete: false,
+    },
   },
   {
     name: 'feedback_messages',
     list: '/messages',
     show: '/messages/:id',
-    meta: { label: 'Mensajes', icon: <ChatOutlined />, canDelete: false },
+    meta: { label: 'Mensajes', group: 'Actividad', icon: <ChatOutlined />, canDelete: false },
   },
   {
     name: 'profiles',
@@ -204,6 +217,7 @@ const resources = [
     edit: '/users/:id/edit',
     meta: {
       label: 'Usuarios',
+      group: 'Administración',
       icon: <GroupOutlined />,
       canDelete: false,
       submenu: [
@@ -217,6 +231,7 @@ const resources = [
     list: '/tools',
     meta: {
       label: 'Herramientas',
+      group: 'Administración',
       icon: <BuildOutlined />,
       submenu: [
         { label: 'Diagnóstico', to: '/tools' },

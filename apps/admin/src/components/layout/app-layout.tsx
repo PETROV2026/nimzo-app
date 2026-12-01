@@ -1,6 +1,4 @@
 import AddIcon from '@mui/icons-material/Add';
-import ChevronLeft from '@mui/icons-material/ChevronLeft';
-import ChevronRight from '@mui/icons-material/ChevronRight';
 import LogoutIcon from '@mui/icons-material/Logout';
 import MenuIcon from '@mui/icons-material/Menu';
 import PersonIcon from '@mui/icons-material/Person';
@@ -19,10 +17,18 @@ import MenuItem from '@mui/material/MenuItem';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import iconWhite from '@nimzo/brand/logos/icon-white.webp';
-import { useGetIdentity, useLogout, useMenu, type TreeMenuItem } from '@refinedev/core';
-import { lazy, Suspense, useEffect, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { Link, Outlet, useLocation } from 'react-router';
+import { useGetIdentity, useLogout } from '@refinedev/core';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { Link, Outlet } from 'react-router';
 
+import {
+  navColors,
+  navFlyoutSx,
+  SIDEBAR_COLLAPSED_WIDTH,
+  SIDEBAR_EASING,
+  SIDEBAR_WIDTH,
+} from '@/components/layout/nav-style';
+import { Sidebar } from '@/components/layout/sidebar';
 import type { Identity } from '@/providers/auth-provider';
 import { ADMIN_BAR_HEIGHT, theme, tokens } from '@/theme';
 
@@ -32,11 +38,7 @@ const GlobalSearch = lazy(() =>
   loadGlobalSearch().then((module) => ({ default: module.GlobalSearch })),
 );
 
-const SIDEBAR_WIDTH = 200;
-const SIDEBAR_COLLAPSED_WIDTH = 56;
 const COLLAPSED_KEY = 'nimzo.sidebar.collapsed';
-
-export type SubmenuItem = { label: string; to: string };
 
 function readCollapsed() {
   try {
@@ -49,34 +51,29 @@ function readCollapsed() {
 const adminBarMenuProps = {
   slotProps: {
     paper: {
-      square: true,
-      sx: {
-        mt: 0,
-        minWidth: 200,
-        bgcolor: tokens.adminBar,
-        color: tokens.white,
-        boxShadow: '0 3px 5px rgba(0, 0, 0, 0.2)',
-      },
+      sx: { ...navFlyoutSx, mt: 0.75, minWidth: 200, color: tokens.white },
     },
     list: {
       sx: {
-        py: 0.75,
+        p: 0.75,
         '& .MuiMenuItem-root': {
           minHeight: 36,
-          px: 1.75,
+          px: 1.5,
+          borderRadius: 1.5,
           fontSize: 14,
-          color: 'rgba(255,255,255,0.9)',
+          color: navColors.text,
+          transition: 'color 150ms ease-out, background-color 150ms ease-out',
         },
         '& .MuiMenuItem-root:hover, & .MuiMenuItem-root.Mui-focusVisible': {
-          bgcolor: tokens.sidebarSub,
-          color: tokens.sidebarHover,
+          bgcolor: navColors.hover,
+          color: tokens.white,
         },
         '& .MuiMenuItem-root.Mui-focusVisible': {
-          outline: `2px solid ${tokens.sidebarHover}`,
+          outline: navColors.focus,
           outlineOffset: -2,
         },
         '& .MuiListItemIcon-root': { color: 'inherit', minWidth: 30 },
-        '& .MuiDivider-root': { borderColor: 'rgba(255,255,255,0.14)', my: 0.75 },
+        '& .MuiDivider-root': { borderColor: navColors.rule, my: 0.75 },
       },
     },
   },
@@ -109,8 +106,9 @@ function AdminBar({ onOpenMenu }: { onOpenMenu?: () => void }) {
     borderRadius: 0,
     px: 1.25,
     fontWeight: 500,
-    '&:hover, &[aria-expanded="true"]': { bgcolor: tokens.sidebarSub, color: tokens.sidebarHover },
-    '&.Mui-focusVisible': { outline: `2px solid ${tokens.sidebarHover}`, outlineOffset: -2 },
+    transition: 'color 150ms ease-out, background-color 150ms ease-out',
+    '&:hover, &[aria-expanded="true"]': { bgcolor: navColors.hover, color: tokens.white },
+    '&.Mui-focusVisible': { outline: navColors.focus, outlineOffset: -2 },
   } as const;
 
   return (
@@ -259,337 +257,6 @@ function AdminBar({ onOpenMenu }: { onOpenMenu?: () => void }) {
   );
 }
 
-function SidebarLink({
-  to,
-  icon,
-  label,
-  active,
-  collapsed,
-  onNavigate,
-}: {
-  to: string;
-  icon: ReactNode;
-  label: string;
-  active: boolean;
-  collapsed: boolean;
-  onNavigate?: () => void;
-}) {
-  return (
-    <Box
-      component={Link}
-      to={to}
-      onClick={onNavigate}
-      aria-current={active ? 'page' : undefined}
-      aria-label={collapsed ? label : undefined}
-      className="sidebar-link"
-      sx={{
-        position: 'relative',
-        display: 'flex',
-        alignItems: 'center',
-        gap: 1.25,
-        minHeight: 44,
-        px: collapsed ? 0 : 1.5,
-        justifyContent: collapsed ? 'center' : 'flex-start',
-        color: active ? tokens.white : 'rgba(255,255,255,0.85)',
-        bgcolor: active ? tokens.tealStrong : 'transparent',
-        textDecoration: 'none',
-        fontSize: 14,
-        fontWeight: active ? 600 : 500,
-        '& svg': { fontSize: 20, opacity: active ? 1 : 0.75 },
-        '&:focus-visible': { outline: `2px solid ${tokens.sidebarHover}`, outlineOffset: -2 },
-        '&::after': active
-          ? {
-              content: '""',
-              position: 'absolute',
-              right: 0,
-              top: '50%',
-              transform: 'translateY(-50%)',
-              border: '8px solid transparent',
-              borderRightColor: tokens.canvas,
-            }
-          : undefined,
-      }}
-    >
-      {icon}
-      {!collapsed && label}
-    </Box>
-  );
-}
-
-function SubmenuLinks({
-  items,
-  pathname,
-  onNavigate,
-  variant,
-}: {
-  items: SubmenuItem[];
-  pathname: string;
-  onNavigate?: () => void;
-  variant: 'inline' | 'flyout';
-}) {
-  return (
-    <>
-      {items.map((sub) => {
-        const current = pathname === sub.to;
-        return (
-          <li key={sub.to}>
-            <Box
-              component={Link}
-              to={sub.to}
-              onClick={onNavigate}
-              aria-current={current ? 'page' : undefined}
-              sx={{
-                position: 'relative',
-                display: 'flex',
-                alignItems: 'center',
-                minHeight: 36,
-                pl: variant === 'inline' ? 5.75 : 2,
-                pr: 2,
-                fontSize: 13,
-                whiteSpace: 'nowrap',
-                textDecoration: 'none',
-                color: current ? tokens.white : 'rgba(255,255,255,0.8)',
-                fontWeight: current ? 600 : 400,
-                '&:hover': { color: tokens.sidebarHover },
-                '&:focus-visible': {
-                  outline: `2px solid ${tokens.sidebarHover}`,
-                  outlineOffset: -2,
-                },
-                '&::before':
-                  current && variant === 'flyout'
-                    ? {
-                        content: '""',
-                        position: 'absolute',
-                        left: 0,
-                        top: 6,
-                        bottom: 6,
-                        width: 4,
-                        bgcolor: tokens.teal,
-                      }
-                    : undefined,
-              }}
-            >
-              {sub.label}
-            </Box>
-          </li>
-        );
-      })}
-    </>
-  );
-}
-
-function SidebarItem({
-  item,
-  active,
-  collapsed,
-  flyouts,
-  pathname,
-  onNavigate,
-}: {
-  item: TreeMenuItem;
-  active: boolean;
-  collapsed: boolean;
-  flyouts: boolean;
-  pathname: string;
-  onNavigate?: () => void;
-}) {
-  const [dismissed, setDismissed] = useState(false);
-  const route = item.route ?? '/';
-  const label = item.label ?? item.name;
-  const submenu = (item.meta?.submenu as SubmenuItem[] | undefined) ?? [];
-  const showInline = active && !collapsed && submenu.length > 0;
-  const showFlyout = flyouts && !showInline && (collapsed || submenu.length > 0);
-
-  function handleKeyDown(event: KeyboardEvent<HTMLLIElement>) {
-    if (event.key !== 'Escape' || !showFlyout) return;
-    setDismissed(true);
-    event.currentTarget.querySelector<HTMLElement>('.sidebar-link')?.focus();
-  }
-
-  return (
-    <Box
-      component="li"
-      onKeyDown={handleKeyDown}
-      onMouseLeave={() => setDismissed(false)}
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setDismissed(false);
-      }}
-      data-dismissed={dismissed ? '' : undefined}
-      sx={{
-        position: 'relative',
-        '&:hover > .sidebar-link': active
-          ? {}
-          : { bgcolor: tokens.sidebarSub, color: tokens.sidebarHover },
-        ...(showFlyout && active
-          ? {
-              '&:not([data-dismissed]):hover > .sidebar-link::after, &:not([data-dismissed]):focus-within > .sidebar-link::after':
-                { borderRightColor: tokens.tealStrong },
-            }
-          : {}),
-        '&:not([data-dismissed]):hover > .sidebar-flyout, &:not([data-dismissed]):focus-within > .sidebar-flyout':
-          { visibility: 'visible', opacity: 1, transitionDelay: '0s' },
-      }}
-    >
-      <SidebarLink
-        to={route}
-        icon={item.icon}
-        label={label}
-        active={active}
-        collapsed={collapsed}
-        onNavigate={onNavigate}
-      />
-
-      {showInline && (
-        <Box
-          component="ul"
-          aria-label={label}
-          sx={{ listStyle: 'none', m: 0, py: 0.75, pl: 0, bgcolor: tokens.sidebarSub }}
-        >
-          <SubmenuLinks
-            items={submenu}
-            pathname={pathname}
-            onNavigate={onNavigate}
-            variant="inline"
-          />
-        </Box>
-      )}
-
-      {showFlyout && (
-        <Box
-          className="sidebar-flyout"
-          sx={{
-            position: 'absolute',
-            left: '100%',
-            top: 0,
-            zIndex: 1,
-            minWidth: 180,
-            bgcolor: tokens.adminBar,
-            boxShadow: '0 3px 5px rgba(0, 0, 0, 0.2)',
-            visibility: 'hidden',
-            opacity: 0,
-            transition: 'opacity 120ms ease-out, visibility 0s linear 150ms',
-          }}
-        >
-          {collapsed && (
-            <Box
-              component={Link}
-              to={route}
-              onClick={onNavigate}
-              tabIndex={-1}
-              aria-hidden
-              sx={{
-                display: 'flex',
-                alignItems: 'center',
-                minHeight: 44,
-                px: 2,
-                fontSize: 14,
-                fontWeight: 600,
-                whiteSpace: 'nowrap',
-                textDecoration: 'none',
-                color: active ? tokens.white : tokens.sidebarHover,
-                bgcolor: active ? tokens.tealStrong : 'transparent',
-              }}
-            >
-              {label}
-            </Box>
-          )}
-          {submenu.length > 0 && (
-            <Box
-              component="ul"
-              aria-label={label}
-              sx={{ listStyle: 'none', m: 0, py: 0.75, pl: 0 }}
-            >
-              <SubmenuLinks
-                items={submenu}
-                pathname={pathname}
-                onNavigate={onNavigate}
-                variant="flyout"
-              />
-            </Box>
-          )}
-        </Box>
-      )}
-    </Box>
-  );
-}
-
-function Sidebar({
-  collapsed,
-  flyouts = false,
-  onToggleCollapsed,
-  onNavigate,
-}: {
-  collapsed: boolean;
-  flyouts?: boolean;
-  onToggleCollapsed?: () => void;
-  onNavigate?: () => void;
-}) {
-  const { menuItems, selectedKey } = useMenu();
-  const { pathname } = useLocation();
-
-  return (
-    <Box
-      component="nav"
-      aria-label="Menú principal"
-      sx={{
-        display: 'flex',
-        flexDirection: 'column',
-        height: '100%',
-        bgcolor: tokens.sidebar,
-        pt: 1.5,
-      }}
-    >
-      <Box component="ul" sx={{ flex: 1, listStyle: 'none', m: 0, p: 0 }}>
-        {menuItems.map((item: TreeMenuItem) => {
-          const route = item.route ?? '/';
-          const active =
-            item.key === selectedKey || (route !== '/' && pathname.startsWith(`${route}/`));
-          return (
-            <SidebarItem
-              key={item.key}
-              item={item}
-              active={active}
-              collapsed={collapsed}
-              flyouts={flyouts}
-              pathname={pathname}
-              onNavigate={onNavigate}
-            />
-          );
-        })}
-      </Box>
-
-      {onToggleCollapsed && (
-        <Box
-          component="button"
-          type="button"
-          onClick={onToggleCollapsed}
-          aria-label={collapsed ? 'Expandir menú' : 'Contraer menú'}
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: collapsed ? 'center' : 'flex-start',
-            gap: 1.25,
-            minHeight: 44,
-            px: collapsed ? 0 : 1.5,
-            mb: 1,
-            border: 0,
-            bgcolor: 'transparent',
-            color: 'rgba(255,255,255,0.72)',
-            font: 'inherit',
-            fontSize: 13,
-            cursor: 'pointer',
-            '&:hover': { color: tokens.sidebarHover },
-            '&:focus-visible': { outline: `2px solid ${tokens.sidebarHover}`, outlineOffset: -2 },
-          }}
-        >
-          {collapsed ? <ChevronRight fontSize="small" /> : <ChevronLeft fontSize="small" />}
-          {!collapsed && 'Contraer menú'}
-        </Box>
-      )}
-    </Box>
-  );
-}
-
 export function AppLayout() {
   const isDesktop = useMediaQuery(theme.breakpoints.up('md'));
   const [collapsed, setCollapsed] = useState(readCollapsed);
@@ -641,7 +308,7 @@ export function AppLayout() {
             left: 0,
             width,
             zIndex: (t) => t.zIndex.drawer,
-            transition: 'width 200ms ease-out',
+            transition: `width 240ms ${SIDEBAR_EASING}`,
           }}
         >
           <Sidebar collapsed={collapsed} flyouts onToggleCollapsed={toggleCollapsed} />
@@ -651,7 +318,7 @@ export function AppLayout() {
           open={mobileOpen}
           onClose={() => setMobileOpen(false)}
           slotProps={{
-            paper: { sx: { width: 240, bgcolor: tokens.sidebar, pt: `${ADMIN_BAR_HEIGHT}px` } },
+            paper: { sx: { width: 264, bgcolor: tokens.adminBar, pt: `${ADMIN_BAR_HEIGHT}px` } },
           }}
         >
           <Sidebar collapsed={false} onNavigate={() => setMobileOpen(false)} />
@@ -668,7 +335,7 @@ export function AppLayout() {
           pt: `${ADMIN_BAR_HEIGHT + 20}px`,
           px: { xs: 2, sm: 2.5 },
           pb: 5,
-          transition: 'margin-left 200ms ease-out',
+          transition: `margin-left 240ms ${SIDEBAR_EASING}`,
         }}
       >
         <Outlet />
