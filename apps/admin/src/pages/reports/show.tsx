@@ -78,22 +78,7 @@ export function ReportShow() {
         ]}
       />
       <PageHeader
-        title={folio ? `Reporte ${folio}` : 'Reporte'}
-        action={
-          report && definition ? (
-            <Button
-              variant="outlined"
-              size="small"
-              startIcon={<PictureAsPdfOutlined fontSize="small" />}
-              onClick={downloadPdf}
-              loading={printing}
-            >
-              Descargar PDF
-            </Button>
-          ) : undefined
-        }
-      />
-
+        title={folio ? `Reporte ${folio}` : 'Reporte'}/>
       {notFound ? (
         <Notice severity="warning" title="No existe este reporte">
           Revisa el enlace o regresa a Reportes para buscarlo.
@@ -131,6 +116,7 @@ export function ReportShow() {
             </Stack>
           </Grid>
           <Grid size={{ xs: 12, lg: 4, xl: 3 }}>
+            <Stack spacing={2}>
             <Postbox title="Detalles">
               <DetailItem label="Folio">{folio}</DetailItem>
               <DetailItem label="Formato">
@@ -146,6 +132,18 @@ export function ReportShow() {
                 )}
               </DetailItem>
             </Postbox>
+            {definition && (
+                <Button
+                  variant="contained"
+                  fullWidth
+                  startIcon={<PictureAsPdfOutlined />}
+                  onClick={downloadPdf}
+                  loading={printing}
+                >
+                  Descargar PDF
+                </Button>
+              )}
+            </Stack>
           </Grid>
         </Grid>
       )}
