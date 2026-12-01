@@ -15,6 +15,7 @@ import {
   isField,
   itemSections,
   type Json,
+  rowsOf,
   serviceTypeKey,
 } from '@nimzo/shared';
 
@@ -22,7 +23,7 @@ import { Notice } from '@/components/notice';
 import { Postbox } from '@/components/postbox';
 
 import { AnswerValue } from './answer-value';
-import { ListAnswers, rowsOf, TableAnswers } from './answer-tables';
+import { ListAnswers, TableAnswers } from './answer-tables';
 import { PhotoAnswers } from './photo-answers';
 
 const Row = styled(Box)(({ theme }) => ({

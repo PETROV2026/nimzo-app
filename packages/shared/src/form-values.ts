@@ -175,7 +175,7 @@ export function hiddenIds(definition: FormDefinition, values: FormValues) {
   return visibility(definition, values).hidden;
 }
 
-function rowsOf(value: unknown): FormValues[] {
+export function rowsOf(value: unknown): FormValues[] {
   return Array.isArray(value) ? (value as FormValues[]) : [];
 }
 
@@ -368,7 +368,7 @@ export function chunkNodes(nodes: FormNode[]): Chunk[] {
   return chunks;
 }
 
-function fieldsOf(nodes: FormNode[]): FormField[] {
+export function fieldsOf(nodes: FormNode[]): FormField[] {
   return nodes.flatMap((node) => {
     if (node.type === 'group') return fieldsOf(node.children);
     return isField(node) ? [node] : [];

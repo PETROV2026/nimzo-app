@@ -1,6 +1,6 @@
 import { type CheckStatus, checkValueSchema } from './field-values.ts';
 import type { FormField } from './form-definition.ts';
-import { isEmptyValue, numericValue } from './form-values.ts';
+import { calcValue, type FormValues, isEmptyValue, numericValue } from './form-values.ts';
 
 const dateFormat = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeZone: 'UTC' });
 const numberFormat = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 2 });
@@ -64,4 +64,13 @@ export function describeAnswer(field: FormField, value: unknown, showUnit = true
     case 'photos':
       return asText(Array.isArray(value) ? `${value.length} foto(s)` : String(value));
   }
+}
+
+export function fieldUnit(field: FormField) {
+  if (field.type === 'text' || field.type === 'calc') return field.unit;
+  return field.type === 'check' ? field.measurement?.unit : undefined;
+}
+
+export function cellValue(field: FormField, row: FormValues, root: FormValues) {
+  return field.type === 'calc' ? calcValue(field.expression, row, root) : row[field.id];
 }

@@ -8,41 +8,22 @@ import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 import {
-  calcValue,
+  cellValue,
+  fieldsOf,
+  fieldUnit,
   type FormField,
   type FormList,
-  type FormNode,
   type FormTable,
   type FormValues,
   hiddenInNodes,
-  isField,
+  rowsOf,
 } from '@nimzo/shared';
 import type { ReactNode } from 'react';
 
 import { AnswerValue } from './answer-value';
 
-export function rowsOf(value: unknown): FormValues[] {
-  return Array.isArray(value) ? (value as FormValues[]) : [];
-}
-
-function fieldsOf(nodes: FormNode[]): FormField[] {
-  return nodes.flatMap((node) => {
-    if (node.type === 'group') return fieldsOf(node.children);
-    return isField(node) ? [node] : [];
-  });
-}
-
-function cellValue(field: FormField, row: FormValues, root: FormValues) {
-  return field.type === 'calc' ? calcValue(field.expression, row, root) : row[field.id];
-}
-
-function unitOf(field: FormField) {
-  if (field.type === 'text' || field.type === 'calc') return field.unit;
-  return field.type === 'check' ? field.measurement?.unit : undefined;
-}
-
 function HeaderCell({ field }: { field: FormField }) {
-  const unit = unitOf(field);
+  const unit = fieldUnit(field);
   return (
     <TableCell>
       {field.label}

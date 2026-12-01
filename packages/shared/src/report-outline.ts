@@ -1,6 +1,12 @@
 import { type CheckStatus, checkValueSchema } from './field-values.ts';
 import { type FormDefinition, type FormNode, observationFields } from './form-definition.ts';
-import { type FormValues, formSections, hiddenInNodes, itemSections } from './form-values.ts';
+import {
+  type FormValues,
+  formSections,
+  hiddenInNodes,
+  itemSections,
+  rowsOf,
+} from './form-values.ts';
 
 export type ReportBlock = { title?: string; nodes: FormNode[] };
 export type ReportPart = {
@@ -31,10 +37,6 @@ const classificationLabels = new Map(
     ? classificationField.options.map((option) => [option.value, option.label] as const)
     : [],
 );
-
-function rowsOf(value: unknown): FormValues[] {
-  return Array.isArray(value) ? (value as FormValues[]) : [];
-}
 
 function tableRow(value: unknown, rowId: string): FormValues {
   const rows = value && typeof value === 'object' ? (value as Record<string, unknown>) : {};

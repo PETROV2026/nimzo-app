@@ -1,4 +1,4 @@
-import { checkStatusLabels, describeAnswer } from './answer-format.ts';
+import { cellValue, checkStatusLabels, describeAnswer, fieldUnit } from './answer-format.ts';
 import type { Tables } from './database.types.ts';
 import {
   type FormDefinition,
@@ -9,7 +9,15 @@ import {
   type FormTable,
   observationFields,
 } from './form-definition.ts';
-import { calcValue, type FormValues, hiddenInNodes, isEmptyValue, isField } from './form-values.ts';
+import {
+  calcValue,
+  fieldsOf,
+  type FormValues,
+  hiddenInNodes,
+  isEmptyValue,
+  isField,
+  rowsOf,
+} from './form-values.ts';
 import {
   classificationLabel,
   type ReportPart,
@@ -79,26 +87,6 @@ function e(text: string) {
 
 function cssString(text: string) {
   return `"${text.replace(/[\\"]/g, '\\$&').replace(/[<\n]/g, ' ')}"`;
-}
-
-function rowsOf(value: unknown): FormValues[] {
-  return Array.isArray(value) ? (value as FormValues[]) : [];
-}
-
-function fieldsOf(nodes: FormNode[]): FormField[] {
-  return nodes.flatMap((node) => {
-    if (node.type === 'group') return fieldsOf(node.children);
-    return isField(node) ? [node] : [];
-  });
-}
-
-function unitOf(field: FormField) {
-  if (field.type === 'text' || field.type === 'calc') return field.unit;
-  return field.type === 'check' ? field.measurement?.unit : undefined;
-}
-
-function cellValue(field: FormField, row: FormValues, root: FormValues) {
-  return field.type === 'calc' ? calcValue(field.expression, row, root) : row[field.id];
 }
 
 export function photoKey(photo: unknown): string | null {
@@ -185,7 +173,7 @@ function factsHtml(fields: FormField[], values: FormValues, ctx: Context) {
 function headerCells(columns: FormField[]) {
   return columns
     .map((column) => {
-      const unit = unitOf(column);
+      const unit = fieldUnit(column);
       return `<th>${e(column.label)}${unit ? `<small>${e(unit)}</small>` : ''}</th>`;
     })
     .join('');
