@@ -56,31 +56,68 @@ const serviceForms = [
   'kitchen_suppression',
 ];
 
-const questionNotes: { observation: string; classification: Classification; photos: number }[] = [
+const questionNotes: {
+  observation: string;
+  classification: Classification;
+  photos: number;
+  details: Record<string, string>;
+}[] = [
   {
     observation: 'Fuga en el empaque de la válvula de alivio de la bomba principal (prueba).',
     classification: 'critical_deficiency',
     photos: 2,
+    details: {
+      system: 'Bomba contra incendio',
+      location: 'Cuarto de bombas',
+      status: 'open',
+      corrective_action: 'Cambiar el empaque de la válvula de alivio.',
+    },
   },
   {
     observation: 'Corrosión leve en las terminales de la batería 2 (prueba).',
     classification: 'noncritical_deficiency',
     photos: 1,
+    details: {
+      system: 'Bomba contra incendio',
+      component: 'Batería 2',
+      location: 'Cuarto de bombas',
+      status: 'closed',
+      corrective_action: 'Se limpiaron las terminales y se aplicó protector.',
+    },
   },
   {
     observation: 'Detector de humo de la sala de juntas sin respuesta en la prueba (prueba).',
     classification: 'critical_deficiency',
     photos: 0,
+    details: {
+      system: 'Alarma contra incendio',
+      component: 'Detector de humo',
+      location: 'Sala de juntas',
+      status: 'open',
+      corrective_action: 'Reemplazar el detector y volver a probar.',
+    },
   },
   {
     observation: 'Válvula de control seccional cerrada y sin supervisión (prueba).',
     classification: 'impairment',
     photos: 1,
+    details: {
+      system: 'Red de rociadores',
+      component: 'Válvula seccional',
+      location: 'Nivel 2',
+      status: 'open',
+      corrective_action: 'Abrir la válvula y colocar un sello de supervisión.',
+    },
   },
   {
     observation: 'Señalización del equipo despintada y difícil de leer (prueba).',
     classification: 'noncritical_deficiency',
     photos: 0,
+    details: {
+      location: 'Pasillo norte',
+      status: 'closed',
+      corrective_action: 'Se repintó la señalización.',
+    },
   },
 ];
 
@@ -247,6 +284,7 @@ function serviceReport(code: string, offset: number, time: string, png: Uint8Arr
       observation: note.observation,
       classification: note.classification,
       photos: demoPhotos(note.photos, time, png),
+      details: note.details,
     };
   });
   return withDemoQuestionObservations(definition, demoAnswers(definition), notes);

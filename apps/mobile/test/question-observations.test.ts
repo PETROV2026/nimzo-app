@@ -512,3 +512,10 @@ test('removing an equipment removes the observations of its questions', () => {
   );
   assert.deepEqual(withoutOrphans(form, {}), []);
 });
+
+test('an observation with only its location is not blank but is incomplete', () => {
+  const entry = { question: 'a', location: 'Cuarto de bombas' };
+  assert.equal(isBlank(entry), false);
+  assert.equal(isIncomplete(entry), true);
+  assert.equal(isBlank({ question: 'a', row_id: 'r1', photos: [] }), true);
+});

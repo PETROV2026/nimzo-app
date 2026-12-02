@@ -7,6 +7,7 @@ export type DemoNote = {
   observation: string;
   classification: 'noncritical_deficiency' | 'critical_deficiency' | 'impairment';
   photos?: readonly unknown[];
+  details?: Readonly<Record<string, string>>;
 };
 
 function failingValue(field: FormField): unknown {
@@ -67,8 +68,8 @@ export function withDemoQuestionObservations(
   const entries = chosen.flatMap(([name], index) => {
     const question = questionKey(name, next, definition);
     if (!question) return [];
-    const { observation, classification, photos } = notes[index];
-    return [{ question, observation, classification, photos: [...(photos ?? [])] }];
+    const { observation, classification, photos, details } = notes[index];
+    return [{ question, ...details, observation, classification, photos: [...(photos ?? [])] }];
   });
   return { ...next, [node.id]: entries };
 }

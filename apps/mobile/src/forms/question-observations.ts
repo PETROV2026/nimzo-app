@@ -196,11 +196,7 @@ export function entriesOf(values: FormValues, key: string) {
 }
 
 export function isBlank(entry: FormValues) {
-  return (
-    isEmptyValue(entry.observation) &&
-    isEmptyValue(entry.classification) &&
-    !hasAnswer(entry.photos)
-  );
+  return !hasAnswer({ ...entry, question: undefined });
 }
 
 export function isIncomplete(entry: FormValues) {

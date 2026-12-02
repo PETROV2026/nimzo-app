@@ -171,14 +171,11 @@ export const observationFields: FormField[] = [
   { id: 'photos', type: 'photos', label: 'Fotos', count: 4 },
 ];
 
-const questionObservationIds = ['observation', 'classification', 'photos'];
 const questionObservationRequired = ['observation', 'classification'];
 
-export const questionObservationFields: FormField[] = questionObservationIds.flatMap((id) => {
-  const field = observationFields.find((item) => item.id === id);
-  if (!field) return [];
-  return questionObservationRequired.includes(id) ? { ...field, required: true } : field;
-});
+export const questionObservationFields: FormField[] = observationFields.map((field) =>
+  questionObservationRequired.includes(field.id) ? { ...field, required: true } : field,
+);
 
 export const questionObservationsKey = 'question_observations';
 

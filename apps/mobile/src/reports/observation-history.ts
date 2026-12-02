@@ -54,6 +54,8 @@ function visitObservations(answers: Record_, definition: FormDefinition) {
     source: 'question',
     classification: text(row.classification),
     observation: text(row.observation),
+    status: text(row.status),
+    location: text(row.location),
     question:
       typeof row.question === 'string'
         ? questionFieldOfKey(row.question, answers, definition)?.label

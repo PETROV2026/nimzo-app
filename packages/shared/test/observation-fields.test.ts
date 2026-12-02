@@ -80,10 +80,10 @@ test('an observations node gets the observation fields when it is read', () => {
   });
 });
 
-test('a question observation keeps only the observation, its classification and photos', () => {
+test('a question observation has the same fields as the observation report', () => {
   assert.deepEqual(
     questionObservationFields.map((field) => field.id),
-    ['observation', 'classification', 'photos'],
+    observationFields.map((field) => field.id),
   );
 });
 
@@ -91,8 +91,16 @@ test('question observation fields require text and classification', () => {
   assert.deepEqual(
     questionObservationFields.map((f) => [f.id, f.required ?? false]),
     [
-      ['observation', true],
+      ['system', false],
+      ['component', false],
+      ['location', false],
       ['classification', true],
+      ['status', false],
+      ['closed_on', false],
+      ['quote_required', false],
+      ['observation', true],
+      ['impact', false],
+      ['corrective_action', false],
       ['photos', false],
     ],
   );
