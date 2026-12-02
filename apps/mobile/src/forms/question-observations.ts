@@ -179,6 +179,11 @@ export function questionField(name: string, values: FormValues, definition: Form
   return byName(context, topFrame(context), name.split('.'))?.field;
 }
 
+export function questionFieldOfKey(key: string, values: FormValues, definition: FormDefinition) {
+  const context = { definition, values, visibleOnly: false };
+  return byKey(context, topFrame(context), key)?.field;
+}
+
 export function questionName(key: string, values: FormValues, definition: FormDefinition) {
   const context = { definition, values, visibleOnly: false };
   return byKey(context, topFrame(context), key)?.name.join('.');

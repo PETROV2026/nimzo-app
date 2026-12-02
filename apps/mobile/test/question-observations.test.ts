@@ -21,6 +21,7 @@ import {
   observedQuestionName,
   opensOnChange,
   questionField,
+  questionFieldOfKey,
   questionKey,
   questionName,
   questionTrail,
@@ -126,6 +127,15 @@ describe('questionKey', () => {
     const values = { units: [{ key: 'U-1' }, { key: 'U-2' }] };
     assert.equal(questionKey('units.1.pressure', values, form), 'units:U-2:pressure');
     assert.equal(questionKey('units.0.pressure', { units: [{}] }, form), undefined);
+  });
+
+  test('a key resolves to its field without checking visibility or failure', () => {
+    const form = itemsForm([check('pressure'), listNode([check('status')])]);
+    const values = { units: [{ key: 'U-1', devices: [{ row_id: 'r1' }] }] };
+    assert.equal(questionFieldOfKey('units:U-1:pressure', values, form)?.label, 'pressure');
+    assert.equal(questionFieldOfKey('units:U-1:devices:r1:status', values, form)?.label, 'status');
+    assert.equal(questionFieldOfKey('units:U-2:pressure', values, form), undefined);
+    assert.equal(questionFieldOfKey('missing', values, form), undefined);
   });
 
   test('a list field uses the row id', () => {

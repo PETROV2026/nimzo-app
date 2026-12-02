@@ -48,6 +48,7 @@ describe('observation history', () => {
       [report('a', '2026-01-01T10:00:00Z', legacy), report('b', '2026-03-01T10:00:00Z', legacy)],
       'b',
       definitionFor,
+      titleFor,
     );
     assert.deepEqual(
       visits.map((visit) => visit.reportId),
@@ -69,13 +70,14 @@ describe('observation history', () => {
             },
           ],
           question_observations: [
-            { question: 'battery:pressure', observation: 'Baja', classification: 'a', photos: [] },
+            { question: 'pressure', observation: 'Baja', classification: 'a', photos: [] },
           ],
           ...legacy,
         }),
       ],
       null,
       definitionFor,
+      titleFor,
     );
     assert.deepEqual(visit?.observations, [
       {
@@ -112,6 +114,7 @@ describe('observation history', () => {
       ] as unknown as LocalReport[],
       null,
       definitionFor,
+      titleFor,
     );
     assert.equal(visits.length, 1);
     assert.deepEqual(visits[0]?.observations, [
@@ -124,5 +127,96 @@ describe('observation history', () => {
         photos: [],
       },
     ]);
+  });
+
+  test('history resolves labels of top level, list row and items keys', () => {
+    const device = { id: 'status', type: 'check', label: 'Estado del dispositivo' };
+    const list = {
+      id: 'devices',
+      type: 'list',
+      label: 'Dispositivos',
+      addLabel: 'Agregar',
+      children: [device],
+    };
+    const flat = formDefinitionSchema.parse({
+      code: 'flat_form',
+      version: 1,
+      report: [],
+      sections: [
+        {
+          id: 'main',
+          title: 'Principal',
+          children: [{ id: 'top', type: 'check', label: 'Nivel general' }, list],
+        },
+      ],
+    });
+    const perUnit = formDefinitionSchema.parse({
+      code: 'unit_form',
+      version: 1,
+      report: [],
+      sections: [],
+      items: {
+        id: 'units',
+        title: 'Equipos',
+        addLabel: 'Agregar equipo',
+        keyLabel: 'Número',
+        sections: [
+          {
+            id: 'unit',
+            title: 'Equipo',
+            children: [{ id: 'pressure', type: 'check', label: 'Presión del equipo' }, list],
+          },
+        ],
+      },
+    });
+    const byCode: Record<string, typeof flat> = { flat_form: flat, unit_form: perUnit };
+    const visits = observationHistory(
+      [
+        report(
+          'a',
+          '2026-01-01T10:00:00Z',
+          {
+            devices: [{ row_id: 'r1' }],
+            question_observations: [
+              { question: 'top', observation: '1' },
+              { question: 'devices:r1:status', observation: '2' },
+              { question: 'gone', observation: '3' },
+            ],
+          },
+          'flat_form',
+        ),
+        report(
+          'b',
+          '2026-01-02T10:00:00Z',
+          {
+            units: [{ key: 'U-1', devices: [{ row_id: 'r2' }] }],
+            question_observations: [
+              { question: 'units:U-1:pressure', observation: '4' },
+              { question: 'units:U-1:devices:r2:status', observation: '5' },
+              { question: 'units:U-9:pressure', observation: '6' },
+            ],
+          },
+          'unit_form',
+        ),
+      ],
+      null,
+      (code) => byCode[code],
+      (code) => `Título ${code}`,
+    );
+    assert.deepEqual(
+      visits.map((visit) => visit.formTitle),
+      ['Título unit_form', 'Título flat_form'],
+    );
+    assert.deepEqual(
+      visits.flatMap((visit) => visit.observations.map((entry) => entry.question)),
+      [
+        'Presión del equipo',
+        'Estado del dispositivo',
+        undefined,
+        'Nivel general',
+        'Estado del dispositivo',
+        undefined,
+      ],
+    );
   });
 });

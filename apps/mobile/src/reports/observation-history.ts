@@ -1,5 +1,6 @@
 import type { FormDefinition } from '@nimzo/shared';
 
+import { questionFieldOfKey } from '../forms/question-observations.ts';
 import type { LocalReport } from './reports-db.ts';
 
 export type HistoryObservation = {
@@ -36,28 +37,6 @@ function photoUris(value: unknown) {
   );
 }
 
-function findLabel(node: unknown, id: string): string | undefined {
-  if (Array.isArray(node)) {
-    for (const child of node) {
-      const found = findLabel(child, id);
-      if (found !== undefined) return found;
-    }
-    return undefined;
-  }
-  if (!isRecord(node)) return undefined;
-  if (node.id === id && typeof node.label === 'string') return node.label;
-  for (const key of ['report', 'header', 'sections', 'children', 'items']) {
-    const found = findLabel(node[key], id);
-    if (found !== undefined) return found;
-  }
-  return undefined;
-}
-
-export function questionLabel(definition: FormDefinition, key: string) {
-  const id = key.slice(key.lastIndexOf(':') + 1);
-  return findLabel(definition, id);
-}
-
 function rowsOf(value: unknown) {
   return Array.isArray(value) ? value.filter(isRecord) : [];
 }
@@ -76,7 +55,9 @@ function visitObservations(answers: Record_, definition: FormDefinition) {
     classification: text(row.classification),
     observation: text(row.observation),
     question:
-      typeof row.question === 'string' ? questionLabel(definition, row.question) : undefined,
+      typeof row.question === 'string'
+        ? questionFieldOfKey(row.question, answers, definition)?.label
+        : undefined,
     photos: photoUris(row.photos),
   }));
   const legacy = rowsOf(answers.service_observations).map((row): HistoryObservation => ({
@@ -92,7 +73,7 @@ export function observationHistory(
   reports: LocalReport[],
   currentReportId: string | null,
   definitionFor: (code: string) => FormDefinition | undefined,
-  titleFor: (code: string) => string | undefined = () => undefined,
+  titleFor: (code: string) => string,
 ): HistoryVisit[] {
   const visits: HistoryVisit[] = [];
   for (const report of reports) {
@@ -105,7 +86,7 @@ export function observationHistory(
     visits.push({
       reportId: report.id,
       date: report.startedAt,
-      formTitle: titleFor(report.formCode) ?? report.formCode,
+      formTitle: titleFor(report.formCode),
       observations,
     });
   }
