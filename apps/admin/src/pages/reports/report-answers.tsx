@@ -17,6 +17,7 @@ import {
   type Json,
   rowsOf,
   serviceTypeKey,
+  serviceTypeLabel,
 } from '@nimzo/shared';
 
 import { Notice } from '@/components/notice';
@@ -140,11 +141,6 @@ function NodeList({ nodes, values }: { nodes: FormNode[]; values: FormValues }) 
     ));
 }
 
-function serviceTypeLabel(definition: FormDefinition, values: FormValues) {
-  const chosen = values[serviceTypeKey];
-  const option = definition.serviceType?.options.find((item) => item.value === chosen);
-  return option?.label ?? (chosen ? String(chosen) : 'Sin respuesta');
-}
 type ReportAnswersProps = { formCode: string; formVersion: number; answers: Json; folder: string };
 
 export function ReportAnswers({ formCode, formVersion, answers, folder }: ReportAnswersProps) {
@@ -172,7 +168,7 @@ export function ReportAnswers({ formCode, formVersion, answers, folder }: Report
           <NodeList nodes={[...definition.report, ...(definition.header ?? [])]} values={values} />
           {definition.serviceType && (
             <AnswerRow label={definition.serviceType.label}>
-              {serviceTypeLabel(definition, values)}
+              {serviceTypeLabel(definition.serviceType, values[serviceTypeKey]) ?? 'Sin respuesta'}
             </AnswerRow>
           )}
         </Postbox>

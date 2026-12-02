@@ -21,6 +21,7 @@ import {
   type FormValues,
   itemKeyProblem,
   serviceTypeKey,
+  serviceTypeOptions,
 } from '@nimzo/shared';
 import { NoteNode, Nodes, ScopeProvider, singularOf } from '@/forms/render-node';
 import { colors } from '@/theme';
@@ -70,12 +71,7 @@ export function ServiceTypePicker({ serviceType, sections, prefix = '' }: Servic
   const custom = useController<FormValues>({ name: `${prefix}${customSectionsKey}` });
   const chosen = type.field.value;
   const picked = Array.isArray(custom.field.value) ? (custom.field.value as string[]) : [];
-  const options = [
-    ...serviceType.options.map((option) => ({ value: option.value, label: option.label })),
-    ...(serviceType.allowCustom
-      ? [{ value: customServiceType, label: 'Otro: elegir las secciones' }]
-      : []),
-  ];
+  const options = serviceTypeOptions(serviceType);
   const cell = width >= 640 ? 'w-1/2 p-1.5' : 'w-full p-1.5';
 
   function toggle(id: string) {

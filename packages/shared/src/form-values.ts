@@ -16,6 +16,19 @@ export const serviceTypeKey = 'service_type';
 export const customSectionsKey = 'custom_sections';
 export const customServiceType = 'custom';
 
+export function serviceTypeOptions(serviceType: FormServiceType) {
+  return [
+    ...serviceType.options.map(({ value, label }) => ({ value, label })),
+    ...(serviceType.allowCustom
+      ? [{ value: customServiceType, label: 'Otro: elegir las secciones' }]
+      : []),
+  ];
+}
+
+export function serviceTypeLabel(serviceType: FormServiceType, value: unknown) {
+  return serviceTypeOptions(serviceType).find((option) => option.value === value)?.label ?? null;
+}
+
 const fieldTypes = new Set<string>([
   'text',
   'date',

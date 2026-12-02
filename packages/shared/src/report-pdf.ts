@@ -18,6 +18,8 @@ import {
   isEmptyValue,
   isField,
   rowsOf,
+  serviceTypeKey,
+  serviceTypeLabel,
 } from './form-values.ts';
 import {
   classificationLabel,
@@ -331,6 +333,13 @@ function attentionHtml(summary: ReportSummary) {
   return `<div class="attention"><h3>Qué requiere atención</h3>${rows.join('')}</div>`;
 }
 
+function serviceTypeHtml({ definition, answers }: ReportPdfInput) {
+  const type = definition.serviceType;
+  const label = type && serviceTypeLabel(type, answers[serviceTypeKey]);
+  if (!type || !label) return '';
+  return `<dl class="facts"><div class="fact"><dt>${e(type.label)}</dt><dd>${e(label)}</dd></div></dl>`;
+}
+
 function coverHtml(input: ReportPdfInput, summary: ReportSummary, ctx: Context) {
   const { client, branch, system } = input.snapshot;
   const contact = [input.technician.phone, input.technician.email].filter(Boolean).join(', ');
@@ -364,7 +373,7 @@ function coverHtml(input: ReportPdfInput, summary: ReportSummary, ctx: Context) 
             ])
           : ''
       }
-      <div class="card service"><h3>Servicio</h3>${nodesHtml(head, input.answers, ctx)}</div>
+    <div class="card service"><h3>Servicio</h3>${nodesHtml(head, input.answers, ctx)}${serviceTypeHtml(input)}</div>
     </div>
     ${attentionHtml(summary)}`;
 }

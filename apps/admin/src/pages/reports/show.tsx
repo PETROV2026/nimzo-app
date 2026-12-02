@@ -71,7 +71,7 @@ export function ReportShow() {
       open?.({
         type: 'error',
         message: 'No se pudo preparar el PDF',
-        description: 'Revisa tu conexión e intenta de nuevo.',
+        description: 'Revisa tu conexión o que el reporte tenga sus firmas, e intenta de nuevo.',
       });
     } finally {
       setPrinting(false);
