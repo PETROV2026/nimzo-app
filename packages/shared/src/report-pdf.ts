@@ -89,26 +89,29 @@ function cssString(text: string) {
   return `"${text.replace(/[\\"]/g, '\\$&').replace(/[<\n]/g, ' ')}"`;
 }
 
-export function photoKey(photo: unknown): string | null {
-  if (!photo || typeof photo !== 'object') return null;
-  const { path, uri } = photo as { path?: unknown; uri?: unknown };
-  if (typeof path === 'string') return path;
-  return typeof uri === 'string' ? uri : null;
+export function reportFolder(report: { id: string; technician_id: string }) {
+  return `${report.technician_id}/${report.id}/`;
 }
 
-export function reportPhotoKeys(answers: unknown): string[] {
-  const keys = new Set<string>();
+export function photoPath(photo: unknown, folder = ''): string | null {
+  if (!photo || typeof photo !== 'object' || !('path' in photo)) return null;
+  const { path } = photo;
+  return typeof path === 'string' && path.startsWith(folder) ? path : null;
+}
+
+export function reportPhotoPaths(answers: unknown, folder: string): string[] {
+  const paths = new Set<string>();
   const visit = (value: unknown) => {
     if (Array.isArray(value)) value.forEach(visit);
     else if (value && typeof value === 'object') {
       if ('takenAt' in value) {
-        const key = photoKey(value);
-        if (key) keys.add(key);
+        const path = photoPath(value, folder);
+        if (path) paths.add(path);
       } else Object.values(value).forEach(visit);
     }
   };
   visit(answers);
-  return [...keys];
+  return [...paths];
 }
 
 function answerHtml(field: FormField, value: unknown, showUnit = true) {
@@ -139,8 +142,8 @@ function photosHtml(value: unknown, images: Record<string, string>) {
   const photos = rowsOf(value);
   if (photos.length === 0) return '';
   const figures = photos.map((photo, index) => {
-    const key = photoKey(photo);
-    const src = key ? images[key] : undefined;
+    const path = photoPath(photo);
+    const src = path ? images[path] : undefined;
     const image = src
       ? `<img src="${e(src)}" alt="">`
       : '<div class="photo-missing">Foto pendiente de subir</div>';

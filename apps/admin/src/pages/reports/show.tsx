@@ -4,7 +4,13 @@ import Typography from '@mui/material/Typography';
 import Stack from '@mui/material/Stack';
 import PictureAsPdfOutlined from '@mui/icons-material/PictureAsPdfOutlined';
 import Button from '@mui/material/Button';
-import { formatFolio, formDefinitionFor, formTitle, type Report } from '@nimzo/shared';
+import {
+  formatFolio,
+  formDefinitionFor,
+  formTitle,
+  type Report,
+  reportFolder,
+} from '@nimzo/shared';
 import { useList, useNotification } from '@refinedev/core';
 import { useParams } from 'react-router';
 import { useState } from 'react';
@@ -100,6 +106,7 @@ export function ReportShow() {
                 formCode={report.form_code}
                 formVersion={report.form_version}
                 answers={report.answers}
+                folder={reportFolder(report)}
               />
               <SignaturesBox
                 signers={[

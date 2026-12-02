@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { formDefinitionSchema } from '../src/form-definition.ts';
-import { type ReportPdfInput, reportPdfHtml, reportPhotoKeys } from '../src/report-pdf.ts';
+import { type ReportPdfInput, reportPdfHtml, reportPhotoPaths } from '../src/report-pdf.ts';
 
 const definition = formDefinitionSchema.parse({
   code: 'demo_pdf',
@@ -95,5 +95,17 @@ test('shows photos with their place and never mentions the app', () => {
 });
 
 test('finds every photo in the answers', () => {
-  assert.deepEqual(reportPhotoKeys(input.answers), ['tech/report/foto.jpg']);
+  assert.deepEqual(reportPhotoPaths(input.answers, 'tech/report/'), ['tech/report/foto.jpg']);
+  assert.deepEqual(
+    reportPhotoPaths(
+      {
+        photos: [
+          { takenAt: 'x', path: 'otro/reporte/foto.jpg' },
+          { takenAt: 'x', uri: 'file:///foto.jpg' },
+        ],
+      },
+      'tech/report/',
+    ),
+    [],
+  );
 });

@@ -24,7 +24,7 @@ import { Postbox } from '@/components/postbox';
 
 import { AnswerValue } from './answer-value';
 import { ListAnswers, TableAnswers } from './answer-tables';
-import { PhotoAnswers } from './photo-answers';
+import { PhotoAnswers, PhotoFolder } from './photo-answers';
 
 const Row = styled(Box)(({ theme }) => ({
   display: 'flex',
@@ -145,10 +145,9 @@ function serviceTypeLabel(definition: FormDefinition, values: FormValues) {
   const option = definition.serviceType?.options.find((item) => item.value === chosen);
   return option?.label ?? (chosen ? String(chosen) : 'Sin respuesta');
 }
+type ReportAnswersProps = { formCode: string; formVersion: number; answers: Json; folder: string };
 
-type ReportAnswersProps = { formCode: string; formVersion: number; answers: Json };
-
-export function ReportAnswers({ formCode, formVersion, answers }: ReportAnswersProps) {
+export function ReportAnswers({ formCode, formVersion, answers, folder }: ReportAnswersProps) {
   const definition = formDefinitionFor(formCode);
   const values = answers as FormValues;
 
@@ -161,42 +160,44 @@ export function ReportAnswers({ formCode, formVersion, answers }: ReportAnswersP
   }
 
   return (
-    <Stack spacing={2.5}>
-      {definition.version !== formVersion && (
-        <Notice severity="warning" title="El formato cambió desde que se llenó este reporte">
-          Se llenó con la versión {formVersion} y el panel tiene la versión {definition.version}.
-          Algunas respuestas podrían no mostrarse.
-        </Notice>
-      )}
-      <Postbox title="Datos del servicio">
-        <NodeList nodes={[...definition.report, ...(definition.header ?? [])]} values={values} />
-        {definition.serviceType && (
-          <AnswerRow label={definition.serviceType.label}>
-            {serviceTypeLabel(definition, values)}
-          </AnswerRow>
+    <PhotoFolder value={folder}>
+      <Stack spacing={2.5}>
+        {definition.version !== formVersion && (
+          <Notice severity="warning" title="El formato cambió desde que se llenó este reporte">
+            Se llenó con la versión {formVersion} y el panel tiene la versión {definition.version}.
+            Algunas respuestas podrían no mostrarse.
+          </Notice>
         )}
-      </Postbox>
-      {formSections(definition, values).map((section) => (
-        <Postbox key={section.id} title={section.title}>
-          <NodeList nodes={section.children} values={values} />
+        <Postbox title="Datos del servicio">
+          <NodeList nodes={[...definition.report, ...(definition.header ?? [])]} values={values} />
+          {definition.serviceType && (
+            <AnswerRow label={definition.serviceType.label}>
+              {serviceTypeLabel(definition, values)}
+            </AnswerRow>
+          )}
         </Postbox>
-      ))}
-      <ItemAnswers definition={definition} values={values} />
-      {definition.serviceObservations && (
-        <Postbox title="Observaciones">
-          <ObservationsAnswers node={definition.serviceObservations} values={values} />
+        {formSections(definition, values).map((section) => (
+          <Postbox key={section.id} title={section.title}>
+            <NodeList nodes={section.children} values={values} />
+          </Postbox>
+        ))}
+        <ItemAnswers definition={definition} values={values} />
+        {definition.serviceObservations && (
+          <Postbox title="Observaciones">
+            <ObservationsAnswers node={definition.serviceObservations} values={values} />
+          </Postbox>
+        )}
+        <Postbox title={definition.commentsLabel}>
+          <Typography
+            sx={{ whiteSpace: 'pre-wrap' }}
+            color={values.comments ? undefined : 'text.secondary'}
+          >
+            {typeof values.comments === 'string' && values.comments
+              ? values.comments
+              : 'Sin comentarios'}
+          </Typography>
         </Postbox>
-      )}
-      <Postbox title={definition.commentsLabel}>
-        <Typography
-          sx={{ whiteSpace: 'pre-wrap' }}
-          color={values.comments ? undefined : 'text.secondary'}
-        >
-          {typeof values.comments === 'string' && values.comments
-            ? values.comments
-            : 'Sin comentarios'}
-        </Typography>
-      </Postbox>
-    </Stack>
+      </Stack>
+    </PhotoFolder>
   );
 }

@@ -6,7 +6,8 @@ import {
   reportFilesBucket,
   type ReportPdfSnapshot,
   reportPdfHtml,
-  reportPhotoKeys,
+  reportFolder,
+  reportPhotoPaths,
 } from '@nimzo/shared';
 
 import { supabase } from '@/lib/supabase';
@@ -16,9 +17,12 @@ import type { ReportDetail } from './show';
 
 async function signedUrls(bucket: string, paths: string[]) {
   if (paths.length === 0) return new Map<string, string>();
-  const { data } = await supabase.storage.from(bucket).createSignedUrls(paths, signedUrlSeconds);
+  const { data, error } = await supabase.storage
+    .from(bucket)
+    .createSignedUrls(paths, signedUrlSeconds);
+  if (error) throw error;
   return new Map(
-    (data ?? []).flatMap((item) =>
+    data.flatMap((item) =>
       item.path && item.signedUrl ? [[item.path, item.signedUrl] as const] : [],
     ),
   );
@@ -47,7 +51,8 @@ function printHtml(html: string, title: string) {
 
 export async function printReport(report: ReportDetail, definition: FormDefinition) {
   const answers = report.answers as FormValues;
-  const photoPaths = reportPhotoKeys(answers);
+  const snapshot = report.snapshot as ReportPdfSnapshot;
+  const photoPaths = reportPhotoPaths(answers, reportFolder(report));
   const logoPath = report.technician?.logo_path ?? null;
   const [files, logos] = await Promise.all([
     signedUrls(reportFilesBucket, [
@@ -58,18 +63,22 @@ export async function printReport(report: ReportDetail, definition: FormDefiniti
     signedUrls(companyLogoBucket, logoPath ? [logoPath] : []),
   ]);
 
+  const supervisorSignature = files.get(report.supervisor_signature_path);
+  const technicianSignature = files.get(report.technician_signature_path);
+  if (!supervisorSignature || !technicianSignature) throw new Error('Faltan las firmas');
+
   const folio = formatFolio(report.folio);
-  const clientName = (report.snapshot as ReportPdfSnapshot).client?.name;
+  const clientName = snapshot.client?.name;
 
   const html = reportPdfHtml({
     definition,
     answers,
-    folio: formatFolio(report.folio),
+    folio,
     formName: report.form?.name ?? report.form_code,
     formSubtitle: report.form?.subtitle ?? null,
     sentAt: report.sent_at,
     signedAt: report.signed_at,
-    snapshot: report.snapshot as ReportPdfSnapshot,
+    snapshot,
     technician: {
       name: report.technician?.full_name ?? 'Técnico',
       phone: report.technician?.phone ?? null,
@@ -78,8 +87,8 @@ export async function printReport(report: ReportDetail, definition: FormDefiniti
     supervisorName: report.supervisor_name,
     images: {
       logo: logoPath ? (logos.get(logoPath) ?? null) : null,
-      supervisorSignature: files.get(report.supervisor_signature_path) ?? null,
-      technicianSignature: files.get(report.technician_signature_path) ?? null,
+      supervisorSignature,
+      technicianSignature,
       photos: Object.fromEntries(
         photoPaths.flatMap((path) => {
           const url = files.get(path);
