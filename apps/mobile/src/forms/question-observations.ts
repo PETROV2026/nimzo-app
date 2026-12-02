@@ -4,13 +4,14 @@ import {
   type FormValues,
   formSections,
   hasAnswer,
+  headNodes,
   hiddenIds,
   hiddenInNodes,
   isEmptyValue,
   isField,
   itemSections,
   rowIdKey,
-} from './form-values.ts';
+} from './form-visibility.ts';
 
 const observationsKey = 'question_observations';
 const separator = ':';
@@ -55,7 +56,7 @@ function sectionNodes(sections: { children: FormNode[] }[]) {
 }
 
 function topFrame({ definition, values, visibleOnly }: Context): Frame {
-  const head = [...definition.report, ...(definition.header ?? [])];
+  const head = headNodes(definition);
   const sections = visibleOnly ? formSections(definition, values) : definition.sections;
   return {
     nodes: [...head, ...sectionNodes(sections)],
@@ -208,7 +209,7 @@ export function withRowIds(
   values: FormValues,
   newId: () => string,
 ): FormValues {
-  const head = [...definition.report, ...(definition.header ?? [])];
+  const head = headNodes(definition);
   const result = withIdsIn([...head, ...sectionNodes(definition.sections)], values, newId);
   const items = definition.items;
   if (!items || !Array.isArray(result[items.id])) return result;
