@@ -84,7 +84,7 @@ export function QuestionObservationFooter({ name, questionKey, indent }: FooterP
           <TextAction
             icon="add-circle-outline"
             label="Agregar observación"
-            onPress={() => open(name)}
+            onPress={() => open(name, true)}
           />
         </View>
       </View>
