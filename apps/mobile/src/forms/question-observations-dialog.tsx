@@ -110,7 +110,7 @@ function QuestionObservationsDialog({ definition, node, name, onClose }: DialogP
       submitVariant="primary"
       closeOnBackdrop
       footerStart={
-        readOnly ? undefined : (
+        readOnly || entries.length > 0 ? undefined : (
           <TextAction
             icon="add-circle-outline"
             label="Agregar observación"
@@ -124,7 +124,7 @@ function QuestionObservationsDialog({ definition, node, name, onClose }: DialogP
       <View className="gap-4">
         {entries.length === 0 ? (
           <Text className="rounded-lg border border-dashed border-border-strong px-4 py-4 font-sans text-base text-muted">
-            {readOnly ? 'Sin observaciones.' : 'Aún no hay observaciones de esta pregunta.'}
+            {readOnly ? 'Sin observación.' : 'Esta pregunta aún no tiene observación.'}
           </Text>
         ) : null}
         {entries.map((entry, position) => (
@@ -132,7 +132,7 @@ function QuestionObservationsDialog({ definition, node, name, onClose }: DialogP
             key={entry.id}
             fields={node.children}
             name={`${node.id}.${entry.index}`}
-            number={position + 1}
+            number={entries.length > 1 ? position + 1 : undefined}
             open={!collapsed.has(entry.id)}
             onToggle={() => toggle(entry.id)}
             onRemove={readOnly ? undefined : () => remove(entry.index)}

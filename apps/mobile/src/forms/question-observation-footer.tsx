@@ -2,7 +2,7 @@ import { useCallback, useRef, useSyncExternalStore } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Animated, { Easing, Keyframe, ReduceMotion } from 'react-native-reanimated';
 import { useFormContext } from 'react-hook-form';
-import { questionObservationsKey } from '@nimzo/shared';
+import { observationFields, questionObservationsKey } from '@nimzo/shared';
 import { Icon } from '@/components/icon';
 import { TextAction } from '@/components/text-action';
 import { useQuestionObservations } from '@/forms/form-context';
@@ -65,8 +65,19 @@ function useObservationsSummary(key: string) {
   return useSyncExternalStore(listen, read);
 }
 
-function countLabel(count: number) {
-  return count === 1 ? '1 observación' : `${count} observaciones`;
+const classificationField = observationFields.find((field) => field.id === 'classification');
+
+function classificationLabel(severity: Severity | undefined) {
+  if (!classificationField || !('options' in classificationField)) return 'Observación';
+  return (
+    classificationField.options.find((item) => item.value === severity)?.label ?? 'Observación'
+  );
+}
+
+function chipLabel(summary: ObservationsSummary) {
+  return summary.count === 1
+    ? classificationLabel(summary.severity)
+    : `${summary.count} observaciones`;
 }
 
 type FooterProps = { name: string; questionKey: string; indent: boolean };
@@ -94,7 +105,7 @@ export function QuestionObservationFooter({ name, questionKey, indent }: FooterP
   const style = summary.incomplete
     ? undefined
     : chipStyles[summary.severity ?? 'noncritical_deficiency'];
-  const label = summary.incomplete ? 'Falta completar' : countLabel(summary.count);
+  const label = summary.incomplete ? 'Falta completar' : chipLabel(summary);
 
   return (
     <View className={`-mt-2 pb-3 pr-4 ${padding}`}>
@@ -106,9 +117,9 @@ export function QuestionObservationFooter({ name, questionKey, indent }: FooterP
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={
-            summary.incomplete ? `${countLabel(summary.count)}: falta completar` : label
+            summary.incomplete ? 'Observación: falta completar' : `Observación: ${label}`
           }
-          accessibilityHint="Abre las observaciones de esta pregunta"
+          accessibilityHint="Abre la observación de esta pregunta"
           onPress={() => open(name)}
           className={`min-h-14 flex-row items-center gap-2.5 rounded-full border-[1.5px] pl-3.5 pr-4 active:opacity-70 ${style ? style.box : 'border-danger-strong bg-background'}`}
         >

@@ -541,14 +541,14 @@ export function ObservationCard({
 }: {
   fields: FormField[];
   name: string;
-  number: number;
+  number?: number;
   open: boolean;
   onToggle: () => void;
   onRemove?: () => void;
 }) {
   const row = (useWatch<FormValues>({ name }) ?? {}) as FormValues;
   const summary = observationSummary(row);
-  const title = `Observación ${number}`;
+  const title = number === undefined ? 'Observación' : `Observación ${number}`;
 
   return (
     <View

@@ -69,6 +69,10 @@ The three options considered:
 - Body: the observation cards for that question, with the current observation card layout (`ObservationCard`) and an "+ Agregar observación" action. When it opens from a new failure, it starts with one empty card ready to type.
 - Closing (Listo, the X, tapping outside, Android back) keeps what was written. An entry left completely empty (no text, no classification, no photos) is discarded on close. An entry with something but missing a required field stays (see "Required fields").
 
+### One observation per question (decided by the user)
+
+- A question has at most one observation. The modal offers "+ Agregar observación" only while the question has none; the chip under the question shows that observation's classification instead of a count. Drafts that already hold several entries for a question keep and show them, but no more can be added.
+
 ### Required fields (decided by the user)
 
 - In a question observation, **the observation text and the classification are required**; photos are optional. Today none of the three `serviceObservationFields` is required, so the question observation fields set `required` on those two (the observation report's own `client_observations` fields are not changed).
