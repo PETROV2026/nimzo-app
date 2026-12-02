@@ -487,7 +487,7 @@ function OptionBadge({ fields, id, value }: { fields: FormNode[]; id: string; va
   return <Badge label={option.label} tone={observationTones[id]?.[value] ?? 'neutral'} />;
 }
 
-function ObservationBody({ fields, name }: { fields: FormField[]; name: string }) {
+export function ObservationBody({ fields, name }: { fields: FormField[]; name: string }) {
   const blocks = useMemo(() => arrangeObservation(fields), [fields]);
   return (
     <ScopeProvider prefix={name} nodes={fields}>

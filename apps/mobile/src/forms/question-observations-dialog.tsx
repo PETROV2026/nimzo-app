@@ -6,10 +6,12 @@ import {
   useMemo,
   useState,
 } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { useFieldArray, useFormContext, useWatch } from 'react-hook-form';
 import type { FormDefinition, FormObservations } from '@nimzo/shared';
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { FormDialog } from '@/components/form-dialog';
+import { Icon } from '@/components/icon';
 import { TextAction } from '@/components/text-action';
 import {
   type QuestionObservations,
@@ -25,7 +27,8 @@ import {
   questionField,
   questionKey,
 } from '@/forms/question-observations';
-import { ObservationCard } from '@/forms/render-node';
+import { ObservationBody, ObservationCard } from '@/forms/render-node';
+import { colors } from '@/theme';
 
 type EntryValues = Record<string, Record<string, unknown>[]>;
 
@@ -59,6 +62,7 @@ function QuestionObservationsDialog({ definition, node, name, onClose }: DialogP
     };
   });
   const answer = useWatch<FormValues>({ name });
+  const [confirming, setConfirming] = useState(false);
   const { fields, append, remove } = useFieldArray<EntryValues>({ name: node.id });
   const [collapsed, setCollapsed] = useState(() => {
     const entries = entriesOf(getValues(), question.key);
@@ -100,46 +104,85 @@ function QuestionObservationsDialog({ definition, node, name, onClose }: DialogP
       <FailingBadge label={field.type === 'check' ? 'X' : 'NO'} />
     ) : undefined;
 
-  return (
-    <FormDialog
-      title="Observaciones"
-      titleBadge={badge}
-      dirty={false}
-      cancelable={false}
-      submitLabel="Listo"
-      submitVariant="primary"
-      closeOnBackdrop
-      footerStart={
-        readOnly || entries.length > 0 ? undefined : (
-          <TextAction
-            icon="add-circle-outline"
-            label="Agregar observación"
-            onPress={() => append({ question: question.key })}
-          />
-        )
-      }
-      onSubmit={close}
-      onClose={close}
+  const single = entries.length === 1 ? entries[0] : undefined;
+
+  function removeSingle() {
+    setConfirming(false);
+    if (single) remove(single.index);
+    onClose();
+  }
+
+  function askRemove() {
+    if (!single) return;
+    const entry = entriesOf(getValues(), question.key).find(({ index }) => index === single.index);
+    if (!entry || isBlank(entry.entry)) removeSingle();
+    else setConfirming(true);
+  }
+
+  const footerStart = readOnly ? undefined : single ? (
+    <Pressable
+      onPress={askRemove}
+      accessibilityRole="button"
+      className="min-h-14 flex-row items-center gap-2 self-start rounded-lg px-3 active:bg-destructive/10"
     >
-      <View className="gap-4">
+      <Icon name="trash-outline" size={22} color={colors.destructive} />
+      <Text className="font-sans-semibold text-lg text-destructive">Quitar observación</Text>
+    </Pressable>
+  ) : entries.length === 0 ? (
+    <TextAction
+      icon="add-circle-outline"
+      label="Agregar observación"
+      onPress={() => append({ question: question.key })}
+    />
+  ) : undefined;
+
+  return (
+    <>
+      <FormDialog
+        title="Observación"
+        titleBadge={badge}
+        dirty={false}
+        cancelable={false}
+        submitLabel="Listo"
+        submitVariant="primary"
+        closeOnBackdrop
+        footerStart={footerStart}
+        onSubmit={close}
+        onClose={close}
+      >
         {entries.length === 0 ? (
           <Text className="rounded-lg border border-dashed border-border-strong px-4 py-4 font-sans text-base text-muted">
             {readOnly ? 'Sin observación.' : 'Esta pregunta aún no tiene observación.'}
           </Text>
-        ) : null}
-        {entries.map((entry, position) => (
-          <ObservationCard
-            key={entry.id}
-            fields={node.children}
-            name={`${node.id}.${entry.index}`}
-            number={entries.length > 1 ? position + 1 : undefined}
-            open={!collapsed.has(entry.id)}
-            onToggle={() => toggle(entry.id)}
-            onRemove={readOnly ? undefined : () => remove(entry.index)}
-          />
-        ))}
-      </View>
-    </FormDialog>
+        ) : single ? (
+          <ObservationBody fields={node.children} name={`${node.id}.${single.index}.`} />
+        ) : (
+          <View className="gap-4">
+            {entries.map((entry, position) => (
+              <ObservationCard
+                key={entry.id}
+                fields={node.children}
+                name={`${node.id}.${entry.index}`}
+                number={position + 1}
+                open={!collapsed.has(entry.id)}
+                onToggle={() => toggle(entry.id)}
+                onRemove={readOnly ? undefined : () => remove(entry.index)}
+              />
+            ))}
+          </View>
+        )}
+      </FormDialog>
+      {confirming ? (
+        <ConfirmDialog
+          title="¿Quitar esta observación?"
+          message="Se borrarán el texto, la clasificación y las fotos de esta pregunta."
+          confirmLabel="Quitar"
+          tone="destructive"
+          onConfirm={removeSingle}
+          onClose={() => setConfirming(false)}
+        />
+      ) : null}
+    </>
   );
 }
 
