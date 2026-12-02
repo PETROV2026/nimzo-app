@@ -326,8 +326,10 @@ test('question observations are saved with the rest of the answers', () => {
     serviceObservations: true,
   });
   const values = {
-    a: { status: 'ok' },
-    question_observations: [{ observation: 'Fuga', classification: 'critical_deficiency' }],
+    a: { status: 'x' },
+    question_observations: [
+      { question: 'a', observation: 'Fuga', classification: 'critical_deficiency' },
+    ],
   };
   assert.deepEqual(visibleValues(form, values), values);
 });

@@ -8,6 +8,12 @@ import type {
   FormServiceType,
 } from '@nimzo/shared';
 
+import {
+  isBlank,
+  keepQuestionObservations,
+  observesFailingQuestion,
+} from './question-observations.ts';
+
 export type FormValues = Record<string, unknown>;
 
 export type Condition = { field: string; equals: string | boolean | number };
@@ -15,6 +21,7 @@ export type Condition = { field: string; equals: string | boolean | number };
 export const serviceTypeKey = 'service_type';
 export const customSectionsKey = 'custom_sections';
 export const customServiceType = 'custom';
+export const rowIdKey = 'row_id';
 
 const fieldTypes = new Set<string>([
   'text',
@@ -47,7 +54,11 @@ export function isEmptyValue(value: unknown) {
 export function hasAnswer(value: unknown): boolean {
   if (isEmptyValue(value)) return false;
   if (Array.isArray(value)) return value.some(hasAnswer);
-  if (typeof value === 'object') return Object.values(value as object).some(hasAnswer);
+  if (typeof value === 'object') {
+    return Object.entries(value as object).some(
+      ([key, item]) => key !== rowIdKey && hasAnswer(item),
+    );
+  }
   return true;
 }
 
@@ -207,7 +218,28 @@ function serviceTypeChosen(serviceType: FormServiceType | undefined, chosen: unk
   return serviceType.options.some((option) => option.value === chosen);
 }
 
+function collectObservationsMissing(
+  definition: FormDefinition,
+  values: FormValues,
+  missing: string[],
+) {
+  const node = definition.questionObservations;
+  if (!node) return;
+  const observed = observesFailingQuestion(definition, values);
+  rowsOf(values[node.id]).forEach((entry, index) => {
+    if (!observed(entry) || isBlank(entry)) return;
+    const hidden = hiddenInNodes(node.children, entry);
+    collectMissing(node.children, entry, hidden, `${node.id}.${index}.`, missing);
+  });
+}
+
 export function missingRequired(definition: FormDefinition, values: FormValues) {
+  const missing = requiredMissing(definition, values);
+  collectObservationsMissing(definition, values, missing);
+  return missing;
+}
+
+function requiredMissing(definition: FormDefinition, values: FormValues) {
   const missing: string[] = [];
   const { hidden } = visibility(definition, values);
   collectMissing(headNodes(definition), values, hidden, '', missing);
@@ -305,7 +337,7 @@ export function visibleValues(definition: FormDefinition, values: FormValues): F
       keepEntry(definition, values, entry),
     );
   }
-  return kept;
+  return keepQuestionObservations(definition, kept);
 }
 
 export type ChunkKind = 'rows' | 'chips' | 'grid' | 'block';
