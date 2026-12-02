@@ -128,6 +128,7 @@ function Thumbnails({
         ) : (
           <View
             key={`${index}:${uri}`}
+            accessible
             accessibilityLabel={`${label} no disponible en este dispositivo`}
             className="size-[72px] items-center justify-center rounded-xl border border-border bg-surface"
           >

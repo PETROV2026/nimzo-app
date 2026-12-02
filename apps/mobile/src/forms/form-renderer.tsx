@@ -1,4 +1,5 @@
 import {
+  Fragment,
   memo,
   type ReactNode,
   useCallback,
@@ -197,17 +198,18 @@ function EnabledSections({
   }
 
   return sections.map((section) => (
-    <SectionCard
-      key={section.id}
-      id={section.id}
-      number={definition.sections.indexOf(section) + 1}
-      title={section.title}
-      note={section.note}
-      onSectionLayout={onSectionLayout}
-    >
+    <Fragment key={section.id}>
       {sectionLead?.[section.id]}
-      <Nodes nodes={section.children} />
-    </SectionCard>
+      <SectionCard
+        id={section.id}
+        number={definition.sections.indexOf(section) + 1}
+        title={section.title}
+        note={section.note}
+        onSectionLayout={onSectionLayout}
+      >
+        <Nodes nodes={section.children} />
+      </SectionCard>
+    </Fragment>
   ));
 }
 
