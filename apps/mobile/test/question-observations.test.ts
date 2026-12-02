@@ -243,6 +243,17 @@ describe('hidden questions lose their observations', () => {
     );
   });
 
+  test('saved values drop blank observations of failing questions', () => {
+    const values = {
+      valve: x,
+      [questionObservationsKey]: [
+        { question: 'valve', observation: '', classification: '', photos: [] },
+        observation('valve'),
+      ],
+    };
+    assert.deepEqual(visibleValues(form, values)[questionObservationsKey], [observation('valve')]);
+  });
+
   test('a disabled item section drops them', () => {
     const items = formDefinitionSchema.parse({
       code: 'test_items',

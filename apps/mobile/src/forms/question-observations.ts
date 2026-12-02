@@ -262,9 +262,12 @@ export function keepQuestionObservations(
 ): FormValues {
   const node = definition.questionObservations;
   if (!node || !Array.isArray(values[node.id])) return values;
+  const observes = observesFailingQuestion(definition, values);
   return {
     ...values,
-    [node.id]: (values[node.id] as unknown[]).filter(observesFailingQuestion(definition, values)),
+    [node.id]: (values[node.id] as unknown[]).filter(
+      (entry) => observes(entry) && !isBlank(entry as FormValues),
+    ),
   };
 }
 
