@@ -26,6 +26,10 @@ jobs:
           ACTOR: ${{ github.actor }}
         run: |
           prs=$(gh api "repos/$REPO/commits/$SHA/pulls" --jq '[.[] | select(.merged_at != null)] | length')
+          if [ "$prs" -eq 0 ]; then
+            prs=$(gh pr list --repo "$REPO" --base "$BRANCH" --state merged --limit 100 \
+              --json mergeCommit --jq "[.[] | select(.mergeCommit.oid == \"$SHA\")] | length")
+          fi
           if [ "$prs" -gt 0 ]; then
             echo "Commit $SHA was merged through a pull request."
             exit 0
