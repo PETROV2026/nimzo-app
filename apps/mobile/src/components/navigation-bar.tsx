@@ -1,46 +1,83 @@
 import { Image } from 'expo-image';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { type LayoutChangeEvent, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import Animated, {
+  cubicBezier,
+  Easing,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import { Icon, type IconName } from '@/components/icon';
-import { useKeyboardVisible } from '@/lib/use-keyboard-visible';
+import { sectionFor } from '@/navigation/sections';
 import { colors } from '@/theme';
 
-type Variant = 'rail' | 'dock';
+const moveEasing = Easing.bezier(0.77, 0, 0.175, 1);
+const pressEasing = cubicBezier(0.23, 1, 0.32, 1);
 
-const icons: Record<string, { active: IconName; inactive: IconName }> = {
-  services: { active: 'clipboard', inactive: 'clipboard-outline' },
-  clients: { active: 'people', inactive: 'people-outline' },
-  notes: { active: 'document-text', inactive: 'document-text-outline' },
-  profile: { active: 'person-circle', inactive: 'person-circle-outline' },
-};
+type Box = { x: number; y: number; width: number; height: number };
 
-const palette = {
-  rail: {
-    item: 'min-h-20 w-full',
-    mark: 'h-14 w-14',
-    activeMark: 'bg-danger',
-    pressedMark: 'bg-background/20',
-    iconSize: 28,
-    activeIcon: colors['on-danger'],
-    inactiveIcon: `${colors.background}B3`,
-    labelSize: 'text-base',
-    activeLabel: 'text-background',
-    inactiveLabel: 'text-background/70',
-  },
-  dock: {
-    item: 'min-h-16 flex-1',
-    mark: 'h-9 w-16',
-    activeMark: '',
-    pressedMark: 'bg-border',
-    iconSize: 24,
-    activeIcon: colors.danger,
-    inactiveIcon: colors.muted,
-    labelSize: 'text-sm',
-    activeLabel: 'text-danger-strong',
-    inactiveLabel: 'text-muted',
-  },
-};
+function sameBox(a: Box | undefined, b: Box) {
+  return a?.x === b.x && a?.y === b.y && a?.width === b.width && a?.height === b.height;
+}
+
+function useBoxes() {
+  const [boxes, setBoxes] = useState<Record<string, Box>>({});
+  const measure = useCallback(
+    (id: string) => (event: LayoutChangeEvent) => {
+      const box = event.nativeEvent.layout;
+      setBoxes((current) => (sameBox(current[id], box) ? current : { ...current, [id]: box }));
+    },
+    [],
+  );
+  return { boxes, measure };
+}
+
+function Indicator({ box }: { box?: Box }) {
+  const reduced = useReducedMotion();
+  const x = useSharedValue(0);
+  const y = useSharedValue(0);
+  const width = useSharedValue(0);
+  const height = useSharedValue(0);
+  const opacity = useSharedValue(0);
+
+  useEffect(() => {
+    if (!box) {
+      opacity.set(0);
+      return;
+    }
+    if (opacity.get() === 0 || reduced) {
+      x.set(box.x);
+      y.set(box.y);
+      width.set(box.width);
+      height.set(box.height);
+      opacity.set(withTiming(1, { duration: reduced ? 0 : 150 }));
+      return;
+    }
+    const config = { duration: 250, easing: moveEasing };
+    x.set(withTiming(box.x, config));
+    y.set(withTiming(box.y, config));
+    width.set(withTiming(box.width, config));
+    height.set(withTiming(box.height, config));
+  }, [box, height, opacity, reduced, width, x, y]);
+
+  const style = useAnimatedStyle(() => ({
+    opacity: opacity.get(),
+    width: width.get(),
+    height: height.get(),
+    transform: [{ translateX: x.get() }, { translateY: y.get() }],
+  }));
+
+  return (
+    <Animated.View
+      pointerEvents="none"
+      className="absolute left-0 top-0 rounded-[20px] bg-danger-strong"
+      style={style}
+    />
+  );
+}
 
 const brandMark = require('@nimzo/brand/logos/icon-color.webp');
 
@@ -58,7 +95,18 @@ function useTallestHeight() {
   };
 }
 
-type NavigationBarProps = BottomTabBarProps & { variant: Variant };
+type NavigationBarProps = BottomTabBarProps;
+
+type ItemProps = {
+  label: string;
+  accessibilityLabel: string | undefined;
+  testID: string | undefined;
+  icon: { active: IconName; inactive: IconName };
+  badge: string | number | undefined;
+  focused: boolean;
+  onPress: () => void;
+  onLongPress: () => void;
+};
 
 export function NavigationBar({
   state,
@@ -66,16 +114,19 @@ export function NavigationBar({
   emitter,
   navigateToTab,
   insets,
-  variant,
 }: NavigationBarProps) {
   const { minHeight, onLayout } = useTallestHeight();
-  const keyboardVisible = useKeyboardVisible();
+  const { boxes, measure } = useBoxes();
   const items = state.routes
-    .map((route, index) => ({ route, focused: state.index === index }))
-    .filter(({ route }) => route.name in icons)
-    .map(({ route, focused }) => {
+    .map((route, index) => ({
+      route,
+      focused: state.index === index,
+      section: sectionFor(route.name),
+    }))
+    .flatMap(({ route, focused, section }) => {
+      if (!section) return [];
       const { options } = descriptors[route.key];
-      const label = typeof options.title === 'string' ? options.title : route.name;
+      const label = typeof options.title === 'string' ? options.title : section.title;
 
       function handlePress() {
         const event = emitter.emit({
@@ -90,134 +141,123 @@ export function NavigationBar({
         emitter.emit({ type: 'tabLongPress', target: route.key });
       }
 
-      return {
-        name: route.name,
-        element: (
-          <NavigationItem
-            key={route.key}
-            label={label}
-            accessibilityLabel={options.tabBarAccessibilityLabel}
-            testID={options.tabBarButtonTestID}
-            icon={icons[route.name]}
-            badge={options.tabBarBadge}
-            focused={focused}
-            variant={variant}
-            onPress={handlePress}
-            onLongPress={handleLongPress}
-          />
-        ),
+      const props: ItemProps = {
+        label,
+        accessibilityLabel: options.tabBarAccessibilityLabel,
+        testID: options.tabBarButtonTestID,
+        icon: section.icon,
+        badge: options.tabBarBadge,
+        focused,
+        onPress: handlePress,
+        onLongPress: handleLongPress,
       };
+      return [{ name: route.name, focused, props }];
     });
 
-  if (variant === 'rail') {
-    const main = items.filter((item) => item.name !== 'profile').map((item) => item.element);
-    const profile = items.find((item) => item.name === 'profile')?.element;
-    return (
-      <View
-        accessibilityRole="tablist"
-        className="w-[120px] items-center bg-muted"
-        onLayout={onLayout}
-        style={{
-          minHeight,
-          paddingTop: insets.top + 16,
-          paddingBottom: insets.bottom + 16,
-          paddingLeft: insets.left,
-        }}
-      >
-        <View className="w-full items-center justify-center">
-          <Image
-            source={brandMark}
-            style={{ width: 42, height: 54 }}
-            contentFit="contain"
-            accessibilityLabel="Nimzo"
-          />
-        </View>
-        <View className="w-full flex-1 justify-center gap-4">{main}</View>
-        <View className="mb-4 h-px w-14 bg-background/20" />
-        <View className="w-full">{profile}</View>
-      </View>
-    );
-  }
-
-  if (keyboardVisible) return null;
+  const groupOf = (name: string) => (name === 'profile' ? 'profile' : 'main');
+  const active = items.find((item) => item.focused);
+  const group = active ? boxes[`group:${groupOf(active.name)}`] : undefined;
+  const item = active ? boxes[`item:${active.name}`] : undefined;
+  const indicator =
+    group && item
+      ? { x: group.x + item.x, y: group.y + item.y, width: item.width, height: item.height }
+      : undefined;
+  const railItem = (entry: (typeof items)[number]) => (
+    <NavigationItem key={entry.name} {...entry.props} onLayout={measure(`item:${entry.name}`)} />
+  );
 
   return (
     <View
       accessibilityRole="tablist"
-      className="w-full flex-row border-t border-border bg-background px-2 pt-2"
+      className="w-[120px] items-center bg-muted"
+      onLayout={onLayout}
       style={{
-        paddingBottom: insets.bottom + 8,
-        paddingLeft: insets.left + 8,
-        paddingRight: insets.right + 8,
+        minHeight,
+        paddingTop: insets.top + 16,
+        paddingBottom: insets.bottom + 16,
+        paddingLeft: insets.left,
       }}
     >
-      {items.map((item) => item.element)}
+      <Indicator box={indicator} />
+      <View className="w-full items-center justify-center">
+        <Image
+          source={brandMark}
+          style={{ width: 42, height: 54 }}
+          contentFit="contain"
+          accessibilityLabel="Nimzo"
+        />
+      </View>
+      <View
+        className="w-full flex-1 items-center justify-center gap-3"
+        onLayout={measure('group:main')}
+      >
+        {items.filter((entry) => groupOf(entry.name) === 'main').map(railItem)}
+      </View>
+      <View className="mb-3 h-px w-14 bg-background/20" />
+      <View className="w-full items-center" onLayout={measure('group:profile')}>
+        {items.filter((entry) => groupOf(entry.name) === 'profile').map(railItem)}
+      </View>
     </View>
   );
 }
 
-type NavigationItemProps = {
-  label: string;
-  accessibilityLabel: string | undefined;
-  testID: string | undefined;
-  icon: { active: IconName; inactive: IconName };
-  badge: string | number | undefined;
-  focused: boolean;
-  variant: Variant;
-  onPress: () => void;
-  onLongPress: () => void;
-};
+function spoken({ accessibilityLabel, label, badge }: ItemProps) {
+  const name = accessibilityLabel ?? label;
+  return badge === undefined ? name : `${name}, ${badge} pendientes`;
+}
 
-function NavigationItem({
-  label,
-  accessibilityLabel,
-  testID,
-  icon,
-  badge,
-  focused,
-  variant,
-  onPress,
-  onLongPress,
-}: NavigationItemProps) {
-  const tone = palette[variant];
-  const spokenLabel = accessibilityLabel ?? label;
+function Badge({ value }: { value: string | number | undefined }) {
+  if (value === undefined) return null;
+  return (
+    <View className="absolute -right-1 -top-1 h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1">
+      <Text maxFontSizeMultiplier={1.2} className="font-sans-bold text-xs text-on-accent">
+        {value}
+      </Text>
+    </View>
+  );
+}
+
+function NavigationItem(props: ItemProps & { onLayout: (event: LayoutChangeEvent) => void }) {
+  const { label, testID, icon, badge, focused, onPress, onLongPress, onLayout } = props;
+  const [pressed, setPressed] = useState(false);
   return (
     <Pressable
       onPress={onPress}
       onLongPress={onLongPress}
+      onPressIn={() => setPressed(true)}
+      onPressOut={() => setPressed(false)}
+      pressRetentionOffset={16}
+      onLayout={onLayout}
       testID={testID}
       accessibilityRole="tab"
-      accessibilityLabel={badge === undefined ? spokenLabel : `${spokenLabel}, ${badge} pendientes`}
+      accessibilityLabel={spoken(props)}
       accessibilityState={{ selected: focused }}
-      className={`items-center justify-center gap-1 ${tone.item}`}
     >
-      {({ pressed }) => (
-        <>
-          <View
-            className={`items-center justify-center rounded-full ${tone.mark} ${focused ? tone.activeMark : pressed ? tone.pressedMark : ''}`}
-          >
-            <Icon
-              name={focused ? icon.active : icon.inactive}
-              size={tone.iconSize}
-              color={focused ? tone.activeIcon : tone.inactiveIcon}
-            />
-            {badge === undefined ? null : (
-              <View className="absolute -right-1 -top-1 h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1">
-                <Text maxFontSizeMultiplier={1.2} className="font-sans-bold text-xs text-on-accent">
-                  {badge}
-                </Text>
-              </View>
-            )}
-          </View>
-          <Text
-            numberOfLines={1}
-            maxFontSizeMultiplier={1.3}
-            className={`${tone.labelSize} ${focused ? `font-sans-bold ${tone.activeLabel}` : `font-sans-medium ${tone.inactiveLabel}`}`}
-          >
-            {label}
-          </Text>
-        </>
-      )}
+      <Animated.View
+        style={{
+          transform: [{ scale: pressed ? 0.97 : 1 }],
+          transitionProperty: 'transform',
+          transitionDuration: '120ms',
+          transitionTimingFunction: pressEasing,
+        }}
+        className={`min-h-[84px] w-24 items-center justify-center gap-1.5 rounded-[20px] px-1 ${pressed && !focused ? 'bg-background/10' : ''}`}
+      >
+        <View>
+          <Icon
+            name={focused ? icon.active : icon.inactive}
+            size={28}
+            color={focused ? colors['on-danger'] : `${colors.background}B3`}
+          />
+          <Badge value={badge} />
+        </View>
+        <Text
+          numberOfLines={1}
+          maxFontSizeMultiplier={1.3}
+          className={`text-base ${focused ? 'font-sans-bold text-on-danger' : 'font-sans-medium text-background/70'}`}
+        >
+          {label}
+        </Text>
+      </Animated.View>
     </Pressable>
   );
 }
