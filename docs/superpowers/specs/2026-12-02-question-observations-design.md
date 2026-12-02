@@ -73,6 +73,14 @@ The three options considered:
 
 - A question has at most one observation. The modal offers "+ Agregar observación" only while the question has none; the chip under the question shows that observation's classification instead of a count. Drafts that already hold several entries for a question keep and show them, but no more can be added.
 
+### Same fields as the observation report (decided by the user, 2026-12-03)
+
+- The question modal now has the same fields as the observation report (`observationFields`), replacing the earlier "observation, classification and photos only" decision. The observation and the classification stay required. An entry is blank only when no field has a value.
+
+### History notice in the observation report (decided by the user, 2026-12-03)
+
+- When the branch has earlier observations, the history panel is a yellow notice card ("Esta sucursal ya tiene observaciones", counts of observations, visits and open ones, and a "Ver historial" outline button). Adding a new observation is the main green button "Agregar observación nueva" at the end of the Observaciones section, so the two actions are clearly different.
+
 ### Required fields (decided by the user)
 
 - In a question observation, **the observation text and the classification are required**; photos are optional. Today none of the three `serviceObservationFields` is required, so the question observation fields set `required` on those two (the observation report's own `client_observations` fields are not changed).

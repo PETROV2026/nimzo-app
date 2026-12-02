@@ -15,8 +15,8 @@ import { PhotoViewer } from '@/components/photo-viewer';
 import { getDefinition } from '@/forms/definitions';
 import { optionToneStyles } from '@/forms/fields/option-buttons';
 import {
-  historyCount,
   historyDate,
+  historySummary,
   historyTitles,
   maxHistoryVisits,
   optionLabel,
@@ -41,7 +41,7 @@ type ObservationHistoryPanelProps = {
 
 type ViewedPhoto = { uri: string; label: string };
 
-const panelTitle = 'Observaciones anteriores en esta sucursal';
+const panelTitle = 'Esta sucursal ya tiene observaciones';
 const expandEasing = Easing.out(Easing.cubic);
 
 const statusStyles: Record<string, { box: string; text: string }> = {
@@ -304,7 +304,7 @@ export const ObservationHistoryPanel = memo(function ObservationHistoryPanel({
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [viewing, setViewing] = useState<ViewedPhoto | null>(null);
-  const count = historyCount(visits);
+  const summary = historySummary(visits);
   const { shown, truncated } = recentVisits(visits);
 
   if (visits.length === 0) {
@@ -318,30 +318,45 @@ export const ObservationHistoryPanel = memo(function ObservationHistoryPanel({
     );
   }
 
-  const countLabel = count === 1 ? '1 observación' : `${count} observaciones`;
+  const openLabel = summary.open === 1 ? '1 sigue abierta' : `${summary.open} siguen abiertas`;
 
   return (
-    <View className="overflow-hidden rounded-2xl border border-border bg-background">
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${panelTitle}, ${countLabel}`}
-        accessibilityState={{ expanded: open }}
-        onPress={() => {
-          setMounted(true);
-          setOpen((current) => !current);
-        }}
-        className="min-h-[72px] flex-row items-center gap-3.5 px-5 py-3 active:bg-surface"
-      >
-        <HistoryIcon />
-        <Text className="flex-1 font-sans-semibold text-lg text-foreground">{panelTitle}</Text>
-        <View className="h-7 min-w-8 items-center justify-center rounded-full bg-muted px-2.5">
-          <Text className="font-sans-bold text-sm text-background">{count}</Text>
+    <View className="overflow-hidden rounded-2xl border-2 border-accent bg-accent/10">
+      <View className="flex-row flex-wrap items-center gap-4 px-5 py-4">
+        <View className="size-12 items-center justify-center rounded-full bg-accent">
+          <Icon name="time" size={24} color={colors['on-accent']} />
         </View>
-        <Chevron open={open} />
-      </Pressable>
+        <View className="min-w-[200px] flex-1 gap-1.5">
+          <Text accessibilityRole="header" className="font-sans-bold text-lg text-foreground">
+            {panelTitle}
+          </Text>
+          <Text className="font-sans text-base text-foreground">{summary.text}</Text>
+          {summary.open > 0 ? (
+            <View className="flex-row items-center gap-2 self-start rounded-full bg-background px-3 py-1">
+              <View className="size-2 rounded-full bg-danger-strong" />
+              <Text className="font-sans-semibold text-sm text-danger-strong">{openLabel}</Text>
+            </View>
+          ) : null}
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={open ? 'Ocultar historial' : `Ver historial, ${summary.text}`}
+          accessibilityState={{ expanded: open }}
+          onPress={() => {
+            setMounted(true);
+            setOpen((current) => !current);
+          }}
+          className="min-h-14 flex-row items-center gap-2 rounded-xl border-2 border-foreground bg-background px-4 active:bg-surface"
+        >
+          <Text className="font-sans-semibold text-base text-foreground">
+            {open ? 'Ocultar historial' : 'Ver historial'}
+          </Text>
+          <Chevron open={open} />
+        </Pressable>
+      </View>
       <Expandable open={open}>
         {mounted ? (
-          <View className="border-t border-border px-5 pb-6 pt-5">
+          <View className="border-t border-accent bg-background px-5 pb-6 pt-5">
             {shown.map((visit, index) => (
               <Visit
                 key={visit.reportId}

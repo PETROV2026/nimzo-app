@@ -4,6 +4,7 @@ import { describe, test } from 'node:test';
 import { observationFields } from '../../../packages/shared/src/form-definition.ts';
 import {
   historyCount,
+  historySummary,
   historyDate,
   historyTitles,
   maxHistoryVisits,
@@ -109,5 +110,25 @@ describe('history view', () => {
     assert.equal(result.truncated, true);
     const exact = many.slice(0, 20);
     assert.equal(recentVisits(exact).truncated, false);
+  });
+
+  test('the summary counts observations, visits and the ones still open', () => {
+    const visits: HistoryVisit[] = [
+      {
+        ...visit('a', 0),
+        observations: [
+          { source: 'report', status: 'open', photos: [] },
+          { source: 'question', status: 'closed', photos: [] },
+        ],
+      },
+      { ...visit('b', 0), observations: [{ source: 'question', status: 'open', photos: [] }] },
+    ];
+    assert.deepEqual(historySummary(visits), {
+      observations: 3,
+      visits: 2,
+      open: 2,
+      text: '3 observaciones en 2 visitas',
+    });
+    assert.equal(historySummary([visit('c', 1)]).text, '1 observación en 1 visita');
   });
 });

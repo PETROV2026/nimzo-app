@@ -12,6 +12,7 @@ import {
   type FormTable,
   questionObservationsKey,
 } from '@nimzo/shared';
+import { Button } from '@/components/button';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Icon } from '@/components/icon';
 import { TextAction } from '@/components/text-action';
@@ -619,7 +620,7 @@ function ObservationsNode({ node }: { node: FormObservations }) {
         <View className="items-center gap-2 rounded-2xl border border-dashed border-border-strong px-6 py-8">
           <Icon name="clipboard-outline" size={36} color={colors.muted} />
           <Text className="text-center font-sans-semibold text-lg text-foreground">
-            Aún no hay observaciones
+            Aún no hay observaciones en este reporte
           </Text>
           <Text className="max-w-[480px] text-center font-sans text-base text-muted">
             Agrega una por cada hallazgo: dónde está, qué tan grave es y cómo se corrige.
@@ -642,11 +643,13 @@ function ObservationsNode({ node }: { node: FormObservations }) {
         />
       ))}
       {readOnly ? null : (
-        <TextAction
-          icon="add-circle-outline"
-          label="Agregar observación"
-          onPress={() => append({})}
-        />
+        <View className="self-start">
+          <Button
+            label="Agregar observación nueva"
+            icon="add-circle-outline"
+            onPress={() => append({})}
+          />
+        </View>
       )}
     </View>
   );

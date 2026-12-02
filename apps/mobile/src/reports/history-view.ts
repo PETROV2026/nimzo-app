@@ -63,3 +63,22 @@ export function recentVisits(visits: HistoryVisit[]) {
     truncated: visits.length > maxHistoryVisits,
   };
 }
+
+function plural(count: number, one: string, many: string) {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
+export function historySummary(visits: HistoryVisit[]) {
+  const observations = historyCount(visits);
+  const open = visits.reduce(
+    (total, visit) =>
+      total + visit.observations.filter((observation) => observation.status === 'open').length,
+    0,
+  );
+  return {
+    observations,
+    visits: visits.length,
+    open,
+    text: `${plural(observations, 'observación', 'observaciones')} en ${plural(visits.length, 'visita', 'visitas')}`,
+  };
+}
