@@ -1,6 +1,6 @@
 import { formTitle } from '@nimzo/shared';
 import { router, Stack, useLocalSearchParams, usePreventRemove } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useSession } from '@/auth/session-provider';
 import { announce } from '@/components/announcement-toast';
@@ -20,6 +20,7 @@ import {
 import { getDefinition } from '@/forms/definitions';
 import { FormRenderer } from '@/forms/form-renderer';
 import { type FormValues, hasAnswer, visibleValues } from '@/forms/form-values';
+import { ObservationHistoryPanel } from '@/forms/observation-history-panel';
 import { SignaturesBlock, validateSignatures } from '@/forms/signatures-block';
 import { isFullySigned } from '@/reports/report-rules';
 import { useOpenForm } from '@/reports/photo-cleanup';
@@ -182,6 +183,24 @@ function ReportForm({ params, initial }: { params: ServiceParams; initial: Local
     profileSignaturePath,
   });
 
+  const historyBranchId =
+    definition?.code === 'observations_report' && technicianId ? target?.branchId : undefined;
+  const sectionLead = useMemo(
+    () =>
+      historyBranchId
+        ? {
+            observations: (
+              <ObservationHistoryPanel
+                technicianId={technicianId}
+                branchId={historyBranchId}
+                reportId={draft.reportId}
+              />
+            ),
+          }
+        : undefined,
+    [historyBranchId, technicianId, draft.reportId],
+  );
+
   usePreventRemove(answered && !draft.reportId, ({ repeat }) => setLeaving(() => repeat));
 
   function track(values: FormValues) {
@@ -250,6 +269,7 @@ function ReportForm({ params, initial }: { params: ServiceParams; initial: Local
                 <ServiceSummary technicianId={technicianId} target={target} />
               ),
           }}
+          sectionLead={sectionLead}
           closing={{
             title: 'Firmas',
             icon: 'create-outline',

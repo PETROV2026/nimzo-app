@@ -68,6 +68,7 @@ type FormRendererProps = {
   footer?: ReactNode;
   lead?: LeadSection;
   closing?: LeadSection;
+  sectionLead?: SectionLeads;
   onFinish?: (values: FormValues) => void;
   scrollEnabled?: boolean;
   readOnly?: boolean;
@@ -79,6 +80,8 @@ export type LeadSection = LeadTarget & {
   children: ReactNode;
   onMissing?: () => void;
 };
+
+type SectionLeads = Partial<Record<string, ReactNode>>;
 
 type OnSectionLayout = (id: string, owner: string, y: number | undefined) => void;
 
@@ -169,9 +172,11 @@ function SectionCard({
 
 function EnabledSections({
   definition,
+  sectionLead,
   onSectionLayout,
 }: {
   definition: FormDefinition;
+  sectionLead?: SectionLeads;
   onSectionLayout: OnSectionLayout;
 }) {
   const [type, custom] = useWatch<FormValues>({
@@ -200,6 +205,7 @@ function EnabledSections({
       note={section.note}
       onSectionLayout={onSectionLayout}
     >
+      {sectionLead?.[section.id]}
       <Nodes nodes={section.children} />
     </SectionCard>
   ));
@@ -207,9 +213,11 @@ function EnabledSections({
 
 const FormBody = memo(function FormBody({
   definition,
+  sectionLead,
   onSectionLayout,
 }: {
   definition: FormDefinition;
+  sectionLead?: SectionLeads;
   onSectionLayout: OnSectionLayout;
 }) {
   const comments = useMemo<FormNode>(
@@ -241,7 +249,11 @@ const FormBody = memo(function FormBody({
           />
         </SectionCard>
       ) : null}
-      <EnabledSections definition={definition} onSectionLayout={onSectionLayout} />
+      <EnabledSections
+        definition={definition}
+        sectionLead={sectionLead}
+        onSectionLayout={onSectionLayout}
+      />
       {definition.items ? (
         <SectionCard id="items" title={itemsTitle(definition)} onSectionLayout={onSectionLayout}>
           <ItemsNode definition={definition} />
@@ -315,6 +327,7 @@ export function FormRenderer({
   footer,
   lead,
   closing,
+  sectionLead,
   onFinish,
   scrollEnabled = true,
   readOnly = false,
@@ -443,7 +456,11 @@ export function FormRenderer({
           </SectionCard>
         ) : null}
         <Intro instructions={definition.instructions} showLegend={numbers.size > 0} />
-        <FormBody definition={definition} onSectionLayout={onSectionLayout} />
+        <FormBody
+          definition={definition}
+          sectionLead={sectionLead}
+          onSectionLayout={onSectionLayout}
+        />
         {closing ? (
           <SectionCard
             id={closingSectionId}
