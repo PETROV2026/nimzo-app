@@ -1,6 +1,7 @@
 import { memo, type ReactNode, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useController, useFieldArray, useFormContext, useWatch } from 'react-hook-form';
+import { randomUUID } from 'expo-crypto';
 import {
   type FormField,
   type FormGroup,
@@ -9,6 +10,7 @@ import {
   type FormNote,
   type FormObservations,
   type FormTable,
+  questionObservationsKey,
 } from '@nimzo/shared';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Icon } from '@/components/icon';
@@ -27,7 +29,9 @@ import {
   useFormLayout,
   useFormReadOnly,
   useFormScope,
+  useQuestionObservations,
 } from '@/forms/form-context';
+import { singularOf } from '@/forms/form-labels';
 import {
   type Chunk,
   chunkNodes,
@@ -38,7 +42,10 @@ import {
   hiddenInNodes,
   isEmptyValue,
   isField,
+  rowIdKey,
 } from '@/forms/form-values';
+import { QuestionObservationFooter } from '@/forms/question-observation-footer';
+import { entriesOf, fails, isBlank, opensOnChange } from '@/forms/question-observations';
 import type {
   CheckboxValue,
   CheckValue,
@@ -83,11 +90,6 @@ export function NoteNode({ text, tone }: Pick<FormNote, 'text' | 'tone'>) {
       <Text className="flex-1 font-sans text-base text-foreground">{text}</Text>
     </View>
   );
-}
-
-export function singularOf(addLabel: string) {
-  const name = addLabel.replace(/^(agregar|añadir)\s+/i, '');
-  return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
 function formatNumber(value: number) {
@@ -254,28 +256,80 @@ function FieldNode({
   bare?: boolean;
   look?: FieldLook;
 }) {
-  const { control, clearErrors } = useFormContext<FormValues>();
+  const { control, clearErrors, getValues, setValue } = useFormContext<FormValues>();
   const { registerField, numbers } = useFormLayout();
   const { field: input, fieldState } = useController({ control, name });
   const ref = useMemo(() => registerField(name), [registerField, name]);
   const readOnly = useFormReadOnly();
+  const { enabled, open, keyOf } = useQuestionObservations();
+  const observable = !bare && !look && (field.type === 'check' || field.type === 'yes_no');
+  const key = useMemo(() => (observable ? keyOf(name) : undefined), [observable, keyOf, name]);
+  const [pending, setPending] = useState<{ value: unknown; count: number } | null>(null);
+  const number = bare || look ? undefined : numbers.get(field.id);
 
-  function change(value: unknown) {
+  function apply(value: unknown) {
     input.onChange(value);
     if (fieldState.error && !isEmptyValue(value)) clearErrors(name);
   }
 
+  function change(value: unknown) {
+    const previous = input.value;
+    if (key && fails(field, previous) && !fails(field, value)) {
+      const count = entriesOf(getValues(), key).filter(({ entry }) => !isBlank(entry)).length;
+      if (count > 0) {
+        setPending({ value, count });
+        return;
+      }
+    }
+    apply(value);
+    if (key && enabled && opensOnChange(field, previous, value)) open(name, true);
+  }
+
+  function removeObservations(value: unknown) {
+    setPending(null);
+    apply(value);
+    const rows = getValues(questionObservationsKey);
+    if (!Array.isArray(rows)) return;
+    setValue(
+      questionObservationsKey,
+      rows.filter((entry) => (entry as FormValues | null)?.question !== key),
+    );
+  }
+
   return (
-    <View ref={ref} collapsable={false} className={readOnly ? 'pointer-events-none' : undefined}>
-      <FieldInput
-        field={field}
-        value={input.value}
-        onChange={change}
-        error={fieldState.error?.message}
-        number={bare || look ? undefined : numbers.get(field.id)}
-        bare={bare}
-        look={look}
-      />
+    <View ref={ref} collapsable={false}>
+      <View className={readOnly ? 'pointer-events-none' : undefined}>
+        <FieldInput
+          field={field}
+          value={input.value}
+          onChange={change}
+          error={fieldState.error?.message}
+          number={number}
+          bare={bare}
+          look={look}
+        />
+      </View>
+      {key && fails(field, input.value) ? (
+        <QuestionObservationFooter name={name} questionKey={key} indent={Boolean(number)} />
+      ) : null}
+      {pending ? (
+        <ConfirmDialog
+          title={
+            pending.count === 1
+              ? '¿Quitar la observación de esta pregunta?'
+              : `¿Quitar las ${pending.count} observaciones de esta pregunta?`
+          }
+          message={
+            pending.count === 1
+              ? 'La respuesta ya no indica una falla. Se borran el texto, la clasificación y las fotos de la observación.'
+              : 'La respuesta ya no indica una falla. Se borran el texto, la clasificación y las fotos de las observaciones.'
+          }
+          confirmLabel="Quitar"
+          tone="destructive"
+          onClose={() => setPending(null)}
+          onConfirm={() => removeObservations(pending.value)}
+        />
+      ) : null}
     </View>
   );
 }
@@ -376,7 +430,11 @@ function Collection({
         </EntryCard>
       ))}
       {readOnly ? null : (
-        <TextAction icon="add-circle-outline" label={addLabel} onPress={() => append({})} />
+        <TextAction
+          icon="add-circle-outline"
+          label={addLabel}
+          onPress={() => append({ [rowIdKey]: randomUUID() })}
+        />
       )}
     </View>
   );
@@ -473,7 +531,7 @@ function ObservationBody({ fields, name }: { fields: FormField[]; name: string }
   );
 }
 
-function ObservationCard({
+export function ObservationCard({
   fields,
   name,
   number,

@@ -22,7 +22,9 @@ import {
   itemKeyProblem,
   serviceTypeKey,
 } from '@/forms/form-values';
-import { NoteNode, Nodes, ScopeProvider, singularOf } from '@/forms/render-node';
+import { withoutOrphans } from '@/forms/question-observations';
+import { singularOf } from '@/forms/form-labels';
+import { NoteNode, Nodes, ScopeProvider } from '@/forms/render-node';
 import { colors } from '@/theme';
 
 type EntryValues = Record<string, Record<string, unknown>[]>;
@@ -346,7 +348,7 @@ function nextKey(entries: FormValues[]) {
 
 export function ItemsNode({ definition }: { definition: FormDefinition }) {
   const items = definition.items!;
-  const { getValues, getFieldState, clearErrors } = useFormContext<FormValues>();
+  const { getValues, getFieldState, clearErrors, setValue } = useFormContext<FormValues>();
   const { registerField } = useFormLayout();
   const ref = useMemo(() => registerField(items.id), [registerField, items.id]);
   const formState = useFormState<FormValues>({ name: items.id });
@@ -357,6 +359,15 @@ export function ItemsNode({ definition }: { definition: FormDefinition }) {
   const [problem, setProblem] = useState<string>();
   const singular = singularOf(items.addLabel).toLowerCase();
   const readOnly = useFormReadOnly();
+
+  function removeOrphanObservations() {
+    const node = definition.questionObservations;
+    if (!node) return;
+    const values = getValues();
+    const kept = withoutOrphans(definition, values);
+    const rows = values[node.id];
+    if (Array.isArray(rows) && kept.length !== rows.length) setValue(node.id, kept);
+  }
 
   function add() {
     const entries = (getValues(items.id) as FormValues[] | undefined) ?? [];
@@ -398,6 +409,7 @@ export function ItemsNode({ definition }: { definition: FormDefinition }) {
               : () => {
                   remove(index);
                   setOpenIndex(null);
+                  removeOrphanObservations();
                 }
           }
         />

@@ -9,6 +9,7 @@ import {
   formProgress,
   hasAnswer,
   missingRequired,
+  sameAnswers,
   visibleValues,
 } from '../src/forms/form-values.ts';
 import {
@@ -18,8 +19,12 @@ import {
   isIncomplete,
   keepQuestionObservations,
   opensOnChange,
+  questionField,
   questionKey,
   questionName,
+  questionTrail,
+  summarizeObservations,
+  withoutOrphans,
   withRowIds,
 } from '../src/forms/question-observations.ts';
 import { unusedPhotoFiles } from '../src/reports/report-rules.ts';
@@ -368,4 +373,113 @@ test('row_id is not an answer', () => {
   assert.equal(hasAnswer([{ row_id: 'r1', status: ok }]), true);
   const form = serviceForm([listNode([check('status')])]);
   assert.equal(formProgress(form, { devices: [{ row_id: 'r1' }] }).answered, 0);
+});
+
+test('row ids added on load do not count as a change to signed answers', () => {
+  const form = serviceForm([listNode([check('status')])]);
+  const stored = { devices: [{ status: x }, { status: ok }] };
+  const loaded = withRowIds(form, stored, () => 'new-id');
+  assert.notDeepEqual(loaded, stored);
+  assert.equal(sameAnswers(stored, visibleValues(form, loaded)), true);
+  assert.equal(sameAnswers(stored, { devices: [{ status: x, row_id: 'r1' }] }), false);
+});
+
+describe('questionTrail', () => {
+  test('a top-level question shows its section', () => {
+    const form = formDefinitionSchema.parse({
+      code: 'test_form',
+      version: 1,
+      report: [],
+      serviceObservations: true,
+      sections: [
+        { id: 'first', title: 'Bomba', children: [check('a')] },
+        {
+          id: 'second',
+          title: 'Baterías',
+          children: [{ id: 'group', type: 'group', children: [check('level')] }],
+        },
+      ],
+    });
+    assert.deepEqual(questionTrail('level', {}, form), ['Sección 2', 'Baterías']);
+  });
+
+  test('a list row adds the row number', () => {
+    const form = serviceForm([listNode([check('status')])]);
+    const values = { devices: [{ row_id: 'r1' }, { row_id: 'r2' }] };
+    assert.deepEqual(questionTrail('devices.1.status', values, form), [
+      'Sección 1',
+      'Principal',
+      'Dispositivo 2',
+    ]);
+  });
+
+  test('an item question starts with the equipment', () => {
+    const form = itemsForm([listNode([check('status')])]);
+    const values = { units: [{ key: 'U-1', devices: [{ row_id: 'r1' }] }] };
+    assert.deepEqual(questionTrail('units.0.devices.0.status', values, form), [
+      'Equipo U-1',
+      'Sección 1',
+      'Equipo',
+      'Dispositivo 1',
+    ]);
+  });
+
+  test('an unknown name gives an empty trail', () => {
+    assert.deepEqual(questionTrail('nothing', {}, serviceForm([check('a')])), []);
+  });
+
+  test('questionField finds the field a name points to', () => {
+    const form = itemsForm([listNode([check('status')])]);
+    const values = { units: [{ key: 'U-1', devices: [{ row_id: 'r1' }] }] };
+    assert.equal(questionField('units.0.devices.0.status', values, form)?.label, 'status');
+    assert.equal(questionField('units.0.devices.4.status', values, form), undefined);
+  });
+});
+
+describe('summarizeObservations', () => {
+  test('nothing written', () => {
+    assert.deepEqual(summarizeObservations([{ question: 'a' }]), {
+      count: 0,
+      severity: undefined,
+      incomplete: false,
+    });
+  });
+
+  test('the most severe classification wins and blank entries are not counted', () => {
+    assert.deepEqual(
+      summarizeObservations([
+        observation('a', { classification: 'noncritical_deficiency' }),
+        { question: 'a' },
+        observation('a', { classification: 'impairment' }),
+        observation('a'),
+      ]),
+      { count: 3, severity: 'impairment', incomplete: false },
+    );
+  });
+
+  test('an incomplete entry marks the summary', () => {
+    assert.deepEqual(summarizeObservations([observation('a', { classification: undefined })]), {
+      count: 1,
+      severity: undefined,
+      incomplete: true,
+    });
+  });
+});
+
+test('removing an equipment removes the observations of its questions', () => {
+  const form = itemsForm([check('pressure')]);
+  const values = {
+    units: [{ key: 'U-10' }, { key: 'A:B' }],
+    [questionObservationsKey]: [
+      observation('units:U-1:pressure'),
+      observation('units:U-10:pressure'),
+      observation('units:A:B:pressure'),
+      { question: 'units:U-10:pressure' },
+    ],
+  };
+  assert.deepEqual(
+    (withoutOrphans(form, values) as { question: string }[]).map((entry) => entry.question),
+    ['units:U-10:pressure', 'units:A:B:pressure', 'units:U-10:pressure'],
+  );
+  assert.deepEqual(withoutOrphans(form, {}), []);
 });

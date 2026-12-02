@@ -42,3 +42,19 @@ export function useFormProgress() {
 }
 
 export const requiredMessage = 'Completa este campo';
+
+export type QuestionObservations = {
+  enabled: boolean;
+  open: (name: string, add?: boolean) => void;
+  keyOf: (name: string) => string | undefined;
+};
+
+export const QuestionObservationsContext = createContext<QuestionObservations>({
+  enabled: false,
+  open: () => undefined,
+  keyOf: () => undefined,
+});
+
+export function useQuestionObservations() {
+  return useContext(QuestionObservationsContext);
+}

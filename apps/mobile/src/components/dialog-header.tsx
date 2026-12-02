@@ -1,21 +1,42 @@
+import type { ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Icon } from '@/components/icon';
 import { colors } from '@/theme';
 
 type DialogHeaderProps = {
   title: string;
+  overline?: string;
+  badge?: ReactNode;
   description?: string;
   onClose: () => void;
   disabled?: boolean;
 };
 
-export function DialogHeader({ title, description, onClose, disabled }: DialogHeaderProps) {
+export function DialogHeader({
+  title,
+  overline,
+  badge,
+  description,
+  onClose,
+  disabled,
+}: DialogHeaderProps) {
   return (
     <View className="gap-6">
       <View className="flex-row items-center justify-between gap-4">
-        <Text accessibilityRole="header" className="flex-1 font-sans-bold text-2xl text-foreground">
-          {title}
-        </Text>
+        <View className="flex-1 gap-2">
+          {overline ? (
+            <Text className="font-sans-medium text-sm text-muted">{overline}</Text>
+          ) : null}
+          <View className="flex-row items-center gap-3">
+            {badge}
+            <Text
+              accessibilityRole="header"
+              className="flex-1 font-sans-bold text-2xl text-foreground"
+            >
+              {title}
+            </Text>
+          </View>
+        </View>
         <Pressable
           onPress={onClose}
           disabled={disabled}

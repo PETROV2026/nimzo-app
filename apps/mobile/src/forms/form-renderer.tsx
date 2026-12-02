@@ -20,6 +20,7 @@ import {
   type ViewInstance,
 } from 'react-native';
 import { FormProvider, useForm, useWatch } from 'react-hook-form';
+import { randomUUID } from 'expo-crypto';
 import type { FormDefinition, FormNode } from '@nimzo/shared';
 import { Icon, type IconName } from '@/components/icon';
 import {
@@ -52,6 +53,8 @@ import {
   serviceTypeKey,
   visibleValues,
 } from '@/forms/form-values';
+import { QuestionObservationsProvider } from '@/forms/question-observations-dialog';
+import { withRowIds } from '@/forms/question-observations';
 import { NoteNode, Nodes, RenderNode } from '@/forms/render-node';
 import { useKeyboardVisible } from '@/lib/use-keyboard-visible';
 import { colors } from '@/theme';
@@ -324,7 +327,8 @@ export function FormRenderer({
   scrollEnabled = true,
   readOnly = false,
 }: FormRendererProps) {
-  const form = useForm<FormValues>({ defaultValues: defaultValues ?? {} });
+  const [initialValues] = useState(() => withRowIds(definition, defaultValues ?? {}, randomUUID));
+  const form = useForm<FormValues>({ defaultValues: initialValues });
   const { subscribe, getValues, setError, clearErrors } = form;
   const { width, height } = useWindowDimensions();
   const keyboardVisible = useKeyboardVisible();
@@ -466,32 +470,34 @@ export function FormRenderer({
       <FormLayoutContext.Provider value={layout}>
         <FormReadOnlyContext.Provider value={readOnly}>
           <RootScope definition={definition}>
-            <ProgressProvider
-              definition={definition}
-              leadComplete={lead?.complete}
-              closingComplete={closing?.complete}
-            >
-              <View className="flex-1 bg-canvas">
-                <View className={landscape ? 'flex-1 flex-row' : 'flex-1'}>
-                  <SectionNav
-                    definition={definition}
-                    lead={lead ? { title: lead.title, icon: lead.icon } : undefined}
-                    closing={closing ? { title: closing.title, icon: closing.icon } : undefined}
-                    active={active}
-                    onSelect={selectTarget}
-                    layout={landscape ? 'side' : 'top'}
-                  />
-                  {scroll}
+            <QuestionObservationsProvider definition={definition}>
+              <ProgressProvider
+                definition={definition}
+                leadComplete={lead?.complete}
+                closingComplete={closing?.complete}
+              >
+                <View className="flex-1 bg-canvas">
+                  <View className={landscape ? 'flex-1 flex-row' : 'flex-1'}>
+                    <SectionNav
+                      definition={definition}
+                      lead={lead ? { title: lead.title, icon: lead.icon } : undefined}
+                      closing={closing ? { title: closing.title, icon: closing.icon } : undefined}
+                      active={active}
+                      onSelect={selectTarget}
+                      layout={landscape ? 'side' : 'top'}
+                    />
+                    {scroll}
+                  </View>
+                  {keyboardVisible || (readOnly && !onFinish) ? null : (
+                    <BottomBar
+                      missing={missing}
+                      onReview={review}
+                      onFinish={onFinish ? finish : undefined}
+                    />
+                  )}
                 </View>
-                {keyboardVisible || (readOnly && !onFinish) ? null : (
-                  <BottomBar
-                    missing={missing}
-                    onReview={review}
-                    onFinish={onFinish ? finish : undefined}
-                  />
-                )}
-              </View>
-            </ProgressProvider>
+              </ProgressProvider>
+            </QuestionObservationsProvider>
           </RootScope>
         </FormReadOnlyContext.Provider>
       </FormLayoutContext.Provider>

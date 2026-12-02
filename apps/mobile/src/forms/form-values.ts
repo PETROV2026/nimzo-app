@@ -13,6 +13,7 @@ import {
   isField,
   itemSections,
   formSections,
+  rowIdKey,
   serviceTypeKey,
   visibility,
 } from './form-visibility.ts';
@@ -52,6 +53,7 @@ export function sameAnswers(a: unknown, b: unknown): boolean {
     const left = a as FormValues;
     const right = b as FormValues;
     const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
+    keys.delete(rowIdKey);
     return [...keys].every((key) => sameAnswers(left[key], right[key]));
   }
   return a === b;
