@@ -8,7 +8,6 @@ import {
   type UserRole,
 } from '@nimzo/shared';
 import { isAuthRetryableFetchError, type Session } from '@supabase/supabase-js';
-import { randomUUID } from 'expo-crypto';
 import { File } from 'expo-file-system';
 import { createContext, use, useEffect, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
@@ -257,7 +256,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (!userId || !currentProfile) return profileMissingMessage;
     const logos = supabase.storage.from(companyLogoBucket);
     const path = logo
-      ? `${userId}/logo-${randomUUID()}.${logo.type === 'image/webp' ? 'webp' : 'png'}`
+      ? `${userId}/logo-${Date.now()}.${logo.type === 'image/webp' ? 'webp' : 'png'}`
       : null;
     if (logo && path) {
       const { error } = await logos.upload(path, await new File(logo.uri).bytes(), {
