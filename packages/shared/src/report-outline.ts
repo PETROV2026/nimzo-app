@@ -68,7 +68,8 @@ export function classificationLabel(classification: string | null) {
 }
 
 export function reportParts(definition: FormDefinition, values: FormValues): ReportPart[] {
-  const parts: Omit<ReportPart, 'number'>[] = formSections(definition, values).map((section) => ({
+  const parts: ReportPart[] = formSections(definition, values).map((section) => ({
+    number: definition.sections.indexOf(section) + 1,
     title: section.title,
     blocks: [{ nodes: section.children }],
     values,
@@ -77,6 +78,7 @@ export function reportParts(definition: FormDefinition, values: FormValues): Rep
   if (items) {
     rowsOf(values[items.id]).forEach((entry, index) => {
       parts.push({
+        number: index + 1,
         title: `${items.title} ${String(entry.key ?? index + 1)}`,
         blocks: itemSections(definition, values, entry).map((section) => ({
           title: section.title,
@@ -88,12 +90,13 @@ export function reportParts(definition: FormDefinition, values: FormValues): Rep
   }
   if (definition.serviceObservations) {
     parts.push({
+      number: (parts.at(-1)?.number ?? 0) + 1,
       title: 'Observaciones',
       blocks: [{ nodes: [definition.serviceObservations] }],
       values,
     });
   }
-  return parts.map((part, index) => ({ ...part, number: index + 1 }));
+  return parts;
 }
 
 export function reportSummary(parts: ReportPart[]): ReportSummary {

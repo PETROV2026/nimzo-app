@@ -11,6 +11,7 @@ import {
 } from './form-definition.ts';
 import {
   calcValue,
+  fieldNumbers,
   fieldsOf,
   type FormValues,
   hiddenInNodes,
@@ -59,8 +60,7 @@ export type ReportPdfInput = {
 type Context = {
   images: ReportPdfImages;
   root: FormValues;
-  part: number;
-  count: number;
+  numbers: Map<string, string>;
   legendShown: boolean;
 };
 
@@ -154,11 +154,10 @@ function photosHtml(value: unknown, images: Record<string, string>) {
 
 function checksHtml(fields: FormField[], values: FormValues, ctx: Context) {
   const rows = fields.map((field) => {
-    ctx.count += 1;
     const value = values[field.id];
     const failed = (value as { status?: unknown } | undefined)?.status === 'x';
     const classes = [failed ? 'fail' : '', field.highlight ? 'strong' : ''].join(' ').trim();
-    return `<tr class="${classes}"><td class="num">${ctx.part}.${ctx.count}</td><td>${e(field.label)}</td><td class="result-cell">${answerHtml(field, value)}</td></tr>`;
+    return `<tr class="${classes}"><td class="num">${ctx.numbers.get(field.id) ?? ''}</td><td class="result-cell">${answerHtml(field, value)}</td></tr>`;
   });
   return `<table class="checks"><thead><tr><th class="num">Núm.</th><th>Actividad</th><th class="result-cell">Resultado</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
 }
@@ -291,8 +290,6 @@ function nodesHtml(nodes: FormNode[], values: FormValues, ctx: Context): string 
 }
 
 function partHtml(part: ReportPart, ctx: Context) {
-  ctx.part = part.number;
-  ctx.count = 0;
   const body = part.blocks
     .map(
       (block) =>
@@ -395,8 +392,7 @@ export function reportPdfHtml(input: ReportPdfInput) {
   const ctx: Context = {
     images: input.images,
     root: input.answers,
-    part: 0,
-    count: 0,
+    numbers: fieldNumbers(input.definition),
     legendShown: false,
   };
   const cover = coverHtml(input, summary, ctx);

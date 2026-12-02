@@ -113,3 +113,29 @@ test('an impairment puts the system out of service, and no findings say so', () 
   const clean = reportSummary(reportParts(observationsForm, { a: { status: 'ok' } }));
   assert.equal(summaryHeadline(clean), 'Opera sin observaciones');
 });
+
+test('parts keep the section number of the form, like the tablet', () => {
+  const definition = formDefinitionSchema.parse({
+    code: 'test_form',
+    version: 1,
+    report: [],
+    sections: ['one', 'two', 'three'].map((id) => ({
+      id,
+      title: id,
+      children: [{ id: `${id}_check`, type: 'check', label: id }],
+    })),
+    serviceType: {
+      label: 'Tipo de servicio',
+      allowCustom: false,
+      options: [{ value: 'semestral', label: 'Semestral', sections: ['two', 'three'] }],
+    },
+  });
+  const parts = reportParts(definition, { service_type: 'semestral' });
+  assert.deepEqual(
+    parts.map((part) => [part.title, part.number]),
+    [
+      ['two', 2],
+      ['three', 3],
+    ],
+  );
+});
