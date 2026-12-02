@@ -184,6 +184,14 @@ export function questionName(key: string, values: FormValues, definition: FormDe
   return byKey(context, topFrame(context), key)?.name.join('.');
 }
 
+export function observedQuestionName(id: string, values: FormValues, definition: FormDefinition) {
+  const [root, index] = id.split('.');
+  if (root !== observationsKey || index === undefined) return undefined;
+  const entry = rowsIn(values[observationsKey])[Number(index)];
+  if (!isRecord(entry) || typeof entry.question !== 'string') return undefined;
+  return questionName(entry.question, values, definition);
+}
+
 export function entriesOf(values: FormValues, key: string) {
   return rowsIn(values[observationsKey]).flatMap((entry, index) =>
     isRecord(entry) && entry.question === key ? [{ index, entry }] : [],

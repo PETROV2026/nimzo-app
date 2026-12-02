@@ -18,6 +18,7 @@ import {
   isBlank,
   isIncomplete,
   keepQuestionObservations,
+  observedQuestionName,
   opensOnChange,
   questionField,
   questionKey,
@@ -331,6 +332,57 @@ describe('missingRequired lists incomplete question observations', () => {
       [questionObservationsKey]: [observation('valve', { classification: undefined })],
     };
     assert.deepEqual(missingRequired(plain, values), []);
+  });
+});
+
+describe('observedQuestionName', () => {
+  test('a missing observation field resolves to its question', () => {
+    const form = serviceForm([check('valve'), check('pressure')]);
+    const values = {
+      valve: x,
+      pressure: x,
+      [questionObservationsKey]: [observation('valve'), observation('pressure')],
+    };
+    assert.equal(
+      observedQuestionName(`${questionObservationsKey}.1.classification`, values, form),
+      'pressure',
+    );
+  });
+
+  test('a question inside an item and a list row resolves to its full name', () => {
+    const form = itemsForm([listNode([check('status')])]);
+    const values = {
+      units: [
+        { key: 'U-1', devices: [] },
+        { key: 'U-2', devices: [{ row_id: 'r1' }, { row_id: 'r2', status: x }] },
+      ],
+      [questionObservationsKey]: [observation('units:U-2:devices:r2:status')],
+    };
+    assert.equal(
+      observedQuestionName(`${questionObservationsKey}.0.observation`, values, form),
+      'units.1.devices.1.status',
+    );
+  });
+
+  test('other ids and unknown questions give nothing', () => {
+    const form = serviceForm([check('valve')]);
+    const values = {
+      valve: x,
+      [questionObservationsKey]: [observation('gone'), { observation: 'Sin pregunta' }],
+    };
+    assert.equal(observedQuestionName('valve', values, form), undefined);
+    assert.equal(
+      observedQuestionName(`${questionObservationsKey}.0.observation`, values, form),
+      undefined,
+    );
+    assert.equal(
+      observedQuestionName(`${questionObservationsKey}.1.observation`, values, form),
+      undefined,
+    );
+    assert.equal(
+      observedQuestionName(`${questionObservationsKey}.5.observation`, values, form),
+      undefined,
+    );
   });
 });
 

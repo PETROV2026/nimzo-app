@@ -28,6 +28,7 @@ import {
   FormProgressContext,
   FormReadOnlyContext,
   FormScopeContext,
+  type QuestionObservations,
   requiredMessage,
 } from '@/forms/form-context';
 import { ItemsNode, ServiceTypePicker } from '@/forms/form-items';
@@ -54,7 +55,7 @@ import {
   visibleValues,
 } from '@/forms/form-values';
 import { QuestionObservationsProvider } from '@/forms/question-observations-dialog';
-import { withRowIds } from '@/forms/question-observations';
+import { observedQuestionName, withRowIds } from '@/forms/question-observations';
 import { NoteNode, Nodes, RenderNode } from '@/forms/render-node';
 import { useKeyboardVisible } from '@/lib/use-keyboard-visible';
 import { colors } from '@/theme';
@@ -246,15 +247,6 @@ const FormBody = memo(function FormBody({
           <ItemsNode definition={definition} />
         </SectionCard>
       ) : null}
-      {definition.questionObservations ? (
-        <SectionCard
-          id={definition.questionObservations.id}
-          title="Observaciones"
-          onSectionLayout={onSectionLayout}
-        >
-          <RenderNode node={definition.questionObservations} />
-        </SectionCard>
-      ) : null}
       <SectionCard id="comments" title={definition.commentsLabel} onSectionLayout={onSectionLayout}>
         <RenderNode node={comments} />
       </SectionCard>
@@ -334,6 +326,7 @@ export function FormRenderer({
   const keyboardVisible = useKeyboardVisible();
   const scrollRef = useRef<ScrollViewInstance>(null);
   const contentRef = useRef<ViewInstance>(null);
+  const observations = useRef<QuestionObservations>(null);
   const fieldViews = useRef(new Map<string, ViewInstance>());
   const sectionOffsets = useRef(new Map<string, { owner: string; y: number }>());
   const pinned = useRef(false);
@@ -394,7 +387,8 @@ export function FormRenderer({
   }
 
   function review() {
-    const ids = missingRequired(definition, getValues());
+    const values = getValues();
+    const ids = missingRequired(definition, values);
     clearErrors();
     for (const id of ids) setError(id, { type: 'required', message: requiredMessage });
     const leadMissing = Boolean(lead && !lead.complete);
@@ -407,12 +401,13 @@ export function FormRenderer({
       scrollToY(leadY);
       return total;
     }
-    const first = ids[0] ? closestView(fieldViews.current, ids[0]) : undefined;
+    const question = ids[0] ? observedQuestionName(ids[0], values, definition) : undefined;
+    const target = question ?? ids[0];
+    const first = target ? closestView(fieldViews.current, target) : undefined;
     const content = contentRef.current;
-    if (first && content) {
-      first.measureLayout(content, (_x, y) => scrollToY(y));
-      return total;
-    }
+    if (first && content) first.measureLayout(content, (_x, y) => scrollToY(y));
+    if (question) observations.current?.open(question);
+    if ((first && content) || question) return total;
     const closingY = sectionOffsets.current.get(closingSectionId)?.y;
     if (closingMissing && closingY !== undefined) scrollToY(closingY);
     return total;
@@ -470,7 +465,7 @@ export function FormRenderer({
       <FormLayoutContext.Provider value={layout}>
         <FormReadOnlyContext.Provider value={readOnly}>
           <RootScope definition={definition}>
-            <QuestionObservationsProvider definition={definition}>
+            <QuestionObservationsProvider definition={definition} ref={observations}>
               <ProgressProvider
                 definition={definition}
                 leadComplete={lead?.complete}

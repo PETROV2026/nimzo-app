@@ -1,10 +1,21 @@
-import { type ReactNode, useCallback, useMemo, useState } from 'react';
+import {
+  type ReactNode,
+  type Ref,
+  useCallback,
+  useImperativeHandle,
+  useMemo,
+  useState,
+} from 'react';
 import { Text, View } from 'react-native';
 import { useFieldArray, useFormContext, useWatch } from 'react-hook-form';
 import type { FormDefinition, FormObservations } from '@nimzo/shared';
 import { FormDialog } from '@/components/form-dialog';
 import { TextAction } from '@/components/text-action';
-import { QuestionObservationsContext, useFormReadOnly } from '@/forms/form-context';
+import {
+  type QuestionObservations,
+  QuestionObservationsContext,
+  useFormReadOnly,
+} from '@/forms/form-context';
 import type { FormValues } from '@/forms/form-values';
 import {
   entriesOf,
@@ -137,9 +148,11 @@ function QuestionObservationsDialog({ definition, node, name, onClose }: DialogP
 
 export function QuestionObservationsProvider({
   definition,
+  ref,
   children,
 }: {
   definition: FormDefinition;
+  ref?: Ref<QuestionObservations>;
   children: ReactNode;
 }) {
   const { getValues, setValue } = useFormContext<FormValues>();
@@ -170,6 +183,8 @@ export function QuestionObservationsProvider({
     () => ({ enabled: Boolean(node) && !readOnly, open, keyOf }),
     [keyOf, node, open, readOnly],
   );
+
+  useImperativeHandle(ref, () => value, [value]);
 
   return (
     <QuestionObservationsContext.Provider value={value}>
