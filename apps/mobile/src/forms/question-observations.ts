@@ -1,13 +1,5 @@
-import type {
-  FormDefinition,
-  FormField,
-  FormItems,
-  FormList,
-  FormNode,
-  FormSection,
-} from '@nimzo/shared';
+import type { FormDefinition, FormField, FormItems, FormList, FormNode } from '@nimzo/shared';
 
-import { singularOf } from './form-labels.ts';
 import {
   type FormValues,
   formSections,
@@ -299,59 +291,4 @@ export function summarizeObservations(entries: FormValues[]): ObservationsSummar
     severity: top < 0 ? undefined : severities[top],
     incomplete: filled.some(isIncomplete),
   };
-}
-
-type Area = { title: string; number?: number; children: FormNode[] };
-
-function numbered(sections: FormSection[]): Area[] {
-  return sections.map((section, index) => ({
-    title: section.title,
-    number: index + 1,
-    children: section.children,
-  }));
-}
-
-function nodeIn(nodes: FormNode[], id: string) {
-  return flatten(nodes).find((node) => 'id' in node && node.id === id);
-}
-
-function areaCrumbs(area: Area) {
-  return area.number ? [`Sección ${area.number}`, area.title] : [area.title];
-}
-
-function trailIn(
-  areas: Area[],
-  scope: FormValues,
-  parts: string[],
-  items?: FormItems,
-): string[] | undefined {
-  const [id, position, ...rest] = parts;
-  if (id === undefined) return undefined;
-  if (position !== undefined && items?.id === id) {
-    const entry = rowsIn(scope[id])[Number(position)];
-    if (!isRecord(entry)) return undefined;
-    const label = `${singularOf(items.addLabel)} ${textId(entry.key) ?? Number(position) + 1}`;
-    const inner = trailIn(numbered(items.sections), entry, rest);
-    return inner && [label, ...inner];
-  }
-  const area = areas.find((item) => nodeIn(item.children, id));
-  if (!area) return undefined;
-  if (position === undefined) return areaCrumbs(area);
-  const node = nodeIn(area.children, id);
-  const row = rowsIn(scope[id])[Number(position)];
-  if (node?.type !== 'list' || !isRecord(row)) return undefined;
-  const inner = trailIn([{ title: '', children: node.children }], row, rest);
-  return (
-    inner && [...areaCrumbs(area), `${singularOf(node.addLabel)} ${Number(position) + 1}`, ...inner]
-  );
-}
-
-export function questionTrail(name: string, values: FormValues, definition: FormDefinition) {
-  const areas: Area[] = [
-    { title: 'Datos del reporte', children: definition.report },
-    { title: 'Encabezado', children: definition.header ?? [] },
-    ...numbered(definition.sections),
-  ];
-  const trail = trailIn(areas, values, name.split('.'), definition.items) ?? [];
-  return trail.filter((crumb) => crumb !== '');
 }

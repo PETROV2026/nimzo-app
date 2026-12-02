@@ -65,7 +65,7 @@ The three options considered:
 
 ### The modal
 
-- Title: the question label, plus the row or equipment it belongs to when it repeats (for example "Manguera 3 · Presión de prueba").
+- Title: "Observaciones" on one line, next to the failing answer as a badge. The question itself is not repeated (decided by the user: it took too much space; the technician opens the modal from the question they just tapped).
 - Body: the observation cards for that question, with the current observation card layout (`ObservationCard`) and an "+ Agregar observación" action. When it opens from a new failure, it starts with one empty card ready to type.
 - Closing (Listo, the X, tapping outside, Android back) keeps what was written. An entry left completely empty (no text, no classification, no photos) is discarded on close. An entry with something but missing a required field stays (see "Required fields").
 
@@ -109,7 +109,7 @@ The user asked for a professional, very modern and beautiful design. This is a r
 - **"+ Agregar observación"** under a failed question: a quiet text action with an `add-circle-outline` icon in `primary-strong`, aligned with the question text, never louder than the answer buttons.
 - **Observation chip:** a rounded pill (56 px tall) with a small severity dot or icon, "2 observaciones" in `font-sans-semibold` and a chevron. Its tint follows the most severe classification. The incomplete state uses `danger-strong` text and border with "Falta completar". It appears with a short fade and scale (0.95 → 1, about 200 ms).
 - **Observation modal:** a centered card built on `FormDialog`.
-  - Header: a small muted breadcrumb with the section and the equipment or row ("Sección 3 · Batería 2"), the question label in bold, and the failing answer as a badge (X or No in its danger tone), so the technician always knows what they are describing.
+  - Header: one line with the failing answer as a badge (X or NO in its danger tone) and the title "Observaciones". No question label or section breadcrumb, to keep the modal compact.
   - Body: the observation cards with the classification as toned segments, the info pop-up and a photo grid. "+ Agregar observación" sits after the last card.
   - Footer: a single primary "Listo".
   - Entrance and exit: those of `FormDialog`.

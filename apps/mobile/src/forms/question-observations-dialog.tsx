@@ -24,7 +24,6 @@ import {
   isIncomplete,
   questionField,
   questionKey,
-  questionTrail,
 } from '@/forms/question-observations';
 import { ObservationCard } from '@/forms/render-node';
 
@@ -57,7 +56,6 @@ function QuestionObservationsDialog({ definition, node, name, onClose }: DialogP
     return {
       key: questionKey(name, values, definition) ?? '',
       field: questionField(name, values, definition),
-      trail: questionTrail(name, values, definition),
     };
   });
   const answer = useWatch<FormValues>({ name });
@@ -104,8 +102,7 @@ function QuestionObservationsDialog({ definition, node, name, onClose }: DialogP
 
   return (
     <FormDialog
-      title={field?.label ?? 'Observaciones'}
-      overline={question.trail.length > 0 ? question.trail.join(' · ') : undefined}
+      title="Observaciones"
       titleBadge={badge}
       dirty={false}
       cancelable={false}

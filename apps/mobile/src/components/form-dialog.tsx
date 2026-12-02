@@ -23,7 +23,6 @@ type SecondaryAction = {
 
 type FormDialogProps = {
   title: string;
-  overline?: string;
   titleBadge?: ReactNode;
   description?: string;
   dirty: boolean;
@@ -46,7 +45,6 @@ type FormDialogProps = {
 
 export function FormDialog({
   title,
-  overline,
   titleBadge,
   description,
   dirty,
@@ -101,7 +99,6 @@ export function FormDialog({
           >
             <DialogHeader
               title={title}
-              overline={overline}
               badge={titleBadge}
               description={description}
               onClose={() => leave(onClose)}

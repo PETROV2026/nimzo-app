@@ -5,28 +5,17 @@ import { colors } from '@/theme';
 
 type DialogHeaderProps = {
   title: string;
-  overline?: string;
   badge?: ReactNode;
   description?: string;
   onClose: () => void;
   disabled?: boolean;
 };
 
-export function DialogHeader({
-  title,
-  overline,
-  badge,
-  description,
-  onClose,
-  disabled,
-}: DialogHeaderProps) {
+export function DialogHeader({ title, badge, description, onClose, disabled }: DialogHeaderProps) {
   return (
     <View className="gap-6">
       <View className="flex-row items-center justify-between gap-4">
         <View className="flex-1 gap-2">
-          {overline ? (
-            <Text className="font-sans-medium text-sm text-muted">{overline}</Text>
-          ) : null}
           <View className="flex-row items-center gap-3">
             {badge}
             <Text

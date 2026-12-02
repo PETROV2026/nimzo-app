@@ -24,7 +24,6 @@ import {
   questionFieldOfKey,
   questionKey,
   questionName,
-  questionTrail,
   summarizeObservations,
   withoutOrphans,
   withRowIds,
@@ -457,50 +456,7 @@ test('row ids added on load do not count as a change to signed answers', () => {
   assert.equal(sameAnswers(stored, { devices: [{ status: x, row_id: 'r1' }] }), false);
 });
 
-describe('questionTrail', () => {
-  test('a top-level question shows its section', () => {
-    const form = formDefinitionSchema.parse({
-      code: 'test_form',
-      version: 1,
-      report: [],
-      serviceObservations: true,
-      sections: [
-        { id: 'first', title: 'Bomba', children: [check('a')] },
-        {
-          id: 'second',
-          title: 'Baterías',
-          children: [{ id: 'group', type: 'group', children: [check('level')] }],
-        },
-      ],
-    });
-    assert.deepEqual(questionTrail('level', {}, form), ['Sección 2', 'Baterías']);
-  });
-
-  test('a list row adds the row number', () => {
-    const form = serviceForm([listNode([check('status')])]);
-    const values = { devices: [{ row_id: 'r1' }, { row_id: 'r2' }] };
-    assert.deepEqual(questionTrail('devices.1.status', values, form), [
-      'Sección 1',
-      'Principal',
-      'Dispositivo 2',
-    ]);
-  });
-
-  test('an item question starts with the equipment', () => {
-    const form = itemsForm([listNode([check('status')])]);
-    const values = { units: [{ key: 'U-1', devices: [{ row_id: 'r1' }] }] };
-    assert.deepEqual(questionTrail('units.0.devices.0.status', values, form), [
-      'Equipo U-1',
-      'Sección 1',
-      'Equipo',
-      'Dispositivo 1',
-    ]);
-  });
-
-  test('an unknown name gives an empty trail', () => {
-    assert.deepEqual(questionTrail('nothing', {}, serviceForm([check('a')])), []);
-  });
-
+describe('questionField', () => {
   test('questionField finds the field a name points to', () => {
     const form = itemsForm([listNode([check('status')])]);
     const values = { units: [{ key: 'U-1', devices: [{ row_id: 'r1' }] }] };
