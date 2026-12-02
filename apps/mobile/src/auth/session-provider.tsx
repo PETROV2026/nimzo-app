@@ -96,6 +96,11 @@ async function removeOtherSignatures(userId: string, keepPath: string) {
   if (removeError) console.warn('Could not remove previous signatures.', removeError);
 }
 
+function timestampedPath(userId: string, name: string, extension: string) {
+  const date = new Date().toISOString().replace(/[:.]/g, '-');
+  return `${userId}/${name}-${date}.${extension}`;
+}
+
 const signInTimeoutMs = 20000;
 
 const slowConnectionMessage = 'La conexión está muy lenta. Intenta de nuevo.';
@@ -232,8 +237,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       return 'La firma es demasiado grande. Bórrala y vuelve a firmar.';
     }
     const signatures = supabase.storage.from(signatureBucket);
-    const date = new Date().toISOString().replace(/[:.]/g, '-');
-    const path = `${userId}/signature-${date}.png`;
+    const path = timestampedPath(userId, 'signature', 'png');
     const { error: uploadError } = await signatures.upload(path, png, { contentType: 'image/png' });
     if (uploadError) return 'No se pudo guardar la firma. Intenta de nuevo.';
     const { error } = await supabase
@@ -256,7 +260,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (!userId || !currentProfile) return profileMissingMessage;
     const logos = supabase.storage.from(companyLogoBucket);
     const path = logo
-      ? `${userId}/logo-${Date.now()}.${logo.type === 'image/webp' ? 'webp' : 'png'}`
+      ? timestampedPath(userId, 'logo', logo.type === 'image/webp' ? 'webp' : 'png')
       : null;
     if (logo && path) {
       const { error } = await logos.upload(path, await new File(logo.uri).bytes(), {
