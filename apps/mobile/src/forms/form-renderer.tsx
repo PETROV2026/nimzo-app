@@ -243,13 +243,13 @@ const FormBody = memo(function FormBody({
           <ItemsNode definition={definition} />
         </SectionCard>
       ) : null}
-      {definition.serviceObservations ? (
+      {definition.questionObservations ? (
         <SectionCard
-          id={definition.serviceObservations.id}
+          id={definition.questionObservations.id}
           title="Observaciones"
           onSectionLayout={onSectionLayout}
         >
-          <RenderNode node={definition.serviceObservations} />
+          <RenderNode node={definition.questionObservations} />
         </SectionCard>
       ) : null}
       <SectionCard id="comments" title={definition.commentsLabel} onSectionLayout={onSectionLayout}>

@@ -315,7 +315,7 @@ test('an open observation does not keep its closing date', () => {
   );
 });
 
-test('service observations are saved with the rest of the answers', () => {
+test('question observations are saved with the rest of the answers', () => {
   const form = formDefinitionSchema.parse({
     code: 'test_form',
     version: 1,
@@ -327,7 +327,7 @@ test('service observations are saved with the rest of the answers', () => {
   });
   const values = {
     a: { status: 'ok' },
-    service_observations: [{ observation: 'Fuga', classification: 'critical_deficiency' }],
+    question_observations: [{ observation: 'Fuga', classification: 'critical_deficiency' }],
   };
   assert.deepEqual(visibleValues(form, values), values);
 });

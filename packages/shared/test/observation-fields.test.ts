@@ -6,7 +6,7 @@ import {
   formDefinitionSchema,
   nodeSchema,
   observationFields,
-  serviceObservationFields,
+  questionObservationFields,
 } from '../src/form-definition.ts';
 
 test('every observation has its place, classification, findings and up to four photos', () => {
@@ -80,17 +80,26 @@ test('an observations node gets the observation fields when it is read', () => {
   });
 });
 
-test('a service observation keeps only the observation, its classification and photos', () => {
+test('a question observation keeps only the observation, its classification and photos', () => {
   assert.deepEqual(
-    serviceObservationFields.map((field) => field.id),
+    questionObservationFields.map((field) => field.id),
     ['observation', 'classification', 'photos'],
   );
-  for (const field of serviceObservationFields) {
-    assert.equal(
-      field,
-      observationFields.find((item) => item.id === field.id),
-    );
-  }
+});
+
+test('question observation fields require text and classification', () => {
+  assert.deepEqual(
+    questionObservationFields.map((f) => [f.id, f.required ?? false]),
+    [
+      ['observation', true],
+      ['classification', true],
+      ['photos', false],
+    ],
+  );
+  assert.equal(
+    observationFields.some((field) => field.required),
+    false,
+  );
 });
 
 const minimalForm = {
@@ -104,25 +113,25 @@ const minimalForm = {
 
 test('a form that asks for service observations gets the observations node', () => {
   assert.deepEqual(
-    formDefinitionSchema.parse({ ...minimalForm, serviceObservations: true }).serviceObservations,
+    formDefinitionSchema.parse({ ...minimalForm, serviceObservations: true }).questionObservations,
     {
       type: 'observations',
-      id: 'service_observations',
-      children: serviceObservationFields,
+      id: 'question_observations',
+      children: questionObservationFields,
     },
   );
-  assert.equal(formDefinitionSchema.parse(minimalForm).serviceObservations, undefined);
+  assert.equal(formDefinitionSchema.parse(minimalForm).questionObservations, undefined);
 });
 
 test('the service observations id cannot be used by another field', () => {
   const result = formDefinitionSchema.safeParse({
     ...minimalForm,
     serviceObservations: true,
-    report: [{ id: 'service_observations', type: 'text', label: 'Repetido' }],
+    report: [{ id: 'question_observations', type: 'text', label: 'Repetido' }],
   });
   assert.equal(result.success, false);
   assert.ok(
-    result.error?.issues.some((issue) => issue.message === 'Duplicate id "service_observations"'),
+    result.error?.issues.some((issue) => issue.message === 'Duplicate id "question_observations"'),
   );
 });
 

@@ -71,10 +71,10 @@ export function useNavTargets(
     ...(definition.items
       ? [{ id: 'items', title: itemsTitle(definition), icon: 'layers-outline' as const }]
       : []),
-    ...(definition.serviceObservations
+    ...(definition.questionObservations
       ? [
           {
-            id: definition.serviceObservations.id,
+            id: definition.questionObservations.id,
             title: 'Observaciones',
             icon: 'clipboard-outline' as const,
           },
