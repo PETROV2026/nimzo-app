@@ -740,7 +740,7 @@ function GroupNode({ group }: { group: FormGroup }) {
   }
 
   return (
-    <View className="gap-4 rounded-xl border border-border p-5">
+    <View className="gap-3 rounded-xl border border-border p-4">
       {group.label ? (
         <Text accessibilityRole="header" className="font-sans-semibold text-base text-foreground">
           {group.label}
@@ -821,9 +821,9 @@ function ChunkView({ chunk }: { chunk: Chunk }) {
   }
 
   if (chunk.kind === 'grid') {
-    const cell = width >= 640 ? 'w-1/2 px-3' : 'w-full px-3';
+    const cell = width >= 1100 ? 'w-1/3 px-3' : width >= 640 ? 'w-1/2 px-3' : 'w-full px-3';
     return (
-      <View className="-mx-3 flex-row flex-wrap gap-y-5">
+      <View className="-mx-3 flex-row flex-wrap gap-y-4">
         {chunk.nodes.map((node, index) => (
           <RenderNode key={keyOf(node, index)} node={node} className={cell} />
         ))}
@@ -837,7 +837,7 @@ function ChunkView({ chunk }: { chunk: Chunk }) {
 export function Nodes({ nodes }: { nodes: FormNode[] }) {
   const chunks = useMemo(() => chunkNodes(nodes), [nodes]);
   return (
-    <View className="gap-5">
+    <View className="gap-4">
       {chunks.map((chunk, index) => (
         <ChunkView key={index} chunk={chunk} />
       ))}
