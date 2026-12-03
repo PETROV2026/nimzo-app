@@ -1,7 +1,5 @@
 import { memo, type ReactNode, useEffect, useMemo, useState } from 'react';
 import { type LayoutChangeEvent, Pressable, Text, View } from 'react-native';
-import { Image } from 'expo-image';
-import { File } from 'expo-file-system';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -11,11 +9,14 @@ import Animated, {
 } from 'react-native-reanimated';
 import { formTitle, observationFields } from '@nimzo/shared';
 import { Icon } from '@/components/icon';
-import { PhotoViewer } from '@/components/photo-viewer';
 import { getDefinition } from '@/forms/definitions';
-import { optionToneStyles } from '@/forms/fields/option-buttons';
+import { ObservationPreviewDialog, severityMarks } from '@/forms/observation-preview-dialog';
 import {
+  type HistoryEntry,
+  type HistoryGroup,
   historyDate,
+  historyGroups,
+  historyStamp,
   historySummary,
   historyTitles,
   maxHistoryVisits,
@@ -24,11 +25,7 @@ import {
   severityTone,
   withContent,
 } from '@/reports/history-view';
-import {
-  type HistoryObservation,
-  type HistoryVisit,
-  observationHistory,
-} from '@/reports/observation-history';
+import { observationHistory } from '@/reports/observation-history';
 import { readBranchReports } from '@/reports/reports-db';
 import { useServiceForms } from '@/service-forms/service-forms-db';
 import { colors } from '@/theme';
@@ -39,184 +36,102 @@ type ObservationHistoryPanelProps = {
   reportId: string | null;
 };
 
-type ViewedPhoto = { uri: string; label: string };
-
 const panelTitle = 'Esta sucursal ya tiene observaciones';
 const expandEasing = Easing.out(Easing.cubic);
 
-const statusStyles: Record<string, { box: string; text: string }> = {
-  open: { box: 'bg-accent/25', text: 'text-foreground' },
-  closed: { box: 'bg-primary/15', text: 'text-primary-strong' },
-};
-
-function fileExists(uri: string) {
-  try {
-    return new File(uri).exists;
-  } catch {
-    return false;
-  }
-}
-
-function Pill({ label, box, text }: { label: string; box: string; text: string }) {
-  return (
-    <View className={`rounded-full px-3 py-1 ${box}`}>
-      <Text className={`font-sans-bold text-sm ${text}`}>{label}</Text>
-    </View>
-  );
-}
-
-function ClampedText({ text }: { text: string }) {
-  const [long, setLong] = useState(false);
-  const [expanded, setExpanded] = useState(false);
-  return (
-    <View className="gap-1">
-      <View>
-        <Text
-          numberOfLines={expanded ? undefined : 3}
-          className="font-sans text-base leading-6 text-foreground"
-        >
-          {text}
-        </Text>
-        <Text
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-          onTextLayout={(event) => setLong(event.nativeEvent.lines.length > 3)}
-          className="absolute inset-x-0 top-0 font-sans text-base leading-6 opacity-0"
-        >
-          {text}
-        </Text>
-      </View>
-      {long ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ expanded }}
-          onPress={() => setExpanded((current) => !current)}
-          className="-ml-3 min-h-14 justify-center self-start rounded-lg px-3 active:bg-primary/10"
-        >
-          <Text className="font-sans-semibold text-base text-primary-strong">
-            {expanded ? 'Ver menos' : 'Ver más'}
-          </Text>
-        </Pressable>
-      ) : null}
-    </View>
-  );
-}
-
-function Thumbnails({
-  photos,
+function HistoryRow({
+  entry,
+  last,
   onOpen,
 }: {
-  photos: string[];
-  onOpen: (photo: ViewedPhoto) => void;
+  entry: HistoryEntry;
+  last: boolean;
+  onOpen: (entry: HistoryEntry) => void;
 }) {
-  const available = useMemo(() => photos.map(fileExists), [photos]);
-  if (photos.length === 0) return null;
-  return (
-    <View className="flex-row flex-wrap gap-2.5">
-      {photos.map((uri, index) => {
-        const label = `Foto ${index + 1} de ${photos.length}`;
-        return available[index] ? (
-          <Pressable
-            key={`${index}:${uri}`}
-            accessibilityRole="imagebutton"
-            accessibilityLabel={`Ver ${label.toLowerCase()}`}
-            onPress={() => onOpen({ uri, label })}
-            className="size-[72px] overflow-hidden rounded-xl bg-surface active:opacity-80"
-          >
-            <Image source={uri} contentFit="cover" style={{ flex: 1 }} />
-          </Pressable>
-        ) : (
-          <View
-            key={`${index}:${uri}`}
-            accessible
-            accessibilityLabel={`${label} no disponible en este dispositivo`}
-            className="size-[72px] items-center justify-center rounded-xl border border-border bg-surface"
-          >
-            <Icon name="image-outline" size={24} color={colors['border-strong']} />
-          </View>
-        );
-      })}
-    </View>
-  );
-}
-
-function ObservationEntry({
-  observation,
-  onOpen,
-}: {
-  observation: HistoryObservation;
-  onOpen: (photo: ViewedPhoto) => void;
-}) {
-  const tone = optionToneStyles[severityTone(observation.classification)];
+  const { observation } = entry;
+  const stamp = historyStamp(entry.date);
   const classification = optionLabel(
     observationFields,
     'classification',
     observation.classification,
   );
-  const statusLabel =
-    observation.source === 'report'
-      ? optionLabel(observationFields, 'status', observation.status)
-      : undefined;
-  const status = observation.status ? statusStyles[observation.status] : undefined;
-  const location = observation.source === 'report' ? observation.location : undefined;
-  const hasMeta = Boolean(classification || (statusLabel && status) || location);
+  const mark = severityMarks[severityTone(observation.classification)];
+  const where = observation.question ?? observation.location ?? observation.system;
+  const title = observation.observation ?? 'Sin descripción';
+  const photos = observation.photos.length;
 
   return (
-    <View className="flex-row overflow-hidden rounded-2xl border border-border bg-background">
-      <View className={`w-1 ${tone.box}`} />
-      <View className="flex-1 gap-2.5 px-4 py-3.5">
-        {observation.question ? (
-          <View className="flex-row items-start gap-1.5">
-            <Icon name="checkbox-outline" size={18} color={colors.foreground} />
-            <Text className="flex-1 font-sans-semibold text-sm text-foreground">
-              {observation.question}
-            </Text>
-          </View>
-        ) : null}
-        {hasMeta ? (
-          <View className="flex-row flex-wrap items-center gap-2">
-            {classification ? (
-              <Pill label={classification} box={tone.box} text={tone.text} />
-            ) : null}
-            {statusLabel && status ? (
-              <Pill label={statusLabel} box={status.box} text={status.text} />
-            ) : null}
-            {location ? (
-              <Text className="font-sans-medium text-sm text-muted">{location}</Text>
-            ) : null}
-          </View>
-        ) : null}
-        {observation.observation ? <ClampedText text={observation.observation} /> : null}
-        <Thumbnails photos={observation.photos} onOpen={onOpen} />
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={[title, classification, historyDate(entry.date)]
+        .filter(Boolean)
+        .join('. ')}
+      accessibilityHint="Abre la observación completa"
+      onPress={() => onOpen(entry)}
+      className={`min-h-[76px] flex-row items-center gap-4 px-4 py-3 active:bg-surface ${last ? '' : 'border-b border-border'}`}
+    >
+      <View className="w-14 items-center">
+        <Text className="font-sans-bold text-2xl text-foreground">{stamp.day}</Text>
+        <Text className="font-sans-medium text-xs text-muted">{stamp.month}</Text>
       </View>
-    </View>
+      <View className="h-10 w-px bg-border" />
+      <View className="min-w-0 flex-1 gap-1">
+        <Text numberOfLines={1} className="font-sans-semibold text-base text-foreground">
+          {title}
+        </Text>
+        <View className="flex-row gap-3">
+          {where ? (
+            <Text numberOfLines={1} className="shrink font-sans-medium text-sm text-muted">
+              {where}
+            </Text>
+          ) : null}
+          <Text numberOfLines={1} className="shrink font-sans text-sm text-muted">
+            {entry.formTitle}
+          </Text>
+        </View>
+      </View>
+      <View className="items-end gap-1">
+        {classification ? (
+          <View className="flex-row items-center gap-2">
+            <View className={`size-2.5 rounded-sm ${mark.mark}`} />
+            <Text className={`font-sans-semibold text-sm ${mark.text}`}>{classification}</Text>
+          </View>
+        ) : null}
+        {photos > 0 ? (
+          <View className="flex-row items-center gap-1">
+            <Icon name="camera-outline" size={16} color={colors.muted} />
+            <Text className="font-sans text-sm text-muted">{photos}</Text>
+          </View>
+        ) : null}
+      </View>
+      <Icon name="chevron-forward" size={22} color={colors['border-strong']} />
+    </Pressable>
   );
 }
 
-function Visit({
-  visit,
-  last,
+function HistoryGroupList({
+  group,
   onOpen,
 }: {
-  visit: HistoryVisit;
-  last: boolean;
-  onOpen: (photo: ViewedPhoto) => void;
+  group: HistoryGroup;
+  onOpen: (entry: HistoryEntry) => void;
 }) {
   return (
-    <View className="flex-row gap-3.5">
-      <View className="w-6 items-center">
-        <View className="mt-1 size-3.5 rounded-full border-[3px] border-primary bg-background" />
-        {last ? null : <View className="mt-1 w-0.5 flex-1 bg-border" />}
+    <View className="gap-3">
+      <View className="flex-row items-baseline gap-2">
+        <Text accessibilityRole="header" className="font-sans-semibold text-lg text-foreground">
+          {group.title}
+        </Text>
+        <Text className="font-sans-medium text-base text-muted">{group.entries.length}</Text>
       </View>
-      <View className={`flex-1 gap-2.5 ${last ? '' : 'pb-6'}`}>
-        <View className="flex-row flex-wrap items-baseline gap-x-3 gap-y-1">
-          <Text className="font-sans-bold text-base text-foreground">
-            {historyDate(visit.date)}
-          </Text>
-          <Text className="font-sans text-base text-muted">{visit.formTitle}</Text>
-        </View>
-        {visit.observations.map((observation, index) => (
-          <ObservationEntry key={index} observation={observation} onOpen={onOpen} />
+      <View className="overflow-hidden rounded-2xl border border-border bg-background">
+        {group.entries.map((entry, index) => (
+          <HistoryRow
+            key={`${entry.reportId}:${index}`}
+            entry={entry}
+            last={index === group.entries.length - 1}
+            onOpen={onOpen}
+          />
         ))}
       </View>
     </View>
@@ -303,7 +218,7 @@ export const ObservationHistoryPanel = memo(function ObservationHistoryPanel({
   );
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
-  const [viewing, setViewing] = useState<ViewedPhoto | null>(null);
+  const [preview, setPreview] = useState<HistoryEntry | null>(null);
   const summary = historySummary(visits);
   const { shown, truncated } = recentVisits(visits);
 
@@ -356,25 +271,20 @@ export const ObservationHistoryPanel = memo(function ObservationHistoryPanel({
       </View>
       <Expandable open={open}>
         {mounted ? (
-          <View className="border-t border-accent bg-background px-5 pb-6 pt-5">
-            {shown.map((visit, index) => (
-              <Visit
-                key={visit.reportId}
-                visit={visit}
-                last={index === shown.length - 1}
-                onOpen={setViewing}
-              />
+          <View className="gap-6 border-t border-accent bg-background px-5 pb-6 pt-5">
+            {historyGroups(shown).map((group) => (
+              <HistoryGroupList key={group.status} group={group} onOpen={setPreview} />
             ))}
             {truncated ? (
-              <Text className="mt-4 font-sans text-sm text-muted">
+              <Text className="font-sans text-sm text-muted">
                 {`Mostrando las ${maxHistoryVisits} visitas más recientes`}
               </Text>
             ) : null}
           </View>
         ) : null}
       </Expandable>
-      {viewing ? (
-        <PhotoViewer uri={viewing.uri} label={viewing.label} onClose={() => setViewing(null)} />
+      {preview ? (
+        <ObservationPreviewDialog entry={preview} onClose={() => setPreview(null)} />
       ) : null}
     </View>
   );

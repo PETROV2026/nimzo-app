@@ -4,6 +4,9 @@ import { describe, test } from 'node:test';
 import { observationFields } from '../../../packages/shared/src/form-definition.ts';
 import {
   historyCount,
+  historyDetails,
+  historyGroups,
+  historyStamp,
   historySummary,
   historyDate,
   historyTitles,
@@ -130,5 +133,74 @@ describe('history view', () => {
       text: '3 observaciones en 2 visitas',
     });
     assert.equal(historySummary([visit('c', 1)]).text, '1 observación en 1 visita');
+  });
+
+  test('the list is split into open, closed and unknown, newest first', () => {
+    const visits: HistoryVisit[] = [
+      {
+        reportId: 'new',
+        date: '2026-11-20T12:00:00.000Z',
+        formTitle: 'Nuevo',
+        observations: [
+          { source: 'report', status: 'open', observation: 'A', photos: [] },
+          { source: 'legacy', observation: 'B', photos: [] },
+        ],
+      },
+      {
+        reportId: 'old',
+        date: '2026-10-01T12:00:00.000Z',
+        formTitle: 'Viejo',
+        observations: [
+          { source: 'question', status: 'open', observation: 'C', photos: [] },
+          { source: 'report', status: 'closed', observation: 'D', photos: [] },
+        ],
+      },
+    ];
+    const groups = historyGroups(visits);
+    assert.deepEqual(
+      groups.map((group) => [
+        group.title,
+        group.entries.map((entry) => entry.observation.observation),
+      ]),
+      [
+        ['Siguen abiertas', ['A', 'C']],
+        ['Cerradas', ['D']],
+        ['Sin estado', ['B']],
+      ],
+    );
+    assert.equal(groups[0].entries[1].formTitle, 'Viejo');
+    assert.equal(groups[0].entries[1].date, '2026-10-01T12:00:00.000Z');
+    assert.deepEqual(
+      historyGroups([visit('x', 1)]).map((group) => group.title),
+      ['Sin estado'],
+    );
+  });
+
+  test('the date stamp shows the day apart from the month and year', () => {
+    assert.deepEqual(historyStamp('2026-11-14T12:00:00.000Z'), { day: '14', month: 'nov 2026' });
+    assert.deepEqual(historyStamp('nope'), { day: '–', month: 'Sin fecha' });
+  });
+
+  test('the preview lists only the filled details with their labels', () => {
+    assert.deepEqual(
+      historyDetails(observationFields, {
+        source: 'report',
+        system: 'Bomba',
+        location: 'Cuarto de bombas',
+        question: 'Nivel de electrolito',
+        quoteRequired: 'yes',
+        closedOn: '2026-02-03',
+        impact: 'Sin presión',
+        photos: [],
+      }),
+      [
+        { label: 'Sistema', value: 'Bomba' },
+        { label: 'Ubicación', value: 'Cuarto de bombas' },
+        { label: 'Pregunta', value: 'Nivel de electrolito' },
+        { label: 'Impacto', value: 'Sin presión' },
+        { label: '¿Requiere cotización?', value: 'Sí' },
+        { label: 'Fecha de cierre', value: '3 de febrero de 2026' },
+      ],
+    );
   });
 });

@@ -82,3 +82,94 @@ export function historySummary(visits: HistoryVisit[]) {
     text: `${plural(observations, 'observación', 'observaciones')} en ${plural(visits.length, 'visita', 'visitas')}`,
   };
 }
+
+export type HistoryEntry = {
+  observation: HistoryObservation;
+  date: string;
+  formTitle: string;
+  reportId: string;
+};
+
+export type HistoryGroup = {
+  status: 'open' | 'closed' | 'none';
+  title: string;
+  entries: HistoryEntry[];
+};
+
+const groupTitles: Record<HistoryGroup['status'], string> = {
+  open: 'Siguen abiertas',
+  closed: 'Cerradas',
+  none: 'Sin estado',
+};
+
+function groupOf(observation: HistoryObservation): HistoryGroup['status'] {
+  return observation.status === 'open' || observation.status === 'closed'
+    ? observation.status
+    : 'none';
+}
+
+export function historyGroups(visits: HistoryVisit[]): HistoryGroup[] {
+  const groups: HistoryGroup[] = (['open', 'closed', 'none'] as const).map((status) => ({
+    status,
+    title: groupTitles[status],
+    entries: [],
+  }));
+  for (const visit of visits) {
+    for (const observation of visit.observations) {
+      groups
+        .find((group) => group.status === groupOf(observation))
+        ?.entries.push({
+          observation,
+          date: visit.date,
+          formTitle: visit.formTitle,
+          reportId: visit.reportId,
+        });
+    }
+  }
+  return groups.filter((group) => group.entries.length > 0);
+}
+
+const dayFormat = new Intl.DateTimeFormat('es-MX', { day: 'numeric' });
+const monthFormat = new Intl.DateTimeFormat('es-MX', { month: 'short', year: 'numeric' });
+const dayOnlyFormat = new Intl.DateTimeFormat('es-MX', { dateStyle: 'long', timeZone: 'UTC' });
+
+export function historyStamp(iso: string) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return { day: '–', month: 'Sin fecha' };
+  return { day: dayFormat.format(date), month: monthFormat.format(date).replace('.', '') };
+}
+
+function dayOnly(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : dayOnlyFormat.format(date);
+}
+
+function labelOf(fields: FormField[], id: string, fallback: string) {
+  return fields.find((field) => field.id === id)?.label ?? fallback;
+}
+
+export function historyDetails(fields: FormField[], observation: HistoryObservation) {
+  const quote =
+    observation.quoteRequired === 'yes'
+      ? 'Sí'
+      : observation.quoteRequired === 'no'
+        ? 'No'
+        : undefined;
+  const rows: { label: string; value: string | undefined }[] = [
+    { label: labelOf(fields, 'system', 'Sistema'), value: observation.system },
+    { label: labelOf(fields, 'component', 'Equipo / Componente'), value: observation.component },
+    { label: labelOf(fields, 'location', 'Ubicación'), value: observation.location },
+    { label: 'Pregunta', value: observation.question },
+    { label: labelOf(fields, 'impact', 'Impacto'), value: observation.impact },
+    {
+      label: labelOf(fields, 'corrective_action', 'Acción correctiva'),
+      value: observation.correctiveAction,
+    },
+    { label: labelOf(fields, 'quote_required', '¿Requiere cotización?'), value: quote },
+    {
+      label: labelOf(fields, 'closed_on', 'Fecha de cierre'),
+      value: observation.closedOn ? dayOnly(observation.closedOn) : undefined,
+    },
+  ];
+  return rows.flatMap((row) => (row.value ? [{ label: row.label, value: row.value }] : []));
+}

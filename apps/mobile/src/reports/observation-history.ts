@@ -5,11 +5,17 @@ import type { LocalReport } from './reports-db.ts';
 
 export type HistoryObservation = {
   source: 'report' | 'question' | 'legacy';
-  classification?: string;
-  observation?: string;
-  question?: string;
-  status?: string;
+  system?: string;
+  component?: string;
   location?: string;
+  classification?: string;
+  status?: string;
+  closedOn?: string;
+  quoteRequired?: string;
+  observation?: string;
+  impact?: string;
+  correctiveAction?: string;
+  question?: string;
   photos: string[];
 };
 
@@ -41,31 +47,46 @@ function rowsOf(value: unknown) {
   return Array.isArray(value) ? value.filter(isRecord) : [];
 }
 
+function defined(values: Record<string, string | undefined>) {
+  return Object.fromEntries(Object.entries(values).filter(([, value]) => value !== undefined));
+}
+
+function details(row: Record_) {
+  return defined({
+    system: text(row.system),
+    component: text(row.component),
+    location: text(row.location),
+    classification: text(row.classification),
+    status: text(row.status),
+    closedOn: text(row.closed_on),
+    quoteRequired: text(row.quote_required),
+    observation: text(row.observation),
+    impact: text(row.impact),
+    correctiveAction: text(row.corrective_action),
+  });
+}
+
 function visitObservations(answers: Record_, definition: FormDefinition) {
   const report = rowsOf(answers.client_observations).map((row): HistoryObservation => ({
     source: 'report',
-    classification: text(row.classification),
-    observation: text(row.observation),
-    status: text(row.status),
-    location: text(row.location),
+    ...details(row),
     photos: photoUris(row.photos),
   }));
-  const questions = rowsOf(answers.question_observations).map((row): HistoryObservation => ({
-    source: 'question',
-    classification: text(row.classification),
-    observation: text(row.observation),
-    status: text(row.status),
-    location: text(row.location),
-    question:
+  const questions = rowsOf(answers.question_observations).map((row): HistoryObservation => {
+    const question =
       typeof row.question === 'string'
         ? questionFieldOfKey(row.question, answers, definition)?.label
-        : undefined,
-    photos: photoUris(row.photos),
-  }));
+        : undefined;
+    return {
+      source: 'question',
+      ...details(row),
+      ...(question ? { question } : {}),
+      photos: photoUris(row.photos),
+    };
+  });
   const legacy = rowsOf(answers.service_observations).map((row): HistoryObservation => ({
     source: 'legacy',
-    classification: text(row.classification),
-    observation: text(row.observation),
+    ...defined({ classification: text(row.classification), observation: text(row.observation) }),
     photos: photoUris(row.photos),
   }));
   return [...report, ...questions, ...legacy];

@@ -127,12 +127,48 @@ describe('observation history', () => {
     );
     assert.equal(visits.length, 1);
     assert.deepEqual(visits[0]?.observations, [
+      { source: 'report', observation: 'ok', photos: [] },
+    ]);
+  });
+
+  test('history keeps every detail of an observation', () => {
+    const [visit] = observationHistory(
+      [
+        report('a', '2026-01-01T10:00:00Z', {
+          client_observations: [
+            {
+              system: 'Bomba contra incendio',
+              component: 'Bomba jockey',
+              location: 'Cuarto de bombas',
+              classification: 'impairment',
+              status: 'closed',
+              closed_on: '2026-02-03',
+              quote_required: 'yes',
+              observation: 'Fuera de servicio',
+              impact: 'Sin presión',
+              corrective_action: 'Cambiar el contactor',
+              photos: [],
+            },
+          ],
+        }),
+      ],
+      null,
+      definitionFor,
+      titleFor,
+    );
+    assert.deepEqual(visit?.observations, [
       {
         source: 'report',
-        classification: undefined,
-        observation: 'ok',
-        status: undefined,
-        location: undefined,
+        system: 'Bomba contra incendio',
+        component: 'Bomba jockey',
+        location: 'Cuarto de bombas',
+        classification: 'impairment',
+        status: 'closed',
+        closedOn: '2026-02-03',
+        quoteRequired: 'yes',
+        observation: 'Fuera de servicio',
+        impact: 'Sin presión',
+        correctiveAction: 'Cambiar el contactor',
         photos: [],
       },
     ]);
