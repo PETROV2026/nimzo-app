@@ -102,3 +102,19 @@ export function useDateParam(key: string): [string, (value: string) => void] {
   const [draft, setDraft] = useDraftParam(key);
   return [isDate(draft) ? draft : '', setDraft];
 }
+
+export function useClearParams(keys: readonly string[]) {
+  const [, setParams] = useSearchParams();
+  return useCallback(
+    () =>
+      setParams(
+        () => {
+          const next = new URLSearchParams(window.location.search);
+          for (const key of keys) next.delete(key);
+          return next;
+        },
+        { replace: true },
+      ),
+    [keys, setParams],
+  );
+}

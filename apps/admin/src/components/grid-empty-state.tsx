@@ -1,7 +1,10 @@
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
+import type { ReactNode } from 'react';
 
-export function GridEmptyState({ title, description }: { title: string; description: string }) {
+type GridEmptyStateProps = { title: string; description: string; action?: ReactNode };
+
+export function GridEmptyState({ title, description, action }: GridEmptyStateProps) {
   return (
     <Box sx={{ height: '100%', display: 'grid', placeItems: 'center', p: 4, textAlign: 'center' }}>
       <Box>
@@ -9,6 +12,7 @@ export function GridEmptyState({ title, description }: { title: string; descript
           {title}
         </Typography>
         <Typography color="text.secondary">{description}</Typography>
+        {action && <Box sx={{ mt: 2 }}>{action}</Box>}
       </Box>
     </Box>
   );
