@@ -5,15 +5,27 @@ export const MIN_DATE = '2020-01-01';
 
 type ReportFilters = { folio: string; clientId: string | undefined; from: string; to: string };
 
+const folioPattern = new RegExp(`^\\d{1,${FOLIO_MAX_DIGITS}}$`);
+// Ningún reporte tiene id nulo: deja la tabla vacía cuando el folio no es un número.
+const noMatch: CrudFilter = { field: 'id', operator: 'null', value: true };
+
 function startOfDay(date: string, addDays = 0) {
   const day = new Date(`${date}T00:00:00`);
   day.setDate(day.getDate() + addDays);
   return day.toISOString();
 }
 
+function folioFilter(folio: string): CrudFilter {
+  const digits = folio.replace(/^0+(?=\d)/, '');
+  return folioPattern.test(digits)
+    ? { field: 'folio', operator: 'eq', value: Number(digits) }
+    : noMatch;
+}
+
 export function reportCrudFilters({ folio, clientId, from, to }: ReportFilters): CrudFilter[] {
   const filters: CrudFilter[] = [];
-  if (folio) filters.push({ field: 'folio', operator: 'eq', value: Number(folio) });
+  const term = folio.trim();
+  if (term) filters.push(folioFilter(term));
   if (clientId) filters.push({ field: 'client_id', operator: 'eq', value: clientId });
   if (from >= MIN_DATE)
     filters.push({ field: 'sent_at', operator: 'gte', value: startOfDay(from) });

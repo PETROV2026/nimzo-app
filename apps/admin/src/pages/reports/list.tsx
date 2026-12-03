@@ -17,10 +17,10 @@ import { PageHeader } from '@/components/page-header';
 import { TechnicianFilter } from '@/components/technician-field';
 import { technicianCrudFilter } from '@/lib/technician-filter';
 import { useDebouncedFilters } from '@/lib/use-debounced-filters';
-import { useDateParam, useDigitsParam, useIdParam } from '@/lib/use-list-params';
+import { useDateParam, useIdParam, useTextParam } from '@/lib/use-list-params';
 
 import { formatSentAt } from './format';
-import { FOLIO_MAX_DIGITS, MIN_DATE, reportCrudFilters } from './report-filter';
+import { MIN_DATE, reportCrudFilters } from './report-filter';
 
 const technicianClears = ['client'] as const;
 const dateLimits = { min: MIN_DATE, max: '9999-12-31' };
@@ -36,7 +36,7 @@ export function ReportList() {
   const gridProps = useCatalogGridProps();
   const [technicianId, setTechnicianId] = useIdParam('technician', technicianClears);
   const [clientId, setClientId] = useIdParam('client');
-  const [folio, setFolio] = useDigitsParam('folio', FOLIO_MAX_DIGITS);
+  const [folio, setFolio] = useTextParam('folio');
   const [from, setFrom] = useDateParam('from');
   const [to, setTo] = useDateParam('to');
   const datesReversed = from >= MIN_DATE && to >= MIN_DATE && to < from;
