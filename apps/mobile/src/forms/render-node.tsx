@@ -31,8 +31,10 @@ import {
   useFormReadOnly,
   useFormScope,
   useQuestionObservations,
+  useViewState,
 } from '@/forms/form-context';
 import { singularOf } from '@/forms/form-labels';
+import { withoutIndex } from '@/forms/view-state';
 import {
   type Chunk,
   chunkNodes,
@@ -605,15 +607,16 @@ function ObservationsNode({ node }: { node: FormObservations }) {
   const name = `${prefix}${node.id}`;
   const { fields, append, remove } = useFieldArray<EntryValues>({ name });
   const readOnly = useFormReadOnly();
-  const [collapsed, setCollapsed] = useState(
-    () => new Set(fields.length > 1 ? fields.map((entry) => entry.id) : []),
+  const [collapsed, setCollapsed] = useViewState<ReadonlySet<number>>(
+    `${name}:collapsed`,
+    () => new Set(fields.length > 1 ? fields.map((_, index) => index) : []),
   );
 
-  function toggle(id: string) {
+  function toggle(index: number) {
     setCollapsed((current) => {
       const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
+      if (next.has(index)) next.delete(index);
+      else next.add(index);
       return next;
     });
   }
@@ -645,9 +648,16 @@ function ObservationsNode({ node }: { node: FormObservations }) {
           fields={node.children}
           name={`${name}.${index}`}
           number={index + 1}
-          open={!collapsed.has(entry.id)}
-          onToggle={() => toggle(entry.id)}
-          onRemove={readOnly ? undefined : () => remove(index)}
+          open={!collapsed.has(index)}
+          onToggle={() => toggle(index)}
+          onRemove={
+            readOnly
+              ? undefined
+              : () => {
+                  remove(index);
+                  setCollapsed((current) => withoutIndex(current, index));
+                }
+          }
         />
       ))}
       {readOnly ? null : (

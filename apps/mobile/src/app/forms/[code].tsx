@@ -32,6 +32,7 @@ import {
   saveAnswers,
 } from '@/reports/reports-db';
 import { useReportDraft } from '@/reports/use-report-draft';
+import type { ServiceSelection } from '@/service-forms/new-service';
 import { useServiceForms } from '@/service-forms/service-forms-db';
 import { colors } from '@/theme';
 
@@ -167,6 +168,7 @@ function ReportForm({ params, initial }: { params: ServiceParams; initial: Local
   const definition = getDefinition(params.code);
   const [target, setTarget] = useState<ServiceTarget | null>(() => initialTarget(params, initial));
   const [editing, setEditing] = useState(() => initialTarget(params, initial) === null);
+  const [picking, setPicking] = useState<ServiceSelection | null>(null);
   const [answered, setAnswered] = useState(false);
   const [leaving, setLeaving] = useState<(() => void) | null>(null);
   const [signatureErrors, setSignatureErrors] = useState(false);
@@ -261,11 +263,21 @@ function ReportForm({ params, initial }: { params: ServiceParams; initial: Local
                 <ServicePicker
                   technicianId={technicianId}
                   initial={target}
+                  selection={picking ?? target ?? {}}
+                  onSelectionChange={setPicking}
                   onSave={(next) => {
                     setTarget(next);
+                    setPicking(null);
                     setEditing(false);
                   }}
-                  onCancel={target && targetComplete ? () => setEditing(false) : undefined}
+                  onCancel={
+                    target && targetComplete
+                      ? () => {
+                          setPicking(null);
+                          setEditing(false);
+                        }
+                      : undefined
+                  }
                 />
               ) : (
                 <ServiceSummary technicianId={technicianId} target={target} />

@@ -8,14 +8,12 @@ import { SelectField } from '@/components/select-field';
 import { TextAction } from '@/components/text-action';
 import { type BranchDetails, createBranch } from '@/clients/branches-db';
 import { branchPlace, useBranches, useClients, useSystems } from '@/clients/use-clients';
-import { serviceChoices } from '@/service-forms/new-service';
+import { type ServiceSelection, serviceChoices } from '@/service-forms/new-service';
 import { colors } from '@/theme';
 
 const searchThreshold = 7;
 
 export type ServiceTarget = { clientId: string; branchId: string; systemId: string | null };
-
-type Selection = { clientId?: string | null; branchId?: string | null; systemId?: string | null };
 
 function useCatalog(technicianId: string) {
   return {
@@ -141,14 +139,22 @@ export function ServiceSummary({
 type ServicePickerProps = {
   technicianId: string;
   initial: ServiceTarget | null;
+  selection: ServiceSelection;
+  onSelectionChange: (selection: ServiceSelection) => void;
   onSave: (target: ServiceTarget) => void;
   onCancel?: () => void;
 };
 
-export function ServicePicker({ technicianId, initial, onSave, onCancel }: ServicePickerProps) {
+export function ServicePicker({
+  technicianId,
+  initial,
+  selection,
+  onSelectionChange: setSelection,
+  onSave,
+  onCancel,
+}: ServicePickerProps) {
   const { width } = useWindowDimensions();
   const { clients, branches, systems } = useCatalog(technicianId);
-  const [selection, setSelection] = useState<Selection>(initial ?? {});
   const [addingBranch, setAddingBranch] = useState(false);
   const choices = serviceChoices(clients, branches, systems, selection);
   const client = choices.clients.find((item) => item.id === choices.clientId);

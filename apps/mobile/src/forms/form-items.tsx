@@ -12,7 +12,13 @@ import { Button } from '@/components/button';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Icon } from '@/components/icon';
 import { TextField } from '@/components/text-field';
-import { requiredMessage, useFormLayout, useFormReadOnly } from '@/forms/form-context';
+import {
+  requiredMessage,
+  useFormLayout,
+  useFormReadOnly,
+  useViewState,
+} from '@/forms/form-context';
+import { itemsOpenKey } from '@/forms/view-state';
 import {
   customSectionsKey,
   customServiceType,
@@ -354,8 +360,8 @@ export function ItemsNode({ definition }: { definition: FormDefinition }) {
   const formState = useFormState<FormValues>({ name: items.id });
   const noItems = getFieldState(items.id, formState).error?.message === requiredMessage;
   const { fields, append, remove } = useFieldArray<EntryValues>({ name: items.id });
-  const [openIndex, setOpenIndex] = useState<number | null>(null);
-  const [key, setKey] = useState('');
+  const [openIndex, setOpenIndex] = useViewState<number | null>(itemsOpenKey(items.id), () => null);
+  const [key, setKey] = useViewState(`${items.id}:new_key`, () => '');
   const [problem, setProblem] = useState<string>();
   const singular = singularOf(items.addLabel).toLowerCase();
   const readOnly = useFormReadOnly();
