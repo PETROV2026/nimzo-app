@@ -26,6 +26,7 @@ import { Postbox } from '@/components/postbox';
 import { AnswerValue } from './answer-value';
 import { ListAnswers, TableAnswers } from './answer-tables';
 import { PhotoAnswers, PhotoFolder } from './photo-answers';
+import { PumpChartAnswers } from './pump-chart-answers';
 
 const Row = styled(Box)(({ theme }) => ({
   display: 'flex',
@@ -83,6 +84,8 @@ function AnswerNode({ node, values }: { node: FormNode; values: FormValues }) {
       return <ListAnswers list={node} values={values} />;
     case 'observations':
       return <ObservationsAnswers node={node} values={values} />;
+    case 'chart':
+      return <PumpChartAnswers values={values} />;
     default:
       return null;
   }

@@ -16,6 +16,8 @@ export * from './pump-chart';
 export * from './report';
 export * from './report-outline';
 export * from './report-pdf';
+export * from './report-pdf';
+export * from './report-pdf-chart';
 export * from './roles';
 export * from './search';
 export * from './service-forms';
