@@ -13,6 +13,7 @@ import {
   runResultLabel,
   formatPumpValue,
 } from './pump-chart.ts';
+import { reportColors } from './report-pdf-styles.ts';
 
 const width = 640;
 const height = 380;
@@ -22,12 +23,12 @@ const plot = { width: width - pad.left - pad.right, height: height - pad.top - p
 type Series = { key: PumpSeriesKey; color: string; dashed?: boolean };
 
 const test: Series = { key: 'test', color: '#d97706' };
-const adjusted: Series = { key: 'adjusted', color: '#17807a' };
+const adjusted: Series = { key: 'adjusted', color: reportColors.accent };
 const factory: Series = { key: 'factory', color: '#1a1a1a' };
-const acceptance: Series = { key: 'acceptance', color: '#c2452d', dashed: true };
+const acceptance: Series = { key: 'acceptance', color: reportColors.danger, dashed: true };
 const series = [test, adjusted, factory, acceptance];
 
-const failColor = '#8f1d1d';
+const failColor = reportColors.dangerStrong;
 const verdictChips: Record<PumpVerdict, string> = { acceptable: 'ok', not_acceptable: 'x' };
 
 const round = (value: number) => Math.round(value * 10) / 10;

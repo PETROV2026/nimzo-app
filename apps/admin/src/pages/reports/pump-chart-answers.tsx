@@ -1,6 +1,6 @@
 import Box from '@mui/material/Box';
 import { styled } from '@mui/material/styles';
-import { type FormValues, pumpChartHtml } from '@nimzo/shared';
+import { type FormValues, pumpChartHtml, reportColors } from '@nimzo/shared';
 
 const ChartBox = styled(Box)(({ theme }) => ({
   marginTop: theme.spacing(2),
@@ -21,8 +21,8 @@ const ChartBox = styled(Box)(({ theme }) => ({
     fontWeight: 700,
     color: '#fff',
   },
-  '& .chip.ok': { background: '#17807a' },
-  '& .chip.x': { background: '#c2452d' },
+  '& .chip.ok': { background: reportColors.accent },
+  '& .chip.x': { background: reportColors.danger },
   '& .muted': { color: theme.palette.text.secondary },
   '& .verdict': { display: 'flex', gap: theme.spacing(1), alignItems: 'center' },
 }));

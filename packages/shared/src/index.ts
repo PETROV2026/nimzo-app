@@ -18,6 +18,7 @@ export * from './report-outline';
 export * from './report-pdf';
 export * from './report-pdf';
 export * from './report-pdf-chart';
+export * from './report-pdf-styles';
 export * from './roles';
 export * from './search';
 export * from './service-forms';

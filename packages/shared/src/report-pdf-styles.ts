@@ -1,3 +1,9 @@
+export const reportColors = {
+  accent: '#17807a',
+  danger: '#c2452d',
+  dangerStrong: '#8f1d1d',
+};
+
 export const reportPdfStyles = `
 @page {
   size: letter;
@@ -31,7 +37,7 @@ p { margin: 0; }
 .who span, .folio span { font-size: 9pt; color: #555; }
 .folio { display: flex; flex-direction: column; text-align: right; }
 h1 { font-size: 26pt; margin: 22px 0 2px; }
-.subtitle { font-size: 13pt; font-weight: 600; color: #17807a; margin-bottom: 16px; }
+.subtitle { font-size: 13pt; font-weight: 600; color: ${reportColors.accent}; margin-bottom: 16px; }
 .result { display: flex; border: 1px solid #333; border-radius: 8px; overflow: hidden; margin-bottom: 18px; }
 .result-text { flex: 1; padding: 14px 16px; }
 .eyebrow { font-size: 8.5pt; color: #555; }
@@ -40,8 +46,8 @@ h1 { font-size: 26pt; margin: 22px 0 2px; }
 .tally { width: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; border-left: 1px solid #ddd; }
 .tally b { font-size: 18pt; }
 .tally span { font-size: 8pt; font-weight: 700; }
-.tally.ok { background: #e6f3f2; color: #17807a; }
-.tally.x { background: #fbe9e4; color: #c2452d; }
+.tally.ok { background: #e6f3f2; color: ${reportColors.accent}; }
+.tally.x { background: #fbe9e4; color: ${reportColors.danger}; }
 .tally.na { color: #555; }
 .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 28px; margin-bottom: 16px; }
 .card h3, .attention h3, h4 { font-size: 10pt; margin: 0 0 6px; padding-bottom: 4px; border-bottom: 1px solid #e3e3e3; }
@@ -51,9 +57,9 @@ h1 { font-size: 26pt; margin: 22px 0 2px; }
 .attention-row { display: grid; grid-template-columns: 150px 1fr auto; gap: 12px; padding: 7px 0; border-bottom: 1px solid #eee; }
 .where { font-size: 9pt; color: #555; white-space: nowrap; }
 .chip { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 8pt; font-weight: 700; background: #e5e5e5; white-space: nowrap; }
-.chip.ok { background: #17807a; color: #fff; }
-.chip.x, .chip.critical_deficiency { background: #c2452d; color: #fff; }
-.chip.impairment { background: #8f1d1d; color: #fff; }
+.chip.ok { background: ${reportColors.accent}; color: #fff; }
+.chip.x, .chip.critical_deficiency { background: ${reportColors.danger}; color: #fff; }
+.chip.impairment { background: ${reportColors.dangerStrong}; color: #fff; }
 .measure { margin-right: 6px; }
 .parts-legend { break-before: page; display: flex; gap: 14px; align-items: center; font-size: 9pt; color: #555; margin-bottom: 8px; }
 .part { margin-bottom: 18px; }
