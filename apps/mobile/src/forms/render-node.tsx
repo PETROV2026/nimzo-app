@@ -20,6 +20,8 @@ import { CheckField } from '@/forms/fields/check-field';
 import { CheckboxField } from '@/forms/fields/checkbox-field';
 import { ChoiceField } from '@/forms/fields/choice-field';
 import { DateField } from '@/forms/fields/date-field';
+import { InlineFieldContext } from '@/forms/fields/field-frame';
+import { sheetColumns, sheetFields, sheetRows } from '@/forms/field-sheet';
 import { PhotosField } from '@/forms/fields/photos-field';
 import { SelectField } from '@/forms/fields/select-field';
 import { TextFormField } from '@/forms/fields/text-field';
@@ -853,4 +855,40 @@ export function Nodes({ nodes }: { nodes: FormNode[] }) {
       ))}
     </View>
   );
+}
+
+function Sheet({ fields }: { fields: FormField[] }) {
+  const { hidden } = useFormScope();
+  const [width, setWidth] = useState<number | null>(null);
+  const columns = sheetColumns(width ?? 0);
+  const rows = sheetRows(
+    fields.filter((field) => !hidden.has(field.id)),
+    columns,
+  );
+  return (
+    <InlineFieldContext value>
+      <View onLayout={(event) => setWidth(event.nativeEvent.layout.width)} className="-my-2">
+        {width === null
+          ? null
+          : rows.map((row, index) => (
+              <View
+                key={row[0].id}
+                className={`flex-row gap-8 ${index > 0 ? 'border-t border-border' : ''}`}
+              >
+                {row.map((field) => (
+                  <View key={field.id} className="flex-1">
+                    <RenderNode node={field} />
+                  </View>
+                ))}
+                {row.length < columns ? <View className="flex-1" /> : null}
+              </View>
+            ))}
+      </View>
+    </InlineFieldContext>
+  );
+}
+
+export function SheetNodes({ nodes }: { nodes: FormNode[] }) {
+  const fields = useMemo(() => sheetFields(nodes), [nodes]);
+  return fields ? <Sheet fields={fields} /> : <Nodes nodes={nodes} />;
 }

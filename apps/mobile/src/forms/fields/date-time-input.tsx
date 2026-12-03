@@ -1,8 +1,9 @@
 import { Icon } from '@/components/icon';
 import { DateTimePicker } from '@expo/ui/community/datetime-picker';
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { Pressable, Text } from 'react-native';
 import { colors } from '@/theme';
+import { InlineFieldContext } from './field-frame';
 
 type DateTimeInputProps = {
   label: string;
@@ -22,6 +23,7 @@ export function DateTimeInput({
   onChange,
 }: DateTimeInputProps) {
   const [open, setOpen] = useState(false);
+  const inline = useContext(InlineFieldContext);
 
   return (
     <>
@@ -30,7 +32,7 @@ export function DateTimeInput({
         accessibilityLabel={label}
         accessibilityValue={{ text: displayText ?? placeholder }}
         onPress={() => setOpen(true)}
-        className="min-h-14 min-w-48 flex-row items-center gap-3 self-start rounded-lg border-2 border-border-strong bg-background px-4"
+        className={`min-h-14 flex-row items-center gap-3 rounded-lg ${inline ? 'self-stretch' : 'min-w-48 self-start'} border-2 border-border-strong bg-background px-4`}
       >
         <Icon
           name={mode === 'date' ? 'calendar-outline' : 'time-outline'}

@@ -59,7 +59,7 @@ import {
 } from '@/forms/form-values';
 import { QuestionObservationsProvider } from '@/forms/question-observations-dialog';
 import { withCompleteObservations, withRowIds } from '@/forms/question-observations';
-import { NoteNode, Nodes, RenderNode } from '@/forms/render-node';
+import { NoteNode, Nodes, RenderNode, SheetNodes } from '@/forms/render-node';
 import {
   adjacentTargets,
   closingSectionId,
@@ -212,14 +212,14 @@ const SectionPage = memo(function SectionPage({
   if (id === 'report') {
     return (
       <SectionCard id="report" title="Datos del reporte">
-        <Nodes nodes={definition.report} />
+        <SheetNodes nodes={definition.report} />
       </SectionCard>
     );
   }
   if (id === 'header' && definition.header) {
     return (
       <SectionCard id="header" title="Encabezado">
-        <Nodes nodes={definition.header} />
+        <SheetNodes nodes={definition.header} />
       </SectionCard>
     );
   }
