@@ -4,8 +4,13 @@ import {
   type ChartPoint,
   type PumpChartData,
   pumpChartData,
+  pumpRunColumns,
+  type PumpSeriesKey,
+  pumpSeriesLabels,
   type PumpVerdict,
+  pumpVerdicts,
   type RunResult,
+  runResultLabel,
 } from './pump-chart.ts';
 
 const width = 640;
@@ -13,48 +18,16 @@ const height = 380;
 const pad = { left: 56, right: 16, top: 28, bottom: 100 };
 const plot = { width: width - pad.left - pad.right, height: height - pad.top - pad.bottom };
 
-type Series = {
-  key: 'test' | 'adjusted' | 'factory' | 'acceptance';
-  label: string;
-  color: string;
-  dashed?: boolean;
-};
+type Series = { key: PumpSeriesKey; color: string; dashed?: boolean };
 
-const test: Series = { key: 'test', label: 'Desempeño en prueba', color: '#d97706' };
-const adjusted: Series = { key: 'adjusted', label: 'Ajuste de velocidad', color: '#17807a' };
-const factory: Series = { key: 'factory', label: 'Datos de fábrica', color: '#1a1a1a' };
-const acceptance: Series = {
-  key: 'acceptance',
-  label: 'Aceptación NFPA 25 (−5 %)',
-  color: '#c2452d',
-  dashed: true,
-};
+const test: Series = { key: 'test', color: '#d97706' };
+const adjusted: Series = { key: 'adjusted', color: '#17807a' };
+const factory: Series = { key: 'factory', color: '#1a1a1a' };
+const acceptance: Series = { key: 'acceptance', color: '#c2452d', dashed: true };
 const series = [test, adjusted, factory, acceptance];
 
 const failColor = '#8f1d1d';
-
-const columns: [string, string][] = [
-  ['Corrida', ''],
-  ['Flujo', 'GPM'],
-  ['Flujo ajustado', 'GPM'],
-  ['Neta', 'PSI'],
-  ['Presión ajustada', 'PSI'],
-  ['Mínimo', 'PSI'],
-  ['Resultado', ''],
-];
-
-const verdicts: Record<PumpVerdict, { chip: string; label: string; detail: string }> = {
-  acceptable: {
-    chip: 'ok',
-    label: 'Aceptable',
-    detail: 'Todas las corridas cumplen con el 95 % de la curva de fábrica.',
-  },
-  not_acceptable: {
-    chip: 'x',
-    label: 'No aceptable',
-    detail: 'Al menos una corrida queda debajo del 95 % de la curva de fábrica.',
-  },
-};
+const verdictChips: Record<PumpVerdict, string> = { acceptable: 'ok', not_acceptable: 'x' };
 
 const number = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 2 });
 const format = (value?: number) => (value === undefined ? '—' : number.format(value));
@@ -120,10 +93,10 @@ function seriesSvg(data: PumpChartData, s: Scale) {
 
 function legendSvg() {
   return series
-    .map(({ label, color, dashed }, index) => {
+    .map(({ key, color, dashed }, index) => {
       const x = pad.left + (index % 2) * 280;
       const y = height - 34 + Math.floor(index / 2) * 20;
-      return `<line x1="${x}" y1="${y}" x2="${x + 28}" y2="${y}" stroke="${color}" stroke-width="3"${dash(dashed)}/>${text(x + 36, y + 4, label)}`;
+      return `<line x1="${x}" y1="${y}" x2="${x + 28}" y2="${y}" stroke="${color}" stroke-width="3"${dash(dashed)}/>${text(x + 36, y + 4, pumpSeriesLabels[key])}`;
     })
     .join('');
 }
@@ -134,16 +107,15 @@ function chartSvg(data: PumpChartData) {
   return `<svg viewBox="0 0 ${width} ${height}" width="100%" role="img" aria-label="${e(label)}" font-size="11" fill="#1a1a1a">${gridSvg(data.axes, s)}${seriesSvg(data, s)}${legendSvg()}</svg>`;
 }
 
-function resultChip(run: RunResult) {
-  if (run.passed === undefined) return '<span class="muted">Sin datos de placa</span>';
-  return run.passed
-    ? '<span class="chip ok">Cumple</span>'
-    : '<span class="chip x">No cumple</span>';
+function resultChip({ passed }: RunResult) {
+  const label = e(runResultLabel(passed));
+  if (passed === undefined) return `<span class="muted">${label}</span>`;
+  return `<span class="chip ${passed ? 'ok' : 'x'}">${label}</span>`;
 }
 
 function runsTable(runs: RunResult[]) {
-  const head = columns
-    .map(([label, unit]) => `<th>${e(label)}${unit ? `<small>${e(unit)}</small>` : ''}</th>`)
+  const head = pumpRunColumns
+    .map(({ label, unit }) => `<th>${e(label)}${unit ? `<small>${e(unit)}</small>` : ''}</th>`)
     .join('');
   const rows = runs.map((run) => {
     const cells = [run.flow, run.adjustedFlow, run.net, run.adjusted, run.minimum]
@@ -156,8 +128,8 @@ function runsTable(runs: RunResult[]) {
 
 function verdictHtml(verdict?: PumpVerdict) {
   if (!verdict) return '';
-  const { chip, label, detail } = verdicts[verdict];
-  return `<p class="verdict">${e(detail)}<span class="chip ${chip}">${e(label)}</span></p>`;
+  const { label, detail } = pumpVerdicts[verdict];
+  return `<p class="verdict">${e(detail)}<span class="chip ${verdictChips[verdict]}">${e(label)}</span></p>`;
 }
 
 export function pumpChartHtml(values: FormValues) {

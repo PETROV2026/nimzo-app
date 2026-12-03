@@ -180,3 +180,38 @@ export function pumpChartData(values: Values): PumpChartData | undefined {
 
   return { runs, test, adjusted, factory, acceptance, axes: { maxX, xStep, maxY, yStep }, verdict };
 }
+
+export type PumpSeriesKey = 'test' | 'adjusted' | 'factory' | 'acceptance';
+
+export const pumpSeriesLabels: Record<PumpSeriesKey, string> = {
+  test: 'Desempeño en prueba',
+  adjusted: 'Ajuste de velocidad',
+  factory: 'Datos de fábrica',
+  acceptance: 'Aceptación NFPA 25 (−5 %)',
+};
+
+export const pumpRunColumns: { label: string; unit?: string }[] = [
+  { label: 'Corrida' },
+  { label: 'Flujo', unit: 'GPM' },
+  { label: 'Flujo ajustado', unit: 'GPM' },
+  { label: 'Neta', unit: 'PSI' },
+  { label: 'Presión ajustada', unit: 'PSI' },
+  { label: 'Mínimo', unit: 'PSI' },
+  { label: 'Resultado' },
+];
+
+export const pumpVerdicts: Record<PumpVerdict, { label: string; detail: string }> = {
+  acceptable: {
+    label: 'Aceptable',
+    detail: 'Todas las corridas cumplen con el 95 % de la curva de fábrica.',
+  },
+  not_acceptable: {
+    label: 'No aceptable',
+    detail: 'Al menos una corrida queda debajo del 95 % de la curva de fábrica.',
+  },
+};
+
+export function runResultLabel(passed?: boolean) {
+  if (passed === undefined) return 'Sin datos de placa';
+  return passed ? 'Cumple' : 'No cumple';
+}

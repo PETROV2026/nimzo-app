@@ -9,7 +9,12 @@ import {
   type FormValues,
   type PumpChartData,
   pumpChartData,
+  pumpRunColumns,
+  pumpSeriesLabels,
+  type PumpVerdict,
+  pumpVerdicts,
   type RunResult,
+  runResultLabel,
 } from '@nimzo/shared';
 import { useFormReadOnly } from '@/forms/form-context';
 import { NoteNode } from '@/forms/render-node';
@@ -30,10 +35,10 @@ const chartHeight = 380;
 const padding = { left: 56, right: 20, top: 28, bottom: 44 };
 
 const series = {
-  test: { label: 'Desempeño en prueba', color: colors.accent },
-  adjusted: { label: 'Ajuste de velocidad', color: colors['primary-strong'] },
-  factory: { label: 'Datos de fábrica', color: colors.foreground },
-  acceptance: { label: 'Aceptación NFPA 25 (−5 %)', color: colors.danger },
+  test: { label: pumpSeriesLabels.test, color: colors.accent },
+  adjusted: { label: pumpSeriesLabels.adjusted, color: colors['primary-strong'] },
+  factory: { label: pumpSeriesLabels.factory, color: colors.foreground },
+  acceptance: { label: pumpSeriesLabels.acceptance, color: colors.danger },
 };
 
 const formatter = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 2 });
@@ -53,24 +58,12 @@ function LegendLine({ color, dashed }: { color: string; dashed?: boolean }) {
 }
 
 function ResultsTable({ runs }: { runs: RunResult[] }) {
-  const columns = [
-    'Corrida',
-    'Flujo (GPM)',
-    'Flujo ajustado (GPM)',
-    'Neta (PSI)',
-    'Presión ajustada (PSI)',
-    'Mínimo (PSI)',
-    'Resultado',
-  ];
   return (
     <View className="overflow-hidden rounded-xl border border-border">
       <View className="flex-row bg-surface">
-        {columns.map((column) => (
-          <Text
-            key={column}
-            className="flex-1 px-3 py-2 font-sans-semibold text-sm text-foreground"
-          >
-            {column}
+        {pumpRunColumns.map(({ label, unit }) => (
+          <Text key={label} className="flex-1 px-3 py-2 font-sans-semibold text-sm text-foreground">
+            {unit ? `${label} (${unit})` : label}
           </Text>
         ))}
       </View>
@@ -96,7 +89,7 @@ function ResultsTable({ runs }: { runs: RunResult[] }) {
           </Text>
           <View className="flex-1 px-3 py-2">
             {run.passed === undefined ? (
-              <Text className="font-sans text-sm text-muted">Sin datos de placa</Text>
+              <Text className="font-sans text-sm text-muted">{runResultLabel(run.passed)}</Text>
             ) : (
               <View
                 className={`self-start rounded-full px-2.5 py-0.5 ${run.passed ? 'bg-success' : 'bg-danger-strong'}`}
@@ -104,7 +97,7 @@ function ResultsTable({ runs }: { runs: RunResult[] }) {
                 <Text
                   className={`font-sans-semibold text-xs ${run.passed ? 'text-on-success' : 'text-on-danger'}`}
                 >
-                  {run.passed ? 'Cumple' : 'No cumple'}
+                  {runResultLabel(run.passed)}
                 </Text>
               </View>
             )}
@@ -115,7 +108,7 @@ function ResultsTable({ runs }: { runs: RunResult[] }) {
   );
 }
 
-function Verdict({ verdict }: { verdict: 'acceptable' | 'not_acceptable' }) {
+function Verdict({ verdict }: { verdict: PumpVerdict }) {
   const { field } = useController<FormValues>({ name: verdictField });
   const acceptable = verdict === 'acceptable';
   const applied = field.value === verdict;
@@ -125,9 +118,7 @@ function Verdict({ verdict }: { verdict: 'acceptable' | 'not_acceptable' }) {
       className={`flex-row flex-wrap items-center gap-3 rounded-lg px-4 py-3 ${acceptable ? 'bg-success/10' : 'bg-danger/10'}`}
     >
       <Text className="flex-1 font-sans-medium text-base text-foreground">
-        {acceptable
-          ? 'Todas las corridas cumplen con el 95 % de la curva de fábrica. Resultado sugerido: Aceptable.'
-          : 'Al menos una corrida queda debajo del 95 % de la curva de fábrica. Resultado sugerido: No aceptable.'}
+        {`${pumpVerdicts[verdict].detail} Resultado sugerido: ${pumpVerdicts[verdict].label}.`}
       </Text>
       {applied ? (
         <Text className="font-sans-semibold text-sm text-muted">Resultado aplicado</Text>
