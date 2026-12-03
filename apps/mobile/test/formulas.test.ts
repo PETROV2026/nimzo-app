@@ -9,7 +9,7 @@ import {
   formDefinitionSchema,
 } from '../../../packages/shared/src/form-definition.ts';
 import { calcValue, expressionNames } from '../../../packages/shared/src/form-values.ts';
-import { pumpChartData } from '../src/forms/pump-chart.ts';
+import { pumpChartData } from '../../../packages/shared/src/pump-chart.ts';
 
 const formatos = path.resolve(import.meta.dirname, '../../../packages/shared/formatos');
 const definitions = readdirSync(formatos)

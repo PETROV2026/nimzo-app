@@ -12,6 +12,7 @@ export * from './form-values';
 export * from './mexican-states';
 export * from './password';
 export * from './privacy-notice';
+export * from './pump-chart';
 export * from './report';
 export * from './report-outline';
 export * from './report-pdf';
