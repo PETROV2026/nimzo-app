@@ -9,6 +9,7 @@ import {
   type FormTable,
   observationFields,
 } from './form-definition.ts';
+import { e } from './html.ts';
 import {
   calcValue,
   fieldNumbers,
@@ -31,6 +32,7 @@ import {
   summaryHeadline,
 } from './report-outline.ts';
 import { reportPdfStyles } from './report-pdf-styles.ts';
+import { pumpChartHtml } from './report-pdf-chart.ts';
 
 export type ReportPdfSnapshot = {
   client?: Partial<Tables<'clients'>>;
@@ -74,18 +76,6 @@ const stampFormat = new Intl.DateTimeFormat('es-MX', {
   minute: '2-digit',
 });
 const longDate = new Intl.DateTimeFormat('es-MX', { dateStyle: 'long' });
-
-const htmlEntities: Record<string, string> = {
-  '&': '&amp;',
-  '<': '&lt;',
-  '>': '&gt;',
-  '"': '&quot;',
-  "'": '&#39;',
-};
-
-function e(text: string) {
-  return text.replace(/[&<>"']/g, (char) => htmlEntities[char] ?? char);
-}
 
 function cssString(text: string) {
   return `"${text.replace(/[\\"]/g, '\\$&').replace(/[<\n]/g, ' ')}"`;
@@ -258,6 +248,8 @@ function blockHtml(node: FormNode, values: FormValues, ctx: Context): string {
       return listHtml(node, values);
     case 'observations':
       return observationsHtml(node, values, ctx);
+    case 'chart':
+      return pumpChartHtml(ctx.root);
     default:
       return '';
   }
