@@ -151,7 +151,7 @@ function runsTable(runs: RunResult[]) {
       .join('');
     return `<tr><th scope="row">${e(run.label)}</th>${cells}<td>${resultChip(run)}</td></tr>`;
   });
-  return `<table class="grid runs"><thead><tr>${head}</tr></thead><tbody>${rows.join('')}</tbody></table>`;
+  return `<table class="grid"><thead><tr>${head}</tr></thead><tbody>${rows.join('')}</tbody></table>`;
 }
 
 function verdictHtml(verdict?: PumpVerdict) {

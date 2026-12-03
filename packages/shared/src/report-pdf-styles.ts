@@ -102,6 +102,6 @@ figcaption { font-size: 8pt; color: #555; margin-top: 3px; }
 tbody th { font-size: 10pt; font-weight: 500; color: #1a1a1a; }
 .chart { break-inside: avoid; margin: 8px 0 12px; }
 .chart svg { display: block; }
-.runs tbody th { white-space: nowrap; }
+.grid tbody th { white-space: nowrap; }
 .verdict { display: flex; gap: 8px; align-items: center; break-inside: avoid; }
 `;

@@ -109,3 +109,28 @@ test('finds every photo in the answers', () => {
     [],
   );
 });
+
+test('splits a wide table into narrower ones that repeat the row names', () => {
+  const columns = Array.from({ length: 18 }, (_, i) => ({
+    id: `c${i + 1}`,
+    type: 'text',
+    label: `Columna ${i + 1}`,
+  }));
+  const wide = formDefinitionSchema.parse({
+    code: 'wide_pdf',
+    version: 1,
+    report: [{ id: 'execution_date', type: 'date', label: 'Fecha de ejecución' }],
+    sections: [
+      {
+        id: 'main',
+        title: 'Lecturas',
+        children: [
+          { type: 'table', id: 'readings', columns, rows: [{ id: 'r1', label: 'Corrida 1' }] },
+        ],
+      },
+    ],
+  });
+  const wideHtml = reportPdfHtml({ ...input, definition: wide, answers: {} });
+  assert.equal(wideHtml.match(/<table class="grid">/g)?.length, 3);
+  assert.equal(wideHtml.match(/Corrida 1/g)?.length, 3);
+});

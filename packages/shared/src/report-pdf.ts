@@ -173,17 +173,28 @@ function headerCells(columns: FormField[]) {
     .join('');
 }
 
+const maxTableColumns = 7;
+
+function columnGroups(columns: FormField[]) {
+  const groups = Math.ceil(columns.length / maxTableColumns);
+  const size = Math.ceil(columns.length / groups);
+  return Array.from({ length: groups }, (_, i) => columns.slice(i * size, (i + 1) * size));
+}
+
 function tableHtml(table: FormTable, values: FormValues) {
   const rows = (values[table.id] ?? {}) as Record<string, FormValues | undefined>;
-  const body = table.rows.map((row) => {
-    const rowValues = rows[row.id] ?? {};
-    const cells = table.columns.map(
-      (column) => `<td>${answerHtml(column, cellValue(column, rowValues, values), false)}</td>`,
-    );
-    return `<tr><th scope="row">${e(row.label)}</th>${cells.join('')}</tr>`;
+  const grids = columnGroups(table.columns).map((columns) => {
+    const body = table.rows.map((row) => {
+      const rowValues = rows[row.id] ?? {};
+      const cells = columns.map(
+        (column) => `<td>${answerHtml(column, cellValue(column, rowValues, values), false)}</td>`,
+      );
+      return `<tr><th scope="row">${e(row.label)}</th>${cells.join('')}</tr>`;
+    });
+    return `<table class="grid"><thead><tr><th></th>${headerCells(columns)}</tr></thead><tbody>${body.join('')}</tbody></table>`;
   });
   const title = table.label ? `<h4>${e(table.label)}</h4>` : '';
-  return `${title}<table class="grid"><thead><tr><th></th>${headerCells(table.columns)}</tr></thead><tbody>${body.join('')}</tbody></table>`;
+  return title + grids.join('');
 }
 
 function listHtml(list: FormList, values: FormValues) {
