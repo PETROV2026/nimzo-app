@@ -33,21 +33,13 @@ export function EditServiceButton({ onPress }: { onPress: () => void }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="Editar cliente y sucursal"
+      accessibilityLabel="Cambiar cliente y sucursal"
       onPress={onPress}
-      className="min-h-14 flex-row items-center gap-2 rounded-lg border-2 border-border-strong px-4 active:bg-surface"
+      className="min-h-14 flex-row items-center gap-2 rounded-lg px-3 active:bg-primary/10"
     >
-      <Icon name="pencil-outline" size={20} color={colors.foreground} />
-      <Text className="font-sans-semibold text-base text-foreground">Editar</Text>
+      <Icon name="swap-horizontal" size={22} color={colors['primary-strong']} />
+      <Text className="font-sans-semibold text-base text-primary-strong">Cambiar</Text>
     </Pressable>
-  );
-}
-
-export function PendingServiceBadge() {
-  return (
-    <View className="rounded-full bg-accent/30 px-3 py-1">
-      <Text className="font-sans-semibold text-sm text-foreground">Por elegir</Text>
-    </View>
   );
 }
 

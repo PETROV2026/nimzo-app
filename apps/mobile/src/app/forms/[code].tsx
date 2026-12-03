@@ -11,7 +11,6 @@ import { Icon } from '@/components/icon';
 import { Notice } from '@/components/notice';
 import {
   EditServiceButton,
-  PendingServiceBadge,
   ServicePicker,
   ServiceSummary,
   type ServiceTarget,
@@ -249,15 +248,12 @@ function ReportForm({ params, initial }: { params: ServiceParams; initial: Local
             title: 'Cliente y sucursal',
             icon: 'business-outline',
             complete,
-            action: complete ? (
-              draft.sealed ? undefined : (
+            action:
+              complete && !editing && !draft.sealed ? (
                 <EditServiceButton onPress={() => setEditing(true)} />
-              )
-            ) : target ? (
-              <View />
-            ) : (
-              <PendingServiceBadge />
-            ),
+              ) : (
+                <View />
+              ),
             children:
               editing || !target || !targetComplete ? (
                 <ServicePicker
