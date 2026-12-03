@@ -25,6 +25,7 @@ export function TextFormField({ field, value, onChange, error, bare }: TextFormF
       hideLabel={bare || Boolean(shownError)}
     >
       <TextField
+        dense
         label={shownError && !bare ? label : undefined}
         error={shownError}
         accessibilityLabel={field.label}
@@ -40,7 +41,7 @@ export function TextFormField({ field, value, onChange, error, bare }: TextFormF
         }}
         rightAccessory={
           field.unit ? (
-            <Text className="px-4 font-sans text-lg text-muted">{field.unit}</Text>
+            <Text className="px-3 font-sans text-base text-muted">{field.unit}</Text>
           ) : null
         }
       />

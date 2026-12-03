@@ -140,7 +140,7 @@ function CalcValue({ field, rowPrefix }: { field: CalcField; rowPrefix: string }
     <View className="min-h-14 flex-row items-center justify-between gap-2 rounded-lg border border-border bg-surface px-4">
       <Text
         accessibilityLabel={`${field.label}: ${result === undefined ? 'sin datos' : formatNumber(result)}`}
-        className="font-sans-semibold text-lg text-foreground"
+        className="font-sans-semibold text-base text-foreground"
       >
         {result === undefined ? '—' : formatNumber(result)}
       </Text>
@@ -154,7 +154,7 @@ function CalcNode({ field }: { field: CalcField }) {
   return (
     <View className="gap-2">
       <View className="flex-row items-center gap-2">
-        <Text className="font-sans-medium text-lg text-foreground">{field.label}</Text>
+        <Text className="font-sans-medium text-base text-foreground">{field.label}</Text>
         <Icon name="calculator-outline" size={18} color={colors.muted} />
       </View>
       <CalcValue field={field} rowPrefix={prefix} />
@@ -382,10 +382,10 @@ function EntryCard({
   return (
     <View className="overflow-hidden rounded-xl border border-border bg-background">
       <View className="flex-row items-center gap-3 border-b border-border bg-surface pl-5 pr-2">
-        <Text className="flex-1 font-sans-semibold text-lg text-foreground">{title}</Text>
+        <Text className="flex-1 font-sans-semibold text-base text-foreground">{title}</Text>
         {onRemove ? <RemoveEntryButton label={title.toLowerCase()} onConfirm={onRemove} /> : null}
       </View>
-      <View className="gap-5 p-5">{children}</View>
+      <View className="gap-4 p-4">{children}</View>
     </View>
   );
 }
@@ -412,7 +412,7 @@ function Collection({
       <View className="flex-row items-center gap-3">
         <Text
           accessibilityRole="header"
-          className="flex-1 font-sans-semibold text-lg text-foreground"
+          className="flex-1 font-sans-semibold text-base text-foreground"
         >
           {label}
         </Text>
@@ -498,7 +498,7 @@ export function ObservationBody({ fields, name }: { fields: FormField[]; name: s
   const blocks = useMemo(() => arrangeObservation(fields), [fields]);
   return (
     <ScopeProvider prefix={name} nodes={fields}>
-      <View className="gap-8">
+      <View className="gap-6">
         {blocks.map((block) => (
           <View key={block.title} className="gap-4">
             <View className="flex-row items-center gap-2">
@@ -569,13 +569,15 @@ export function ObservationCard({
           onPress={onToggle}
           className="min-h-20 flex-1 flex-row items-center gap-4 py-3 pl-4 active:bg-border/60"
         >
-          <View className="size-10 items-center justify-center rounded-full bg-foreground">
+          <View className="size-9 items-center justify-center rounded-full bg-foreground">
             <Text className="font-sans-bold text-base text-background">{number}</Text>
           </View>
           <View className="flex-1 gap-1.5">
-            <Text numberOfLines={1} className="font-sans-semibold text-lg text-foreground">
+            <Text numberOfLines={1} className="font-sans-semibold text-base text-foreground">
               {title}
-              {summary ? <Text className="font-sans text-lg text-muted"> · {summary}</Text> : null}
+              {summary ? (
+                <Text className="font-sans text-base text-muted"> · {summary}</Text>
+              ) : null}
             </Text>
             <View className="flex-row flex-wrap gap-2">
               <OptionBadge fields={fields} id="classification" value={row.classification} />
@@ -625,7 +627,7 @@ function ObservationsNode({ node }: { node: FormObservations }) {
       ) : fields.length === 0 ? (
         <View className="items-center gap-2 rounded-2xl border border-dashed border-border-strong px-6 py-8">
           <Icon name="clipboard-outline" size={36} color={colors.muted} />
-          <Text className="text-center font-sans-semibold text-lg text-foreground">
+          <Text className="text-center font-sans-semibold text-base text-foreground">
             Aún no hay observaciones en este reporte
           </Text>
           <Text className="max-w-[480px] text-center font-sans text-base text-muted">
@@ -676,7 +678,7 @@ function TableNode({ table }: { table: FormTable }) {
   return (
     <View className="gap-3">
       {table.label ? (
-        <Text accessibilityRole="header" className="font-sans-semibold text-lg text-foreground">
+        <Text accessibilityRole="header" className="font-sans-semibold text-base text-foreground">
           {table.label}
         </Text>
       ) : null}
@@ -726,7 +728,7 @@ function GroupNode({ group }: { group: FormGroup }) {
           <View className="flex-row items-center gap-3 rounded-lg border-l-4 border-primary-strong bg-surface px-4 py-3">
             <Text
               accessibilityRole="header"
-              className="flex-1 font-sans-semibold text-lg text-foreground"
+              className="flex-1 font-sans-semibold text-base text-foreground"
             >
               {group.label}
             </Text>
@@ -740,7 +742,7 @@ function GroupNode({ group }: { group: FormGroup }) {
   return (
     <View className="gap-4 rounded-xl border border-border p-5">
       {group.label ? (
-        <Text accessibilityRole="header" className="font-sans-semibold text-lg text-foreground">
+        <Text accessibilityRole="header" className="font-sans-semibold text-base text-foreground">
           {group.label}
         </Text>
       ) : null}

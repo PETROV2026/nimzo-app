@@ -30,14 +30,14 @@ export function DateTimeInput({
         accessibilityLabel={label}
         accessibilityValue={{ text: displayText ?? placeholder }}
         onPress={() => setOpen(true)}
-        className="min-h-14 min-w-56 flex-row items-center gap-3 self-start rounded-lg border-2 border-border-strong bg-background px-4"
+        className="min-h-14 min-w-48 flex-row items-center gap-3 self-start rounded-lg border-2 border-border-strong bg-background px-4"
       >
         <Icon
           name={mode === 'date' ? 'calendar-outline' : 'time-outline'}
           size={24}
           color={colors.muted}
         />
-        <Text className={`font-sans text-lg ${displayText ? 'text-foreground' : 'text-muted'}`}>
+        <Text className={`font-sans text-base ${displayText ? 'text-foreground' : 'text-muted'}`}>
           {displayText ?? placeholder}
         </Text>
       </Pressable>

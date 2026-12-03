@@ -153,25 +153,25 @@ function SectionCard({
       }
       className="overflow-hidden rounded-2xl border border-border bg-background"
     >
-      <View className="flex-row items-center gap-4 border-b border-border px-6 py-5">
+      <View className="flex-row items-center gap-3 border-b border-border px-5 py-4">
         {number ? (
-          <View className="size-10 items-center justify-center rounded-full bg-foreground">
-            <Text className="font-sans-bold text-lg text-background">{number}</Text>
+          <View className="size-9 items-center justify-center rounded-full bg-foreground">
+            <Text className="font-sans-bold text-base text-background">{number}</Text>
           </View>
         ) : icon ? (
-          <View className="size-10 items-center justify-center rounded-full bg-foreground">
+          <View className="size-9 items-center justify-center rounded-full bg-foreground">
             <Icon name={icon} size={20} color={colors.background} />
           </View>
         ) : null}
         <View className="flex-1 gap-1">
-          <Text accessibilityRole="header" className="font-sans-bold text-xl text-foreground">
+          <Text accessibilityRole="header" className="font-sans-bold text-lg text-foreground">
             {title}
           </Text>
           {note ? <Text className="font-sans text-base text-muted">{note}</Text> : null}
         </View>
         {aside ?? <ProgressPill id={id} />}
       </View>
-      <View className="gap-5 p-6">{children}</View>
+      <View className="gap-4 p-5">{children}</View>
     </View>
   );
 }
@@ -464,7 +464,7 @@ export function FormRenderer({
       }}
       scrollEventThrottle={100}
     >
-      <View ref={contentRef} collapsable={false} className="gap-6 p-6 pb-10">
+      <View ref={contentRef} collapsable={false} className="gap-5 p-5 pb-10">
         {header}
         {lead ? (
           <SectionCard

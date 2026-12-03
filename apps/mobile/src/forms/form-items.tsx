@@ -168,7 +168,7 @@ export function SectionBlock({
           <Text className="font-sans-bold text-sm text-background">{number}</Text>
         </View>
         <View className="flex-1">
-          <Text accessibilityRole="header" className="font-sans-semibold text-lg text-foreground">
+          <Text accessibilityRole="header" className="font-sans-semibold text-base text-foreground">
             {section.title}
           </Text>
           {section.note ? (
@@ -299,7 +299,7 @@ function ItemCard({
             color={colors.foreground}
           />
           <View className="flex-1 gap-0.5 py-2">
-            <Text className="font-sans-semibold text-lg text-foreground">{title}</Text>
+            <Text className="font-sans-semibold text-base text-foreground">{title}</Text>
             {incomplete ? (
               <Text className="font-sans-semibold text-sm text-danger-strong">
                 Faltan campos obligatorios
