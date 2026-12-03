@@ -36,6 +36,7 @@ import { ItemsNode, ServiceTypePicker } from '@/forms/form-items';
 import {
   BottomBar,
   itemsTitle,
+  type ExtraTarget,
   type LeadTarget,
   closingSectionId,
   leadSectionId,
@@ -69,7 +70,7 @@ type FormRendererProps = {
   footer?: ReactNode;
   lead?: LeadSection;
   closing?: LeadSection;
-  sectionLead?: SectionLeads;
+  extraSections?: ExtraSection[];
   onFinish?: (values: FormValues) => void;
   scrollEnabled?: boolean;
   readOnly?: boolean;
@@ -82,7 +83,7 @@ export type LeadSection = LeadTarget & {
   onMissing?: () => void;
 };
 
-type SectionLeads = Partial<Record<string, ReactNode>>;
+export type ExtraSection = ExtraTarget & { note?: string; content: ReactNode };
 
 type OnSectionLayout = (id: string, owner: string, y: number | undefined) => void;
 
@@ -173,11 +174,11 @@ function SectionCard({
 
 function EnabledSections({
   definition,
-  sectionLead,
+  extraSections,
   onSectionLayout,
 }: {
   definition: FormDefinition;
-  sectionLead?: SectionLeads;
+  extraSections?: ExtraSection[];
   onSectionLayout: OnSectionLayout;
 }) {
   const [type, custom] = useWatch<FormValues>({
@@ -199,7 +200,20 @@ function EnabledSections({
 
   return sections.map((section) => (
     <Fragment key={section.id}>
-      {sectionLead?.[section.id]}
+      {extraSections
+        ?.filter((extra) => extra.before === section.id)
+        .map((extra) => (
+          <SectionCard
+            key={extra.id}
+            id={extra.id}
+            title={extra.title}
+            icon={extra.icon}
+            note={extra.note}
+            onSectionLayout={onSectionLayout}
+          >
+            {extra.content}
+          </SectionCard>
+        ))}
       <SectionCard
         id={section.id}
         number={definition.sections.indexOf(section) + 1}
@@ -215,11 +229,11 @@ function EnabledSections({
 
 const FormBody = memo(function FormBody({
   definition,
-  sectionLead,
+  extraSections,
   onSectionLayout,
 }: {
   definition: FormDefinition;
-  sectionLead?: SectionLeads;
+  extraSections?: ExtraSection[];
   onSectionLayout: OnSectionLayout;
 }) {
   const comments = useMemo<FormNode>(
@@ -253,7 +267,7 @@ const FormBody = memo(function FormBody({
       ) : null}
       <EnabledSections
         definition={definition}
-        sectionLead={sectionLead}
+        extraSections={extraSections}
         onSectionLayout={onSectionLayout}
       />
       {definition.items ? (
@@ -329,7 +343,7 @@ export function FormRenderer({
   footer,
   lead,
   closing,
-  sectionLead,
+  extraSections,
   onFinish,
   scrollEnabled = true,
   readOnly = false,
@@ -460,7 +474,7 @@ export function FormRenderer({
         <Intro instructions={definition.instructions} showLegend={numbers.size > 0} />
         <FormBody
           definition={definition}
-          sectionLead={sectionLead}
+          extraSections={extraSections}
           onSectionLayout={onSectionLayout}
         />
         {closing ? (
@@ -496,6 +510,7 @@ export function FormRenderer({
                       definition={definition}
                       lead={lead ? { title: lead.title, icon: lead.icon } : undefined}
                       closing={closing ? { title: closing.title, icon: closing.icon } : undefined}
+                      extras={extraSections}
                       active={active}
                       onSelect={selectTarget}
                       layout={landscape ? 'side' : 'top'}

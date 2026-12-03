@@ -81,6 +81,10 @@ The three options considered:
 
 - When the branch has earlier observations, the history panel is a yellow notice card ("Esta sucursal ya tiene observaciones", counts of observations, visits and open ones, and a "Ver historial" outline button). Adding a new observation is the main green button "Agregar observación nueva" at the end of the Observaciones section, so the two actions are clearly different.
 
+### History as its own section (decided by the user, 2026-12-03)
+
+- The yellow notice card with "Ver historial" is replaced by a form section, "Observaciones anteriores", placed before Observaciones and listed in the section navigation. It only exists when the branch has earlier observations, and its list (grouped into Siguen abiertas, Cerradas and Sin estado, each row opening a full preview) is always shown.
+
 ### Required fields (decided by the user)
 
 - In a question observation, **the observation text and the classification are required**; photos are optional. Today none of the three `serviceObservationFields` is required, so the question observation fields set `required` on those two (the observation report's own `client_observations` fields are not changed).

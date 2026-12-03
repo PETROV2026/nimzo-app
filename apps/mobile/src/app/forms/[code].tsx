@@ -20,7 +20,7 @@ import {
 import { getDefinition } from '@/forms/definitions';
 import { FormRenderer } from '@/forms/form-renderer';
 import { type FormValues, hasAnswer, visibleValues } from '@/forms/form-values';
-import { ObservationHistoryPanel } from '@/forms/observation-history-panel';
+import { ObservationHistoryList, useObservationHistory } from '@/forms/observation-history-panel';
 import { SignaturesBlock, validateSignatures } from '@/forms/signatures-block';
 import { isFullySigned } from '@/reports/report-rules';
 import { useOpenForm } from '@/reports/photo-cleanup';
@@ -185,20 +185,22 @@ function ReportForm({ params, initial }: { params: ServiceParams; initial: Local
 
   const historyBranchId =
     definition?.code === 'observations_report' && technicianId ? target?.branchId : undefined;
-  const sectionLead = useMemo(
+  const history = useObservationHistory(technicianId, historyBranchId, draft.reportId);
+  const extraSections = useMemo(
     () =>
-      historyBranchId
-        ? {
-            observations: (
-              <ObservationHistoryPanel
-                technicianId={technicianId}
-                branchId={historyBranchId}
-                reportId={draft.reportId}
-              />
-            ),
-          }
+      history.visits.length > 0
+        ? [
+            {
+              id: 'observation_history',
+              before: 'observations',
+              title: 'Observaciones anteriores',
+              icon: 'time-outline' as const,
+              note: history.note,
+              content: <ObservationHistoryList visits={history.visits} />,
+            },
+          ]
         : undefined,
-    [historyBranchId, technicianId, draft.reportId],
+    [history],
   );
 
   usePreventRemove(answered && !draft.reportId, ({ repeat }) => setLeaving(() => repeat));
@@ -269,7 +271,7 @@ function ReportForm({ params, initial }: { params: ServiceParams; initial: Local
                 <ServiceSummary technicianId={technicianId} target={target} />
               ),
           }}
-          sectionLead={sectionLead}
+          extraSections={extraSections}
           closing={{
             title: 'Firmas',
             icon: 'create-outline',

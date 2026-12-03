@@ -40,10 +40,13 @@ export const closingSectionId = 'signatures';
 
 export type LeadTarget = { title: string; icon: IconName };
 
+export type ExtraTarget = { id: string; before: string; title: string; icon: IconName };
+
 export function useNavTargets(
   definition: FormDefinition,
   lead?: LeadTarget,
   closing?: LeadTarget,
+  extras: ExtraTarget[] = [],
 ): NavTarget[] {
   const progress = useFormProgress();
   return [
@@ -63,11 +66,12 @@ export function useNavTargets(
           },
         ]
       : []),
-    ...progress.sections.map((section) => ({
-      id: section.id,
-      title: section.title,
-      number: section.number,
-    })),
+    ...progress.sections.flatMap((section) => [
+      ...extras
+        .filter((extra) => extra.before === section.id)
+        .map(({ id, title, icon }) => ({ id, title, icon })),
+      { id: section.id, title: section.title, number: section.number },
+    ]),
     ...(definition.items
       ? [{ id: 'items', title: itemsTitle(definition), icon: 'layers-outline' as const }]
       : []),
@@ -156,6 +160,7 @@ type SectionNavProps = {
   definition: FormDefinition;
   lead?: LeadTarget;
   closing?: LeadTarget;
+  extras?: ExtraTarget[];
   active: string;
   onSelect: (id: string) => void;
   layout: 'side' | 'top';
@@ -284,11 +289,12 @@ export function SectionNav({
   definition,
   lead,
   closing,
+  extras,
   active,
   onSelect,
   layout,
 }: SectionNavProps) {
-  const targets = useNavTargets(definition, lead, closing);
+  const targets = useNavTargets(definition, lead, closing, extras);
   const { boxes, measure } = useBoxes();
   const scrollRef = useRef<ScrollViewInstance>(null);
   const [viewport, setViewport] = useState(0);
