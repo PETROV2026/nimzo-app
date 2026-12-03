@@ -127,7 +127,13 @@ test('splits a wide table into narrower ones that repeat the row names', () => {
         id: 'main',
         title: 'Lecturas',
         children: [
-          { type: 'table', id: 'readings', columns, rows: [{ id: 'r1', label: 'Corrida 1' }] },
+          {
+            type: 'table',
+            id: 'readings',
+            rowHeader: 'Punto de prueba',
+            columns,
+            rows: [{ id: 'r1', label: 'Corrida 1' }],
+          },
         ],
       },
     ],
@@ -135,6 +141,7 @@ test('splits a wide table into narrower ones that repeat the row names', () => {
   const wideHtml = reportPdfHtml({ ...input, definition: wide, answers: {} });
   assert.equal(wideHtml.match(/<table class="grid">/g)?.length, 3);
   assert.equal(wideHtml.match(/Corrida 1/g)?.length, 3);
+  assert.equal(wideHtml.match(/<th>Punto de prueba<\/th>/g)?.length, 3);
 });
 
 const pumpDefinition = formDefinitionFor('pump_performance_test');

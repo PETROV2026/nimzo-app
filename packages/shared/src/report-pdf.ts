@@ -191,7 +191,7 @@ function tableHtml(table: FormTable, values: FormValues) {
       );
       return `<tr><th scope="row">${e(row.label)}</th>${cells.join('')}</tr>`;
     });
-    return `<table class="grid"><thead><tr><th></th>${headerCells(columns)}</tr></thead><tbody>${body.join('')}</tbody></table>`;
+    return `<table class="grid"><thead><tr><th>${e(table.rowHeader ?? '')}</th>${headerCells(columns)}</tr></thead><tbody>${body.join('')}</tbody></table>`;
   });
   const title = table.label ? `<h4>${e(table.label)}</h4>` : '';
   return title + grids.join('');

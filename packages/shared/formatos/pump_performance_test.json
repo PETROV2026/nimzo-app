@@ -470,6 +470,7 @@
         {
           "type": "table",
           "id": "performance_runs",
+          "rowHeader": "Punto de prueba",
           "columns": [
             {
               "id": "flow_gpm",
