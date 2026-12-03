@@ -87,8 +87,8 @@ test('runs are evaluated against 95% of the factory pressure at their flow', () 
   assert.deepEqual(
     data?.runs.map((run) => [run.label, run.net, run.adjusted, run.passed]),
     [
-      ['Desempeño 1', 173, 171.06, false],
-      ['Desempeño 2', 148.5, 148.5, true],
+      ['0 %', 173, 171.06, false],
+      ['50 %', 148.5, 148.5, true],
     ],
   );
   assert.equal(data?.verdict, 'not_acceptable');

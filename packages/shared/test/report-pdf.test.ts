@@ -177,7 +177,7 @@ test('the pump performance pdf draws the chart, its four series and the verdict'
   ]) {
     assert.ok(pumpHtml.includes(label), label);
   }
-  assert.ok(pumpHtml.includes('Desempeño 3'));
+  assert.equal(pumpHtml.match(/<th scope="row">100 %<\/th>/g)?.length, 2);
   assert.ok(pumpHtml.includes('Aceptable'));
   assert.ok(pumpHtml.includes('<th>Flujo (GPM)</th>'));
   assert.ok(pumpHtml.includes('<th>Punto de prueba</th>'));
