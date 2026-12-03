@@ -20,6 +20,7 @@ import { Button } from '@/components/button';
 import { Icon, type IconName } from '@/components/icon';
 import { useFormProgress } from '@/forms/form-context';
 import type { Progress } from '@/forms/form-values';
+import { closingSectionId, leadSectionId } from '@/forms/section-pages';
 import { colors } from '@/theme';
 
 export type NavTarget = { id: string; title: string; number?: number; icon?: IconName };
@@ -33,10 +34,6 @@ export function useTargetProgress(id: string): Progress | undefined {
   if (id === 'items') return progress.items;
   return progress.sections.find((section) => section.id === id);
 }
-
-export const leadSectionId = 'service';
-
-export const closingSectionId = 'signatures';
 
 export type LeadTarget = { title: string; icon: IconName };
 
@@ -157,10 +154,7 @@ function NavCount({ id }: { id: string }) {
 }
 
 type SectionNavProps = {
-  definition: FormDefinition;
-  lead?: LeadTarget;
-  closing?: LeadTarget;
-  extras?: ExtraTarget[];
+  targets: NavTarget[];
   active: string;
   onSelect: (id: string) => void;
   layout: 'side' | 'top';
@@ -285,16 +279,7 @@ function NavItem({
   );
 }
 
-export function SectionNav({
-  definition,
-  lead,
-  closing,
-  extras,
-  active,
-  onSelect,
-  layout,
-}: SectionNavProps) {
-  const targets = useNavTargets(definition, lead, closing, extras);
+export function SectionNav({ targets, active, onSelect, layout }: SectionNavProps) {
   const { boxes, measure } = useBoxes();
   const scrollRef = useRef<ScrollViewInstance>(null);
   const [viewport, setViewport] = useState(0);

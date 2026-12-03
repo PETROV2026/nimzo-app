@@ -1,18 +1,15 @@
 import {
-  Fragment,
   memo,
   type ReactNode,
+  type RefObject,
   useCallback,
   useEffect,
-  useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
 import {
-  type LayoutChangeEvent,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
   ScrollView,
   type ScrollViewInstance,
   Text,
@@ -20,9 +17,11 @@ import {
   View,
   type ViewInstance,
 } from 'react-native';
-import { FormProvider, useForm, useWatch } from 'react-hook-form';
+import Animated, { FadeIn, LayoutAnimationConfig, ReduceMotion } from 'react-native-reanimated';
+import { FormProvider, useForm, useFormContext, useWatch } from 'react-hook-form';
 import { randomUUID } from 'expo-crypto';
 import type { FormDefinition, FormNode } from '@nimzo/shared';
+import { Button } from '@/components/button';
 import { Icon, type IconName } from '@/components/icon';
 import {
   FormLayoutContext,
@@ -38,10 +37,10 @@ import {
   itemsTitle,
   type ExtraTarget,
   type LeadTarget,
-  closingSectionId,
-  leadSectionId,
+  type NavTarget,
   ProgressPill,
   SectionNav,
+  useNavTargets,
 } from '@/forms/form-navigation';
 import {
   conditionFields,
@@ -57,12 +56,17 @@ import {
   visibleValues,
 } from '@/forms/form-values';
 import { QuestionObservationsProvider } from '@/forms/question-observations-dialog';
-import {
-  observedQuestionName,
-  withCompleteObservations,
-  withRowIds,
-} from '@/forms/question-observations';
+import { withCompleteObservations, withRowIds } from '@/forms/question-observations';
 import { NoteNode, Nodes, RenderNode } from '@/forms/render-node';
+import {
+  adjacentTargets,
+  closingSectionId,
+  commentsSectionId,
+  currentTarget,
+  leadSectionId,
+  type ReviewFocus,
+  reviewFocus,
+} from '@/forms/section-pages';
 import { useKeyboardVisible } from '@/lib/use-keyboard-visible';
 import { colors } from '@/theme';
 
@@ -88,8 +92,6 @@ export type LeadSection = LeadTarget & {
 };
 
 export type ExtraSection = ExtraTarget & { note?: string; content: ReactNode };
-
-type OnSectionLayout = (id: string, owner: string, y: number | undefined) => void;
 
 const legend = [
   { label: 'OK', meaning: 'Correcto', box: 'bg-primary-strong', text: 'text-on-primary' },
@@ -130,29 +132,12 @@ type SectionCardProps = {
   icon?: IconName;
   aside?: ReactNode;
   note?: string;
-  onSectionLayout: OnSectionLayout;
   children: ReactNode;
 };
 
-function SectionCard({
-  id,
-  title,
-  number,
-  icon,
-  aside,
-  note,
-  onSectionLayout,
-  children,
-}: SectionCardProps) {
-  const owner = useId();
-  useEffect(() => () => onSectionLayout(id, owner, undefined), [id, owner, onSectionLayout]);
+function SectionCard({ id, title, number, icon, aside, note, children }: SectionCardProps) {
   return (
-    <View
-      onLayout={(event: LayoutChangeEvent) =>
-        onSectionLayout(id, owner, event.nativeEvent.layout.y)
-      }
-      className="overflow-hidden rounded-2xl border border-border bg-background"
-    >
+    <View className="overflow-hidden rounded-2xl border border-border bg-background">
       <View className="flex-row items-center gap-3 border-b border-border px-5 py-4">
         {number ? (
           <View className="size-9 items-center justify-center rounded-full bg-foreground">
@@ -176,15 +161,7 @@ function SectionCard({
   );
 }
 
-function EnabledSections({
-  definition,
-  extraSections,
-  onSectionLayout,
-}: {
-  definition: FormDefinition;
-  extraSections?: ExtraSection[];
-  onSectionLayout: OnSectionLayout;
-}) {
+function NoSectionsNote({ definition }: { definition: FormDefinition }) {
   const [type, custom] = useWatch<FormValues>({
     name: [serviceTypeKey, customSectionsKey],
   }) as unknown[];
@@ -192,99 +169,135 @@ function EnabledSections({
     [serviceTypeKey]: type,
     [customSectionsKey]: custom,
   });
-
-  if (definition.serviceType && !definition.items && sections.length === 0) {
-    return (
-      <NoteNode
-        tone="info"
-        text="Elige el tipo de servicio para ver las secciones que debes llenar."
-      />
-    );
-  }
-
-  return sections.map((section) => (
-    <Fragment key={section.id}>
-      {extraSections
-        ?.filter((extra) => extra.before === section.id)
-        .map((extra) => (
-          <SectionCard
-            key={extra.id}
-            id={extra.id}
-            title={extra.title}
-            icon={extra.icon}
-            note={extra.note}
-            onSectionLayout={onSectionLayout}
-          >
-            {extra.content}
-          </SectionCard>
-        ))}
-      <SectionCard
-        id={section.id}
-        number={definition.sections.indexOf(section) + 1}
-        title={section.title}
-        note={section.note}
-        onSectionLayout={onSectionLayout}
-      >
-        <Nodes nodes={section.children} />
-      </SectionCard>
-    </Fragment>
-  ));
+  if (definition.items || sections.length > 0) return null;
+  return (
+    <NoteNode
+      tone="info"
+      text="Elige el tipo de servicio para ver las secciones que debes llenar."
+    />
+  );
 }
 
-const FormBody = memo(function FormBody({
+const SectionPage = memo(function SectionPage({
+  id,
   definition,
   extraSections,
-  onSectionLayout,
 }: {
+  id: string;
   definition: FormDefinition;
   extraSections?: ExtraSection[];
-  onSectionLayout: OnSectionLayout;
 }) {
   const comments = useMemo<FormNode>(
-    () => ({ id: 'comments', type: 'text', label: definition.commentsLabel, multiline: true }),
+    () => ({
+      id: commentsSectionId,
+      type: 'text',
+      label: definition.commentsLabel,
+      multiline: true,
+    }),
     [definition.commentsLabel],
   );
 
-  return (
-    <>
-      {definition.report.length > 0 ? (
-        <SectionCard id="report" title="Datos del reporte" onSectionLayout={onSectionLayout}>
-          <Nodes nodes={definition.report} />
-        </SectionCard>
-      ) : null}
-      {definition.header?.length ? (
-        <SectionCard id="header" title="Encabezado" onSectionLayout={onSectionLayout}>
-          <Nodes nodes={definition.header} />
-        </SectionCard>
-      ) : null}
-      {definition.serviceType ? (
-        <SectionCard
-          id="service_type"
-          title={definition.serviceType.label}
-          onSectionLayout={onSectionLayout}
-        >
+  if (id === 'report') {
+    return (
+      <SectionCard id="report" title="Datos del reporte">
+        <Nodes nodes={definition.report} />
+      </SectionCard>
+    );
+  }
+  if (id === 'header' && definition.header) {
+    return (
+      <SectionCard id="header" title="Encabezado">
+        <Nodes nodes={definition.header} />
+      </SectionCard>
+    );
+  }
+  if (id === 'service_type' && definition.serviceType) {
+    return (
+      <>
+        <SectionCard id="service_type" title={definition.serviceType.label}>
           <ServiceTypePicker
             serviceType={definition.serviceType}
             sections={definition.items?.sections ?? definition.sections}
           />
         </SectionCard>
-      ) : null}
-      <EnabledSections
-        definition={definition}
-        extraSections={extraSections}
-        onSectionLayout={onSectionLayout}
-      />
-      {definition.items ? (
-        <SectionCard id="items" title={itemsTitle(definition)} onSectionLayout={onSectionLayout}>
-          <ItemsNode definition={definition} />
-        </SectionCard>
-      ) : null}
-      <SectionCard id="comments" title={definition.commentsLabel} onSectionLayout={onSectionLayout}>
+        <NoSectionsNote definition={definition} />
+      </>
+    );
+  }
+  if (id === 'items' && definition.items) {
+    return (
+      <SectionCard id="items" title={itemsTitle(definition)}>
+        <ItemsNode definition={definition} />
+      </SectionCard>
+    );
+  }
+  if (id === commentsSectionId) {
+    return (
+      <SectionCard id={commentsSectionId} title={definition.commentsLabel}>
         <RenderNode node={comments} />
       </SectionCard>
-    </>
+    );
+  }
+  const extra = extraSections?.find((item) => item.id === id);
+  if (extra) {
+    return (
+      <SectionCard id={extra.id} title={extra.title} icon={extra.icon} note={extra.note}>
+        {extra.content}
+      </SectionCard>
+    );
+  }
+  const section = definition.sections.find((item) => item.id === id);
+  if (!section) return null;
+  return (
+    <SectionCard
+      id={section.id}
+      number={definition.sections.indexOf(section) + 1}
+      title={section.title}
+      note={section.note}
+    >
+      <Nodes nodes={section.children} />
+    </SectionCard>
   );
 });
+
+type PagerProps = {
+  index: number;
+  total: number;
+  previous?: NavTarget;
+  next?: NavTarget;
+  onSelect: (id: string) => void;
+};
+
+function Pager({ index, total, previous, next, onSelect }: PagerProps) {
+  if (total < 2) return null;
+  return (
+    <View className="gap-3 pt-2">
+      <View className="flex-row items-center gap-4">
+        {previous ? (
+          <Button
+            variant="outline"
+            icon="chevron-back"
+            label="Anterior"
+            onPress={() => onSelect(previous.id)}
+          />
+        ) : null}
+        {next ? (
+          <View className="ml-auto shrink">
+            <Button
+              icon="chevron-forward"
+              iconPosition="end"
+              label={`Siguiente: ${next.title}`}
+              onPress={() => onSelect(next.id)}
+            />
+          </View>
+        ) : null}
+      </View>
+      <Text className="text-center font-sans text-sm text-muted">
+        Sección {index + 1} de {total}
+      </Text>
+    </View>
+  );
+}
 
 function closestView(views: ReadonlyMap<string, ViewInstance>, id: string) {
   for (const path of pathAndParents(id)) {
@@ -339,10 +352,16 @@ function ProgressProvider({
   return <FormProgressContext.Provider value={progress}>{children}</FormProgressContext.Provider>;
 }
 
-export function FormRenderer({
+type FormPagesProps = Omit<FormRendererProps, 'defaultValues' | 'onValuesChange'> & {
+  fieldViews: RefObject<Map<string, ViewInstance>>;
+  observations: RefObject<QuestionObservations | null>;
+  showLegend: boolean;
+};
+
+const pageEntering = FadeIn.duration(150).reduceMotion(ReduceMotion.System);
+
+function FormPages({
   definition,
-  defaultValues,
-  onValuesChange,
   header,
   footer,
   lead,
@@ -351,23 +370,169 @@ export function FormRenderer({
   onFinish,
   scrollEnabled = true,
   readOnly = false,
+  fieldViews,
+  observations,
+  showLegend,
+}: FormPagesProps) {
+  const { getValues, setError, clearErrors } = useFormContext<FormValues>();
+  const { width, height } = useWindowDimensions();
+  const keyboardVisible = useKeyboardVisible();
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const contentRef = useRef<ViewInstance>(null);
+  const pending = useRef<ReviewFocus | null>(null);
+  const [missing, setMissing] = useState<number | null>(null);
+  const landscape = width > height;
+  const targets = useNavTargets(
+    definition,
+    lead ? { title: lead.title, icon: lead.icon } : undefined,
+    closing ? { title: closing.title, icon: closing.icon } : undefined,
+    extraSections,
+  );
+  const ids = targets.map((target) => target.id);
+  const [page, setPage] = useState(() => ({ id: lead ? leadSectionId : 'report', ids }));
+  const active = currentTarget(ids, page.id, page.ids) ?? commentsSectionId;
+  if (active !== page.id || page.ids.join('|') !== ids.join('|')) setPage({ id: active, ids });
+  const { index, previous, next } = adjacentTargets(targets, active);
+  const questionPage =
+    active === 'items' || definition.sections.some((section) => section.id === active);
+
+  useLayoutEffect(() => {
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, [active]);
+
+  function scrollToY(y: number) {
+    scrollRef.current?.scrollTo({ y: Math.max(0, y - 16), animated: true });
+  }
+
+  function reveal(focus: ReviewFocus) {
+    const view = focus.field ? closestView(fieldViews.current, focus.field) : undefined;
+    const content = contentRef.current;
+    if (view && content) view.measureLayout(content, (_x, y) => scrollToY(y));
+    else scrollRef.current?.scrollTo({ y: 0, animated: true });
+    if (focus.question) observations.current?.open(focus.question);
+  }
+
+  function show(id: string, focus?: ReviewFocus) {
+    if (id === active) {
+      reveal(focus ?? { page: id });
+      return;
+    }
+    pending.current = focus ?? null;
+    setPage({ id, ids });
+  }
+
+  function onPageLayout() {
+    const focus = pending.current;
+    if (!focus || focus.page !== active) return;
+    pending.current = null;
+    reveal(focus);
+  }
+
+  function review() {
+    const values = getValues();
+    const missingIds = missingRequired(definition, values);
+    clearErrors();
+    for (const id of missingIds) setError(id, { type: 'required', message: requiredMessage });
+    const leadMissing = Boolean(lead && !lead.complete);
+    const closingMissing = Boolean(closing && !closing.complete);
+    if (closingMissing) closing?.onMissing?.();
+    const total = missingIds.length + (leadMissing ? 1 : 0) + (closingMissing ? 1 : 0);
+    setMissing(total);
+    const focus = reviewFocus({
+      definition,
+      values,
+      missing: missingIds,
+      leadMissing,
+      closingMissing,
+    });
+    if (focus && ids.includes(focus.page)) show(focus.page, focus);
+    return total;
+  }
+
+  function finish() {
+    if (review() === 0) onFinish?.(getValues());
+  }
+
+  const card =
+    active === leadSectionId && lead ? (
+      <SectionCard id={leadSectionId} title={lead.title} icon={lead.icon} aside={lead.action}>
+        {lead.children}
+      </SectionCard>
+    ) : active === closingSectionId && closing ? (
+      <SectionCard
+        id={closingSectionId}
+        title={closing.title}
+        icon={closing.icon}
+        aside={closing.action}
+      >
+        {closing.children}
+      </SectionCard>
+    ) : (
+      <SectionPage id={active} definition={definition} extraSections={extraSections} />
+    );
+
+  return (
+    <View className="flex-1 bg-canvas">
+      <View className={landscape ? 'flex-1 flex-row' : 'flex-1'}>
+        <SectionNav
+          targets={targets}
+          active={active}
+          onSelect={(id) => show(id)}
+          layout={landscape ? 'side' : 'top'}
+        />
+        <ScrollView
+          ref={scrollRef}
+          className="flex-1"
+          scrollEnabled={scrollEnabled}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View ref={contentRef} collapsable={false} className="gap-5 p-5 pb-10">
+            {header}
+            <LayoutAnimationConfig skipEntering>
+              <Animated.View
+                key={active}
+                entering={pageEntering}
+                onLayout={onPageLayout}
+                className="gap-5"
+              >
+                {questionPage ? (
+                  <Intro instructions={definition.instructions} showLegend={showLegend} />
+                ) : null}
+                {card}
+                <Pager
+                  index={index}
+                  total={targets.length}
+                  previous={previous}
+                  next={next}
+                  onSelect={(id) => show(id)}
+                />
+              </Animated.View>
+            </LayoutAnimationConfig>
+            {footer}
+          </View>
+        </ScrollView>
+      </View>
+      {keyboardVisible || (readOnly && !onFinish) ? null : (
+        <BottomBar missing={missing} onReview={review} onFinish={onFinish ? finish : undefined} />
+      )}
+    </View>
+  );
+}
+
+export function FormRenderer({
+  definition,
+  defaultValues,
+  onValuesChange,
+  readOnly = false,
+  ...pages
 }: FormRendererProps) {
   const [initialValues] = useState(() =>
     withCompleteObservations(definition, withRowIds(definition, defaultValues ?? {}, randomUUID)),
   );
   const form = useForm<FormValues>({ defaultValues: initialValues });
-  const { subscribe, getValues, setError, clearErrors } = form;
-  const { width, height } = useWindowDimensions();
-  const keyboardVisible = useKeyboardVisible();
-  const scrollRef = useRef<ScrollViewInstance>(null);
-  const contentRef = useRef<ViewInstance>(null);
+  const { subscribe, getValues } = form;
   const observations = useRef<QuestionObservations>(null);
   const fieldViews = useRef(new Map<string, ViewInstance>());
-  const sectionOffsets = useRef(new Map<string, { owner: string; y: number }>());
-  const pinned = useRef(false);
-  const [active, setActive] = useState(lead ? leadSectionId : 'report');
-  const [missing, setMissing] = useState<number | null>(null);
-  const landscape = width > height;
   const numbers = useMemo(() => fieldNumbers(definition), [definition]);
 
   const registerField = useCallback(
@@ -380,12 +545,6 @@ export function FormRenderer({
 
   const layout = useMemo(() => ({ numbers, registerField }), [numbers, registerField]);
 
-  const onSectionLayout = useCallback<OnSectionLayout>((id, owner, y) => {
-    const offsets = sectionOffsets.current;
-    if (y !== undefined) offsets.set(id, { owner, y });
-    else if (offsets.get(id)?.owner === owner) offsets.delete(id);
-  }, []);
-
   useEffect(() => {
     if (!onValuesChange) return;
     onValuesChange(visibleValues(definition, getValues()));
@@ -395,110 +554,6 @@ export function FormRenderer({
     });
   }, [definition, getValues, onValuesChange, subscribe]);
 
-  function scrollToY(y: number) {
-    scrollRef.current?.scrollTo({ y: Math.max(0, y - 16), animated: true });
-  }
-
-  function selectTarget(id: string) {
-    const y = sectionOffsets.current.get(id)?.y;
-    if (y === undefined) return;
-    pinned.current = true;
-    setActive(id);
-    scrollToY(y);
-  }
-
-  function trackActive(event: NativeSyntheticEvent<NativeScrollEvent>) {
-    if (pinned.current) return;
-    const top = event.nativeEvent.contentOffset.y + 120;
-    let current = active;
-    let best = -Infinity;
-    for (const [id, { y }] of sectionOffsets.current) {
-      if (y <= top && y > best) {
-        best = y;
-        current = id;
-      }
-    }
-    if (current !== active) setActive(current);
-  }
-
-  function review() {
-    const values = getValues();
-    const ids = missingRequired(definition, values);
-    clearErrors();
-    for (const id of ids) setError(id, { type: 'required', message: requiredMessage });
-    const leadMissing = Boolean(lead && !lead.complete);
-    const closingMissing = Boolean(closing && !closing.complete);
-    if (closingMissing) closing?.onMissing?.();
-    const total = ids.length + (leadMissing ? 1 : 0) + (closingMissing ? 1 : 0);
-    setMissing(total);
-    const leadY = sectionOffsets.current.get(leadSectionId)?.y;
-    if (leadMissing && leadY !== undefined) {
-      scrollToY(leadY);
-      return total;
-    }
-    const question = ids[0] ? observedQuestionName(ids[0], values, definition) : undefined;
-    const target = question ?? ids[0];
-    const first = target ? closestView(fieldViews.current, target) : undefined;
-    const content = contentRef.current;
-    if (first && content) first.measureLayout(content, (_x, y) => scrollToY(y));
-    if (question) observations.current?.open(question);
-    if ((first && content) || question) return total;
-    const closingY = sectionOffsets.current.get(closingSectionId)?.y;
-    if (closingMissing && closingY !== undefined) scrollToY(closingY);
-    return total;
-  }
-
-  function finish() {
-    if (review() === 0) onFinish?.(getValues());
-  }
-
-  const scroll = (
-    <ScrollView
-      ref={scrollRef}
-      className="flex-1"
-      scrollEnabled={scrollEnabled}
-      keyboardShouldPersistTaps="handled"
-      onScroll={trackActive}
-      onScrollBeginDrag={() => {
-        pinned.current = false;
-      }}
-      scrollEventThrottle={100}
-    >
-      <View ref={contentRef} collapsable={false} className="gap-5 p-5 pb-10">
-        {header}
-        {lead ? (
-          <SectionCard
-            id={leadSectionId}
-            title={lead.title}
-            icon={lead.icon}
-            aside={lead.action}
-            onSectionLayout={onSectionLayout}
-          >
-            {lead.children}
-          </SectionCard>
-        ) : null}
-        <Intro instructions={definition.instructions} showLegend={numbers.size > 0} />
-        <FormBody
-          definition={definition}
-          extraSections={extraSections}
-          onSectionLayout={onSectionLayout}
-        />
-        {closing ? (
-          <SectionCard
-            id={closingSectionId}
-            title={closing.title}
-            icon={closing.icon}
-            aside={closing.action}
-            onSectionLayout={onSectionLayout}
-          >
-            {closing.children}
-          </SectionCard>
-        ) : null}
-        {footer}
-      </View>
-    </ScrollView>
-  );
-
   return (
     <FormProvider {...form}>
       <FormLayoutContext.Provider value={layout}>
@@ -507,30 +562,17 @@ export function FormRenderer({
             <QuestionObservationsProvider definition={definition} ref={observations}>
               <ProgressProvider
                 definition={definition}
-                leadComplete={lead?.complete}
-                closingComplete={closing?.complete}
+                leadComplete={pages.lead?.complete}
+                closingComplete={pages.closing?.complete}
               >
-                <View className="flex-1 bg-canvas">
-                  <View className={landscape ? 'flex-1 flex-row' : 'flex-1'}>
-                    <SectionNav
-                      definition={definition}
-                      lead={lead ? { title: lead.title, icon: lead.icon } : undefined}
-                      closing={closing ? { title: closing.title, icon: closing.icon } : undefined}
-                      extras={extraSections}
-                      active={active}
-                      onSelect={selectTarget}
-                      layout={landscape ? 'side' : 'top'}
-                    />
-                    {scroll}
-                  </View>
-                  {keyboardVisible || (readOnly && !onFinish) ? null : (
-                    <BottomBar
-                      missing={missing}
-                      onReview={review}
-                      onFinish={onFinish ? finish : undefined}
-                    />
-                  )}
-                </View>
+                <FormPages
+                  {...pages}
+                  definition={definition}
+                  readOnly={readOnly}
+                  fieldViews={fieldViews}
+                  observations={observations}
+                  showLegend={numbers.size > 0}
+                />
               </ProgressProvider>
             </QuestionObservationsProvider>
           </RootScope>
