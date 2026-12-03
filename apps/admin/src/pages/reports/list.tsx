@@ -14,6 +14,7 @@ import { useCatalogGridProps } from '@/components/catalog-grid';
 import { GridEmptyState } from '@/components/grid-empty-state';
 import { ListToolbar } from '@/components/list-toolbar';
 import { PageHeader } from '@/components/page-header';
+import { ServiceFormFilter } from '@/components/service-form-filter';
 import { TechnicianFilter } from '@/components/technician-field';
 import { technicianCrudFilter } from '@/lib/technician-filter';
 import { useDebouncedFilters } from '@/lib/use-debounced-filters';
@@ -36,6 +37,7 @@ export function ReportList() {
   const gridProps = useCatalogGridProps();
   const [technicianId, setTechnicianId] = useIdParam('technician', technicianClears);
   const [clientId, setClientId] = useIdParam('client');
+  const [formId, setFormId] = useTextParam('form');
   const [folio, setFolio] = useTextParam('folio');
   const [from, setFrom] = useDateParam('from');
   const [to, setTo] = useDateParam('to');
@@ -53,7 +55,7 @@ export function ReportList() {
 
   const filters = [
     ...technicianCrudFilter(technicianId),
-    ...reportCrudFilters({ folio, clientId, from, to }),
+    ...reportCrudFilters({ folio, clientId, formId, from, to }),
   ];
   useDebouncedFilters({ setFilters, setCurrentPage }, filters);
 
@@ -171,6 +173,7 @@ export function ReportList() {
             onChange={setClientId}
             technicianId={technicianId}
           />
+          <ServiceFormFilter value={formId} onChange={setFormId} />
           <TextField
             type="date"
             label="Enviado desde"

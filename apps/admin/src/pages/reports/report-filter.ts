@@ -3,10 +3,15 @@ import type { CrudFilter } from '@refinedev/core';
 export const FOLIO_MAX_DIGITS = 9;
 export const MIN_DATE = '2020-01-01';
 
-type ReportFilters = { folio: string; clientId: string | undefined; from: string; to: string };
+type ReportFilters = {
+  folio: string;
+  clientId: string | undefined;
+  formId: string;
+  from: string;
+  to: string;
+};
 
 const folioPattern = new RegExp(`^\\d{1,${FOLIO_MAX_DIGITS}}$`);
-// Ningún reporte tiene id nulo: deja la tabla vacía cuando el folio no es un número.
 const noMatch: CrudFilter = { field: 'id', operator: 'null', value: true };
 
 function startOfDay(date: string, addDays = 0) {
@@ -22,11 +27,19 @@ function folioFilter(folio: string): CrudFilter {
     : noMatch;
 }
 
-export function reportCrudFilters({ folio, clientId, from, to }: ReportFilters): CrudFilter[] {
+export function reportCrudFilters({
+  folio,
+  clientId,
+  formId,
+  from,
+  to,
+}: ReportFilters): CrudFilter[] {
   const filters: CrudFilter[] = [];
   const term = folio.trim();
   if (term) filters.push(folioFilter(term));
   if (clientId) filters.push({ field: 'client_id', operator: 'eq', value: clientId });
+  if (/^\d+$/.test(formId))
+    filters.push({ field: 'service_form_id', operator: 'eq', value: Number(formId) });
   if (from >= MIN_DATE)
     filters.push({ field: 'sent_at', operator: 'gte', value: startOfDay(from) });
   if (to >= MIN_DATE) filters.push({ field: 'sent_at', operator: 'lt', value: startOfDay(to, 1) });
