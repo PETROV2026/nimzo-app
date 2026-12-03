@@ -262,7 +262,6 @@ function ReportForm({ params, initial }: { params: ServiceParams; initial: Local
               editing || !target || !targetComplete ? (
                 <ServicePicker
                   technicianId={technicianId}
-                  initial={target}
                   selection={picking ?? target ?? {}}
                   onSelectionChange={setPicking}
                   onSave={(next) => {

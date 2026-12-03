@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { Button } from '@/components/button';
 import { BranchFormDialog } from '@/components/clients/branch-form-dialog';
@@ -138,7 +138,6 @@ export function ServiceSummary({
 
 type ServicePickerProps = {
   technicianId: string;
-  initial: ServiceTarget | null;
   selection: ServiceSelection;
   onSelectionChange: (selection: ServiceSelection) => void;
   onSave: (target: ServiceTarget) => void;
@@ -147,7 +146,6 @@ type ServicePickerProps = {
 
 export function ServicePicker({
   technicianId,
-  initial,
   selection,
   onSelectionChange: setSelection,
   onSave,
@@ -156,19 +154,30 @@ export function ServicePicker({
   const { width } = useWindowDimensions();
   const { clients, branches, systems } = useCatalog(technicianId);
   const [addingBranch, setAddingBranch] = useState(false);
+  const awaitingBranch = useRef(false);
   const choices = serviceChoices(clients, branches, systems, selection);
   const client = choices.clients.find((item) => item.id === choices.clientId);
   const cell = width >= 1000 ? 'flex-1' : 'w-full';
+
+  useEffect(() => {
+    if (!awaitingBranch.current || !choices.clientId || !choices.branchId) return;
+    awaitingBranch.current = false;
+    onSave({ clientId: choices.clientId, branchId: choices.branchId, systemId: null });
+  }, [onSave, choices.clientId, choices.branchId]);
+
+  function choose(next: typeof selection) {
+    setSelection(next);
+    const picked = serviceChoices(clients, branches, systems, next);
+    if (picked.clientId && picked.branchId) {
+      onSave({ clientId: picked.clientId, branchId: picked.branchId, systemId: null });
+    }
+  }
 
   function addBranch(details: BranchDetails) {
     if (!client) return;
     createBranch(technicianId, client.id, details);
     setAddingBranch(false);
-  }
-
-  function save() {
-    if (!choices.clientId || !choices.branchId) return;
-    onSave({ clientId: choices.clientId, branchId: choices.branchId, systemId: null });
+    awaitingBranch.current = true;
   }
 
   if (choices.clients.length === 0) {
@@ -191,7 +200,7 @@ export function ServicePicker({
   return (
     <View className="gap-5">
       <Text className="font-sans text-base text-muted">
-        Elige para quién es este servicio. Sus datos aparecerán en el reporte.
+        Elige para quién es este servicio. Al elegir la sucursal, sus datos se agregan al reporte.
       </Text>
       <View className={width >= 1000 ? 'flex-row items-start gap-4' : 'gap-4'}>
         <View className={cell}>
@@ -200,7 +209,7 @@ export function ServicePicker({
             placeholder="Elige el cliente"
             value={choices.clientId}
             options={choices.clients.map((item) => ({ value: item.id, label: item.name }))}
-            onChange={(clientId) => setSelection({ clientId })}
+            onChange={(clientId) => choose({ clientId })}
             searchPlaceholder={
               choices.clients.length > searchThreshold ? 'Buscar cliente' : undefined
             }
@@ -230,7 +239,7 @@ export function ServicePicker({
                 label: item.name,
                 description: branchPlace(item) || undefined,
               }))}
-              onChange={(branchId) => setSelection({ ...selection, branchId, systemId: null })}
+              onChange={(branchId) => choose({ ...selection, branchId, systemId: null })}
               searchPlaceholder={
                 choices.branches.length > searchThreshold ? 'Buscar sucursal' : undefined
               }
@@ -238,15 +247,11 @@ export function ServicePicker({
           )}
         </View>
       </View>
-      <View className="flex-row flex-wrap justify-end gap-3">
-        {onCancel ? <Button variant="secondary" label="Cancelar" onPress={onCancel} /> : null}
-        <Button
-          icon="checkmark"
-          label={initial ? 'Guardar cambios' : 'Usar estos datos'}
-          disabled={!choices.ready}
-          onPress={save}
-        />
-      </View>
+      {onCancel ? (
+        <View className="flex-row justify-end">
+          <Button variant="secondary" label="Cancelar" onPress={onCancel} />
+        </View>
+      ) : null}
       {addingBranch && client ? (
         <BranchFormDialog
           clientName={client.name}
