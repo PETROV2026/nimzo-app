@@ -3,6 +3,8 @@ import { describe, test } from 'node:test';
 
 import {
   formDefinitionSchema,
+  observationFields,
+  questionObservationFields,
   questionObservationsKey,
 } from '../../../packages/shared/src/form-definition.ts';
 import {
@@ -13,6 +15,7 @@ import {
   visibleValues,
 } from '../src/forms/form-values.ts';
 import {
+  blankObservation,
   entriesOf,
   fails,
   isBlank,
@@ -26,6 +29,7 @@ import {
   questionName,
   summarizeObservations,
   withoutOrphans,
+  withCompleteObservations,
   withRowIds,
 } from '../src/forms/question-observations.ts';
 import { unusedPhotoFiles } from '../src/reports/report-rules.ts';
@@ -518,4 +522,58 @@ test('an observation with only its location is not blank but is incomplete', () 
   assert.equal(isBlank(entry), false);
   assert.equal(isIncomplete(entry), true);
   assert.equal(isBlank({ question: 'a', row_id: 'r1', photos: [] }), true);
+});
+
+test('a new observation carries every field so no stale value can fill it', () => {
+  const entry = blankObservation(questionObservationFields, { question: 'a' });
+  assert.deepEqual(
+    Object.keys(entry).sort(),
+    ['question', ...questionObservationFields.map((field) => field.id)].sort(),
+  );
+  assert.deepEqual(entry.photos, []);
+  assert.equal(entry.observation, null);
+  assert.equal(entry.question, 'a');
+  assert.equal(isBlank(entry), true);
+});
+
+test('stored observations get the fields they are missing when the form opens', () => {
+  const form = formDefinitionSchema.parse({
+    code: 'report_form',
+    version: 1,
+    report: [],
+    sections: [
+      {
+        id: 'observations',
+        title: 'Observaciones',
+        children: [{ type: 'observations', id: 'client_observations' }],
+      },
+    ],
+  });
+  const stored = {
+    client_observations: [{ observation: 'Fuga', photos: [{ uri: 'file:///a.jpg' }] }, 'x'],
+  };
+  const completed = withCompleteObservations(form, stored);
+  const [first, second] = completed.client_observations as Record<string, unknown>[];
+  assert.equal(first.observation, 'Fuga');
+  assert.deepEqual(first.photos, [{ uri: 'file:///a.jpg' }]);
+  assert.equal(first.impact, null);
+  assert.deepEqual(Object.keys(first).sort(), observationFields.map((field) => field.id).sort());
+  assert.equal(second, 'x');
+  assert.equal(sameAnswers(stored, completed), true);
+});
+
+test('question observations of a service form are completed too', () => {
+  const form = serviceForm([check('a')]);
+  const stored = {
+    a: { status: 'x' },
+    [questionObservationsKey]: [{ question: 'a', observation: 'Baja' }],
+  };
+  const [entry] = withCompleteObservations(form, stored)[questionObservationsKey] as Record<
+    string,
+    unknown
+  >[];
+  assert.equal(entry.question, 'a');
+  assert.equal(entry.observation, 'Baja');
+  assert.deepEqual(entry.photos, []);
+  assert.equal(entry.classification, null);
 });

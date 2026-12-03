@@ -46,7 +46,13 @@ import {
   rowIdKey,
 } from '@/forms/form-values';
 import { QuestionObservationFooter } from '@/forms/question-observation-footer';
-import { entriesOf, fails, isBlank, opensOnChange } from '@/forms/question-observations';
+import {
+  blankObservation,
+  entriesOf,
+  fails,
+  isBlank,
+  opensOnChange,
+} from '@/forms/question-observations';
 import type {
   CheckboxValue,
   CheckValue,
@@ -647,7 +653,7 @@ function ObservationsNode({ node }: { node: FormObservations }) {
           <Button
             label="Agregar observación nueva"
             icon="add-circle-outline"
-            onPress={() => append({})}
+            onPress={() => append(blankObservation(node.children))}
           />
         </View>
       )}

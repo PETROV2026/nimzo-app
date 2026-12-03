@@ -57,7 +57,11 @@ import {
   visibleValues,
 } from '@/forms/form-values';
 import { QuestionObservationsProvider } from '@/forms/question-observations-dialog';
-import { observedQuestionName, withRowIds } from '@/forms/question-observations';
+import {
+  observedQuestionName,
+  withCompleteObservations,
+  withRowIds,
+} from '@/forms/question-observations';
 import { NoteNode, Nodes, RenderNode } from '@/forms/render-node';
 import { useKeyboardVisible } from '@/lib/use-keyboard-visible';
 import { colors } from '@/theme';
@@ -348,7 +352,9 @@ export function FormRenderer({
   scrollEnabled = true,
   readOnly = false,
 }: FormRendererProps) {
-  const [initialValues] = useState(() => withRowIds(definition, defaultValues ?? {}, randomUUID));
+  const [initialValues] = useState(() =>
+    withCompleteObservations(definition, withRowIds(definition, defaultValues ?? {}, randomUUID)),
+  );
   const form = useForm<FormValues>({ defaultValues: initialValues });
   const { subscribe, getValues, setError, clearErrors } = form;
   const { width, height } = useWindowDimensions();

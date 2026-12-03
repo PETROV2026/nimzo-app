@@ -1,4 +1,11 @@
-import type { FormDefinition, FormField, FormItems, FormList, FormNode } from '@nimzo/shared';
+import type {
+  FormDefinition,
+  FormField,
+  FormItems,
+  FormList,
+  FormNode,
+  FormObservations,
+} from '@nimzo/shared';
 
 import {
   type FormValues,
@@ -287,4 +294,33 @@ export function summarizeObservations(entries: FormValues[]): ObservationsSummar
     severity: top < 0 ? undefined : severities[top],
     incomplete: filled.some(isIncomplete),
   };
+}
+
+export function blankObservation(fields: FormField[], extra: FormValues = {}): FormValues {
+  return {
+    ...Object.fromEntries(fields.map((field) => [field.id, field.type === 'photos' ? [] : null])),
+    ...extra,
+  };
+}
+
+function completeRows(rows: unknown, fields: FormField[]) {
+  if (!Array.isArray(rows)) return rows;
+  return rows.map((row) => (isRecord(row) ? { ...blankObservation(fields), ...row } : row));
+}
+
+export function withCompleteObservations(
+  definition: FormDefinition,
+  values: FormValues,
+): FormValues {
+  const nodes = flatten([
+    ...headNodes(definition),
+    ...definition.sections.flatMap((section) => section.children),
+    ...(definition.questionObservations ? [definition.questionObservations] : []),
+  ]).filter((node): node is FormObservations => node.type === 'observations');
+  let result = values;
+  for (const node of nodes) {
+    if (!Array.isArray(result[node.id])) continue;
+    result = { ...result, [node.id]: completeRows(result[node.id], node.children) };
+  }
+  return result;
 }

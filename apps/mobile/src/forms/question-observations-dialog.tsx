@@ -20,6 +20,7 @@ import {
 } from '@/forms/form-context';
 import type { FormValues } from '@/forms/form-values';
 import {
+  blankObservation,
   entriesOf,
   fails,
   isBlank,
@@ -132,7 +133,7 @@ function QuestionObservationsDialog({ definition, node, name, onClose }: DialogP
     <TextAction
       icon="add-circle-outline"
       label="Agregar observación"
-      onPress={() => append({ question: question.key })}
+      onPress={() => append(blankObservation(node.children, { question: question.key }))}
     />
   ) : undefined;
 
@@ -175,7 +176,7 @@ function QuestionObservationsDialog({ definition, node, name, onClose }: DialogP
       {confirming ? (
         <ConfirmDialog
           title="¿Quitar esta observación?"
-          message="Se borrarán el texto, la clasificación y las fotos de esta pregunta."
+          message="Se borrarán todos sus datos y sus fotos."
           confirmLabel="Quitar"
           tone="destructive"
           onConfirm={removeSingle}
@@ -212,7 +213,10 @@ export function QuestionObservationsProvider({
       const key = questionKey(name, values, definition);
       if (!key) return;
       if (add && entriesOf(values, key).length === 0) {
-        setValue(node.id, [...rowsOf(values[node.id]), { question: key }]);
+        setValue(node.id, [
+          ...rowsOf(values[node.id]),
+          blankObservation(node.children, { question: key }),
+        ]);
       }
       setOpenName(name);
     },
