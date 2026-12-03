@@ -95,7 +95,9 @@ export function Button({
               className={`shrink items-center gap-2.5 ${iconPosition === 'end' ? 'flex-row-reverse' : 'flex-row'}`}
             >
               {icon ? <Icon name={icon} size={22} color={style.tint} /> : null}
-              <Text className={`shrink font-sans-semibold text-lg ${style.text}`}>{label}</Text>
+              <Text className={`shrink text-center font-sans-semibold text-lg ${style.text}`}>
+                {label}
+              </Text>
             </View>
           )}
         </>
