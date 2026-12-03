@@ -179,6 +179,7 @@ test('the pump performance pdf draws the chart, its four series and the verdict'
   }
   assert.ok(pumpHtml.includes('Desempeño 3'));
   assert.ok(pumpHtml.includes('Aceptable'));
+  assert.ok(pumpHtml.includes('<th>Flujo (GPM)</th>'));
 });
 
 test('a run under 95 % of the factory curve is marked and the verdict is not acceptable', () => {

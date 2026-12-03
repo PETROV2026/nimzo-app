@@ -69,10 +69,9 @@ h1 { font-size: 26pt; margin: 22px 0 2px; }
 h3 { font-size: 11pt; margin: 12px 0 6px; break-after: avoid; }
 .group { margin: 10px 0; }
 table { width: 100%; border-collapse: collapse; margin: 4px 0 12px; }
-th { text-align: left; font-size: 8.5pt; font-weight: 600; color: #555; padding: 5px 6px; border-bottom: 1.5px solid #1a1a1a; }
+thead th { text-align: left; font-size: 8.5pt; font-weight: 600; color: #1a1a1a; background: #f2f2f2; padding: 6px; }
 td, tbody th { padding: 6px; border-bottom: 1px solid #e3e3e3; vertical-align: top; color: #1a1a1a; }
 tr { break-inside: avoid; }
-th small { display: block; font-weight: 400; }
 .checks .num { width: 38px; color: #555; }
 .checks .result-cell { width: 110px; text-align: right; white-space: nowrap; }
 tr.fail td { background: #fbe9e4; font-weight: 600; }

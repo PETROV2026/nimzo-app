@@ -14,6 +14,7 @@ import {
   formatPumpValue,
 } from './pump-chart.ts';
 import { reportColors } from './report-pdf-styles.ts';
+import { columnTitle } from './answer-format.ts';
 
 const width = 640;
 const height = 380;
@@ -115,7 +116,7 @@ function resultChip({ passed }: RunResult) {
 
 function runsTable(runs: RunResult[]) {
   const head = pumpRunColumns
-    .map(({ label, unit }) => `<th>${e(label)}${unit ? `<small>${e(unit)}</small>` : ''}</th>`)
+    .map(({ label, unit }) => `<th>${e(columnTitle(label, unit))}</th>`)
     .join('');
   const rows = runs.map((run) => {
     const cells = [run.flow, run.adjustedFlow, run.net, run.adjusted, run.minimum]

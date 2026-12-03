@@ -1,4 +1,10 @@
-import { cellValue, checkStatusLabels, describeAnswer, fieldUnit } from './answer-format.ts';
+import {
+  cellValue,
+  checkStatusLabels,
+  columnTitle,
+  describeAnswer,
+  fieldUnit,
+} from './answer-format.ts';
 import type { Tables } from './database.types.ts';
 import {
   type FormDefinition,
@@ -166,10 +172,7 @@ function factsHtml(fields: FormField[], values: FormValues, ctx: Context) {
 
 function headerCells(columns: FormField[]) {
   return columns
-    .map((column) => {
-      const unit = fieldUnit(column);
-      return `<th>${e(column.label)}${unit ? `<small>${e(unit)}</small>` : ''}</th>`;
-    })
+    .map((column) => `<th>${e(columnTitle(column.label, fieldUnit(column)))}</th>`)
     .join('');
 }
 

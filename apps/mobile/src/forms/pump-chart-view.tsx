@@ -16,6 +16,7 @@ import {
   type RunResult,
   runResultLabel,
   formatPumpValue,
+  columnTitle,
 } from '@nimzo/shared';
 import { useFormReadOnly } from '@/forms/form-context';
 import { NoteNode } from '@/forms/render-node';
@@ -61,7 +62,7 @@ function ResultsTable({ runs }: { runs: RunResult[] }) {
       <View className="flex-row bg-surface">
         {pumpRunColumns.map(({ label, unit }) => (
           <Text key={label} className="flex-1 px-3 py-2 font-sans-semibold text-sm text-foreground">
-            {unit ? `${label} (${unit})` : label}
+            {columnTitle(label, unit)}
           </Text>
         ))}
       </View>
