@@ -3,6 +3,8 @@ import { test } from 'node:test';
 
 import { formDefinitionSchema } from '../src/form-definition.ts';
 import { type ReportPdfInput, reportPdfHtml, reportPhotoPaths } from '../src/report-pdf.ts';
+import { formDefinitionFor } from '../src/form-registry.ts';
+import type { FormValues } from '../src/form-values.ts';
 
 const definition = formDefinitionSchema.parse({
   code: 'demo_pdf',
@@ -133,4 +135,51 @@ test('splits a wide table into narrower ones that repeat the row names', () => {
   const wideHtml = reportPdfHtml({ ...input, definition: wide, answers: {} });
   assert.equal(wideHtml.match(/<table class="grid">/g)?.length, 3);
   assert.equal(wideHtml.match(/Corrida 1/g)?.length, 3);
+});
+
+const pumpDefinition = formDefinitionFor('pump_performance_test');
+if (!pumpDefinition) throw new Error('Falta el formato pump_performance_test');
+
+const pumpPdf = (answers: FormValues) =>
+  reportPdfHtml({ ...input, definition: pumpDefinition, answers });
+
+const plate = { rated_flow: 500, rated_pressure: 100, rated_speed: 1760 };
+const run = (flow: number, speed: number, discharge: number, suction: number) => ({
+  flow_gpm: flow,
+  speed,
+  discharge_pressure: discharge,
+  suction_pressure: suction,
+});
+
+test('the pump performance pdf draws the chart, its four series and the verdict', () => {
+  const pumpHtml = pumpPdf({
+    ...plate,
+    performance_runs: {
+      run_1: run(0, 1782, 136, 6),
+      run_2: run(500, 1770, 104, 4),
+      run_3: run(750, 1765, 73, 3),
+    },
+  });
+  assert.match(pumpHtml, /<svg[^>]*aria-label="Curva de desempeño/);
+  assert.equal(pumpHtml.match(/stroke-width="2\.5"/g)?.length, 4);
+  for (const label of [
+    'Desempeño en prueba',
+    'Ajuste de velocidad',
+    'Datos de fábrica',
+    'Aceptación NFPA 25 (−5 %)',
+  ]) {
+    assert.ok(pumpHtml.includes(label), label);
+  }
+  assert.ok(pumpHtml.includes('Desempeño 3'));
+  assert.ok(pumpHtml.includes('Aceptable'));
+});
+
+test('a run under 95 % of the factory curve is marked and the verdict is not acceptable', () => {
+  const pumpHtml = pumpPdf({ ...plate, performance_runs: { run_1: run(750, 1765, 60, 3) } });
+  assert.ok(pumpHtml.includes('No cumple'));
+  assert.ok(pumpHtml.includes('No aceptable'));
+});
+
+test('without plate data or runs there is no chart', () => {
+  assert.ok(!pumpPdf({}).includes('<svg'));
 });
