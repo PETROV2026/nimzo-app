@@ -1,4 +1,3 @@
-import { systemTypeLabels } from '@nimzo/shared';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, useWindowDimensions, View } from 'react-native';
@@ -13,7 +12,6 @@ import { serviceChoices } from '@/service-forms/new-service';
 import { colors } from '@/theme';
 
 const searchThreshold = 7;
-const noSystem = 'none';
 
 export type ServiceTarget = { clientId: string; branchId: string; systemId: string | null };
 
@@ -99,13 +97,10 @@ export function ServiceSummary({
   technicianId: string;
   target: ServiceTarget;
 }) {
-  const { width } = useWindowDimensions();
-  const { clients, branches, systems } = useCatalog(technicianId);
+  const { clients, branches } = useCatalog(technicianId);
   const client = clients.find((item) => item.id === target.clientId);
   const branch = branches.find((item) => item.id === target.branchId);
-  const system = systems.find((item) => item.id === target.systemId);
   if (!client || !branch) return null;
-  const wide = width >= 900;
   const contact = [
     client.contact_name ? { icon: 'person-outline' as const, text: client.contact_name } : null,
     client.contact_phone ? { icon: 'call-outline' as const, text: client.contact_phone } : null,
@@ -133,25 +128,12 @@ export function ServiceSummary({
         </View>
       </View>
       <View className="h-px bg-border" />
-      <View className={wide ? 'flex-row gap-6' : 'gap-5'}>
-        <DetailColumn
-          icon="location-outline"
-          label="Sucursal"
-          title={branch.name}
-          lines={[branch.address, branchPlace(branch)]}
-        />
-        {wide ? <View className="w-px bg-border" /> : null}
-        <DetailColumn
-          icon="construct-outline"
-          label="Sistema"
-          title={system ? system.name : 'Sin sistema'}
-          lines={
-            system
-              ? [systemTypeLabels[system.system_type], system.location]
-              : ['El formato es general para la sucursal.']
-          }
-        />
-      </View>
+      <DetailColumn
+        icon="location-outline"
+        label="Sucursal"
+        title={branch.name}
+        lines={[branch.address, branchPlace(branch)]}
+      />
     </View>
   );
 }
@@ -180,7 +162,7 @@ export function ServicePicker({ technicianId, initial, onSave, onCancel }: Servi
 
   function save() {
     if (!choices.clientId || !choices.branchId) return;
-    onSave({ clientId: choices.clientId, branchId: choices.branchId, systemId: choices.systemId });
+    onSave({ clientId: choices.clientId, branchId: choices.branchId, systemId: null });
   }
 
   if (choices.clients.length === 0) {
@@ -248,39 +230,6 @@ export function ServicePicker({ technicianId, initial, onSave, onCancel }: Servi
               }
             />
           )}
-        </View>
-        <View className={cell}>
-          <SelectField
-            label="Sistema (opcional)"
-            placeholder={choices.branchId ? 'Sin sistema' : 'Primero elige la sucursal'}
-            disabled={!choices.branchId || choices.systems.length === 0}
-            value={choices.branchId ? (choices.systemId ?? noSystem) : null}
-            options={[
-              {
-                value: noSystem,
-                label: 'Sin sistema',
-                description: 'El formato es general para la sucursal.',
-              },
-              ...choices.systems.map((item) => ({
-                value: item.id,
-                label: item.name,
-                description:
-                  [systemTypeLabels[item.system_type], item.location].filter(Boolean).join(' · ') ||
-                  undefined,
-              })),
-            ]}
-            onChange={(systemId) =>
-              setSelection({ ...selection, systemId: systemId === noSystem ? null : systemId })
-            }
-            searchPlaceholder={
-              choices.systems.length > searchThreshold ? 'Buscar sistema' : undefined
-            }
-          />
-          {choices.branchId && choices.systems.length === 0 ? (
-            <Text className="pt-2 font-sans text-sm text-muted">
-              Esta sucursal no tiene sistemas registrados.
-            </Text>
-          ) : null}
         </View>
       </View>
       <View className="flex-row flex-wrap justify-end gap-3">
