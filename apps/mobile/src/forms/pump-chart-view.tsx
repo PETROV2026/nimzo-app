@@ -15,6 +15,7 @@ import {
   pumpVerdicts,
   type RunResult,
   runResultLabel,
+  formatPumpValue,
 } from '@nimzo/shared';
 import { useFormReadOnly } from '@/forms/form-context';
 import { NoteNode } from '@/forms/render-node';
@@ -40,9 +41,6 @@ const series = {
   factory: { label: pumpSeriesLabels.factory, color: colors.foreground },
   acceptance: { label: pumpSeriesLabels.acceptance, color: colors.danger },
 };
-
-const formatter = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 2 });
-const format = (value: number | undefined) => (value === undefined ? '—' : formatter.format(value));
 
 function LegendLine({ color, dashed }: { color: string; dashed?: boolean }) {
   return (
@@ -73,19 +71,19 @@ function ResultsTable({ runs }: { runs: RunResult[] }) {
             {run.label}
           </Text>
           <Text className="flex-1 px-3 py-2 font-sans text-sm text-foreground">
-            {format(run.flow)}
+            {formatPumpValue(run.flow)}
           </Text>
           <Text className="flex-1 px-3 py-2 font-sans-semibold text-sm text-foreground">
-            {format(run.adjustedFlow)}
+            {formatPumpValue(run.adjustedFlow)}
           </Text>
           <Text className="flex-1 px-3 py-2 font-sans text-sm text-foreground">
-            {format(run.net)}
+            {formatPumpValue(run.net)}
           </Text>
           <Text className="flex-1 px-3 py-2 font-sans-semibold text-sm text-foreground">
-            {format(run.adjusted)}
+            {formatPumpValue(run.adjusted)}
           </Text>
           <Text className="flex-1 px-3 py-2 font-sans text-sm text-foreground">
-            {format(run.minimum)}
+            {formatPumpValue(run.minimum)}
           </Text>
           <View className="flex-1 px-3 py-2">
             {run.passed === undefined ? (
@@ -256,7 +254,7 @@ function ChartPlot({ data, large }: { data: PumpChartData; large?: boolean }) {
                 className={`absolute w-12 text-right font-sans text-muted ${tickText}`}
                 style={{ left: 0, top: drawing.py(tick) - 8 }}
               >
-                {format(tick)}
+                {formatPumpValue(tick)}
               </Text>
             ))}
             {drawing.xTicks.map((tick) => (
@@ -265,7 +263,7 @@ function ChartPlot({ data, large }: { data: PumpChartData; large?: boolean }) {
                 className={`absolute w-16 text-center font-sans text-muted ${tickText}`}
                 style={{ left: drawing.px(tick) - 32, top: size.height - padding.bottom + 6 }}
               >
-                {format(tick)}
+                {formatPumpValue(tick)}
               </Text>
             ))}
             <Text

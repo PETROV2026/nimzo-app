@@ -1,3 +1,5 @@
+import { formatAnswerNumber } from './answer-format.ts';
+
 export type ChartPoint = { x: number; y: number };
 
 export type RunResult = {
@@ -215,3 +217,6 @@ export function runResultLabel(passed?: boolean) {
   if (passed === undefined) return 'Sin datos de placa';
   return passed ? 'Cumple' : 'No cumple';
 }
+
+export const formatPumpValue = (value?: number) =>
+  value === undefined ? '—' : formatAnswerNumber(value);

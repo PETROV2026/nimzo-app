@@ -11,6 +11,7 @@ import {
   pumpVerdicts,
   type RunResult,
   runResultLabel,
+  formatPumpValue,
 } from './pump-chart.ts';
 
 const width = 640;
@@ -29,8 +30,6 @@ const series = [test, adjusted, factory, acceptance];
 const failColor = '#8f1d1d';
 const verdictChips: Record<PumpVerdict, string> = { acceptable: 'ok', not_acceptable: 'x' };
 
-const number = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 2 });
-const format = (value?: number) => (value === undefined ? '—' : number.format(value));
 const round = (value: number) => Math.round(value * 10) / 10;
 const dash = (dashed?: boolean) => (dashed ? ' stroke-dasharray="8 6"' : '');
 const ticks = (max: number, step: number) =>
@@ -55,8 +54,8 @@ function gridSvg({ maxX, xStep, maxY, yStep }: PumpChartData['axes'], s: Scale) 
     ...ys.map((y) => `<line x1="${s.x(0)}" y1="${s.y(y)}" x2="${s.x(maxX)}" y2="${s.y(y)}"/>`),
   ];
   const labels = [
-    ...xs.map((x) => text(s.x(x), s.y(0) + 16, format(x), ' text-anchor="middle"')),
-    ...ys.map((y) => text(s.x(0) - 8, s.y(y) + 4, format(y), ' text-anchor="end"')),
+    ...xs.map((x) => text(s.x(x), s.y(0) + 16, formatPumpValue(x), ' text-anchor="middle"')),
+    ...ys.map((y) => text(s.x(0) - 8, s.y(y) + 4, formatPumpValue(y), ' text-anchor="end"')),
   ];
   const axes = `<polyline points="${s.x(0)},${s.y(maxY)} ${s.x(0)},${s.y(0)} ${s.x(maxX)},${s.y(0)}" fill="none" stroke="#555" stroke-width="1.5"/>`;
   const titles =
@@ -119,7 +118,7 @@ function runsTable(runs: RunResult[]) {
     .join('');
   const rows = runs.map((run) => {
     const cells = [run.flow, run.adjustedFlow, run.net, run.adjusted, run.minimum]
-      .map((value) => `<td>${e(format(value))}</td>`)
+      .map((value) => `<td>${e(formatPumpValue(value))}</td>`)
       .join('');
     return `<tr><th scope="row">${e(run.label)}</th>${cells}<td>${resultChip(run)}</td></tr>`;
   });
