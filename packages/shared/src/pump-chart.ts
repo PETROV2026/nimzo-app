@@ -193,7 +193,7 @@ export const pumpSeriesLabels: Record<PumpSeriesKey, string> = {
 };
 
 export const pumpRunColumns: { label: string; unit?: string }[] = [
-  { label: 'Corrida' },
+  { label: 'Punto de prueba' },
   { label: 'Flujo', unit: 'GPM' },
   { label: 'Flujo ajustado', unit: 'GPM' },
   { label: 'Neta', unit: 'PSI' },

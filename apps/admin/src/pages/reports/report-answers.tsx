@@ -85,7 +85,7 @@ function AnswerNode({ node, values }: { node: FormNode; values: FormValues }) {
     case 'observations':
       return <ObservationsAnswers node={node} values={values} />;
     case 'chart':
-      return <PumpChartAnswers values={values} />;
+      return <PumpChartAnswers title={node.label} values={values} />;
     default:
       return null;
   }

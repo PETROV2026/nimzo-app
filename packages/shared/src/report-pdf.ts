@@ -263,7 +263,7 @@ function blockHtml(node: FormNode, values: FormValues, ctx: Context): string {
     case 'observations':
       return observationsHtml(node, values, ctx);
     case 'chart':
-      return pumpChartHtml(ctx.root);
+      return pumpChartHtml(ctx.root, node.label);
     default:
       return '';
   }

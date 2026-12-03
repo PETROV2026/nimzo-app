@@ -109,4 +109,5 @@ tbody th { font-size: 10pt; font-weight: 500; color: #1a1a1a; }
 .chart svg { display: block; }
 .grid tbody th { white-space: nowrap; }
 .verdict { display: flex; gap: 8px; align-items: center; break-inside: avoid; }
+.minimum { color: ${reportColors.danger}; font-weight: 600; }
 `;

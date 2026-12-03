@@ -23,11 +23,12 @@ const ChartBox = styled(Box)(({ theme }) => ({
   },
   '& .chip.ok': { background: reportColors.accent },
   '& .chip.x': { background: reportColors.danger },
+  '& .minimum': { color: reportColors.danger, fontWeight: 600 },
   '& .muted': { color: theme.palette.text.secondary },
   '& .verdict': { display: 'flex', gap: theme.spacing(1), alignItems: 'center' },
 }));
 
-export function PumpChartAnswers({ values }: { values: FormValues }) {
-  const html = pumpChartHtml(values);
+export function PumpChartAnswers({ title, values }: { title: string; values: FormValues }) {
+  const html = pumpChartHtml(values, title);
   return html ? <ChartBox dangerouslySetInnerHTML={{ __html: html }} /> : null;
 }

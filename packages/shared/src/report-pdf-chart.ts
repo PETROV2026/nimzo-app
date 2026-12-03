@@ -119,10 +119,11 @@ function runsTable(runs: RunResult[]) {
     .map(({ label, unit }) => `<th>${e(columnTitle(label, unit))}</th>`)
     .join('');
   const rows = runs.map((run) => {
-    const cells = [run.flow, run.adjustedFlow, run.net, run.adjusted, run.minimum]
+    const cells = [run.flow, run.adjustedFlow, run.net, run.adjusted]
       .map((value) => `<td>${e(formatPumpValue(value))}</td>`)
       .join('');
-    return `<tr><th scope="row">${e(run.label)}</th>${cells}<td>${resultChip(run)}</td></tr>`;
+    const minimum = `<td class="minimum">${e(formatPumpValue(run.minimum))}</td>`;
+    return `<tr><th scope="row">${e(run.label)}</th>${cells}${minimum}<td>${resultChip(run)}</td></tr>`;
   });
   return `<table class="grid"><thead><tr>${head}</tr></thead><tbody>${rows.join('')}</tbody></table>`;
 }
@@ -133,9 +134,9 @@ function verdictHtml(verdict?: PumpVerdict) {
   return `<p class="verdict">${e(detail)}<span class="chip ${verdictChips[verdict]}">${e(label)}</span></p>`;
 }
 
-export function pumpChartHtml(values: FormValues) {
+export function pumpChartHtml(values: FormValues, title: string) {
   const data = pumpChartData(values);
   if (!data) return '';
   const table = data.runs.length ? runsTable(data.runs) : '';
-  return `<div class="chart"><h4>Gráfica de desempeño de sistema de bombeo</h4>${chartSvg(data)}</div>${table}${verdictHtml(data.verdict)}`;
+  return `<div class="chart"><h4>${e(title)}</h4>${chartSvg(data)}</div>${table}${verdictHtml(data.verdict)}`;
 }
