@@ -152,7 +152,23 @@ describe('pageOfField', () => {
 
 describe('reviewFocus', () => {
   const values = { service_type: 'full', oil: x, question_observations: [observation('oil')] };
-  const base = { definition: sectionsForm, values, leadMissing: false, closingMissing: false };
+  const order = [
+    leadSectionId,
+    'report',
+    'header',
+    'service_type',
+    'pumps',
+    'tanks',
+    'comments',
+    closingSectionId,
+  ];
+  const base = {
+    definition: sectionsForm,
+    values,
+    order,
+    leadMissing: false,
+    closingMissing: false,
+  };
 
   test('a missing client and branch comes first', () => {
     assert.deepEqual(
@@ -177,6 +193,44 @@ describe('reviewFocus', () => {
       page: 'pumps',
       field: 'oil',
       question: 'oil',
+    });
+  });
+
+  test('the missing field whose view comes first wins, even when listed later', () => {
+    assert.deepEqual(
+      reviewFocus({
+        ...base,
+        missing: ['devices.0.device_status', 'question_observations.0.observation'],
+      }),
+      { page: 'pumps', field: 'oil', question: 'oil' },
+    );
+    assert.deepEqual(reviewFocus({ ...base, missing: ['pressure', 'building'] }), {
+      page: 'header',
+      field: 'building',
+    });
+  });
+
+  test('within one view the listed order is kept', () => {
+    assert.deepEqual(reviewFocus({ ...base, missing: ['oil', 'pressure'] }), {
+      page: 'pumps',
+      field: 'oil',
+    });
+  });
+
+  test('a missing id without a view is skipped', () => {
+    assert.deepEqual(
+      reviewFocus({
+        ...base,
+        missing: ['question_observations.9.observation', 'nothing', 'pressure'],
+      }),
+      { page: 'pumps', field: 'pressure' },
+    );
+    assert.deepEqual(
+      reviewFocus({ ...base, order: ['report', 'comments'], missing: ['pressure', 'inspector'] }),
+      { page: 'report', field: 'inspector' },
+    );
+    assert.deepEqual(reviewFocus({ ...base, missing: ['nothing'], closingMissing: true }), {
+      page: closingSectionId,
     });
   });
 

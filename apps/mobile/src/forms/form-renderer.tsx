@@ -28,8 +28,10 @@ import {
   FormProgressContext,
   FormReadOnlyContext,
   FormScopeContext,
+  FormViewStateContext,
   type QuestionObservations,
   requiredMessage,
+  useFormViewState,
 } from '@/forms/form-context';
 import { ItemsNode, ServiceTypePicker } from '@/forms/form-items';
 import {
@@ -67,6 +69,7 @@ import {
   type ReviewFocus,
   reviewFocus,
 } from '@/forms/section-pages';
+import { createViewState, entryIndexOf, itemsOpenKey } from '@/forms/view-state';
 import { useKeyboardVisible } from '@/lib/use-keyboard-visible';
 import { colors } from '@/theme';
 
@@ -99,28 +102,37 @@ const legend = [
   { label: 'N/A', meaning: 'No aplica', box: 'bg-muted', text: 'text-background' },
 ];
 
+function Legend() {
+  return (
+    <View className="flex-row flex-wrap gap-x-6 gap-y-2">
+      {legend.map((item) => (
+        <View key={item.label} className="flex-row items-center gap-2">
+          <View className={`min-w-12 items-center rounded-md px-2 py-1 ${item.box}`}>
+            <Text className={`font-sans-bold text-sm ${item.text}`}>{item.label}</Text>
+          </View>
+          <Text className="font-sans-medium text-base text-foreground">{item.meaning}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 function Intro({ instructions, showLegend }: { instructions?: string; showLegend: boolean }) {
   if (!instructions && !showLegend) return null;
+  if (!instructions) {
+    return (
+      <View className="rounded-xl border border-border bg-background px-5 py-3">
+        <Legend />
+      </View>
+    );
+  }
   return (
     <View className="gap-4 rounded-xl border border-border bg-background p-5">
-      {instructions ? (
-        <View className="flex-row items-start gap-3">
-          <Icon name="information-circle-outline" size={22} color={colors.muted} />
-          <Text className="flex-1 font-sans text-base text-muted">{instructions}</Text>
-        </View>
-      ) : null}
-      {showLegend ? (
-        <View className="flex-row flex-wrap gap-x-6 gap-y-2">
-          {legend.map((item) => (
-            <View key={item.label} className="flex-row items-center gap-2">
-              <View className={`min-w-12 items-center rounded-md px-2 py-1 ${item.box}`}>
-                <Text className={`font-sans-bold text-sm ${item.text}`}>{item.label}</Text>
-              </View>
-              <Text className="font-sans-medium text-base text-foreground">{item.meaning}</Text>
-            </View>
-          ))}
-        </View>
-      ) : null}
+      <View className="flex-row items-start gap-3">
+        <Icon name="information-circle-outline" size={22} color={colors.muted} />
+        <Text className="flex-1 font-sans text-base text-muted">{instructions}</Text>
+      </View>
+      {showLegend ? <Legend /> : null}
     </View>
   );
 }
@@ -358,6 +370,8 @@ type FormPagesProps = Omit<FormRendererProps, 'defaultValues' | 'onValuesChange'
   showLegend: boolean;
 };
 
+type Page = { id: string; ids: string[]; focus?: ReviewFocus };
+
 const pageEntering = FadeIn.duration(150).reduceMotion(ReduceMotion.System);
 
 function FormPages({
@@ -379,7 +393,6 @@ function FormPages({
   const keyboardVisible = useKeyboardVisible();
   const scrollRef = useRef<ScrollViewInstance>(null);
   const contentRef = useRef<ViewInstance>(null);
-  const pending = useRef<ReviewFocus | null>(null);
   const [missing, setMissing] = useState<number | null>(null);
   const landscape = width > height;
   const targets = useNavTargets(
@@ -389,12 +402,15 @@ function FormPages({
     extraSections,
   );
   const ids = targets.map((target) => target.id);
-  const [page, setPage] = useState(() => ({ id: lead ? leadSectionId : 'report', ids }));
-  const active = currentTarget(ids, page.id, page.ids) ?? commentsSectionId;
-  if (active !== page.id || page.ids.join('|') !== ids.join('|')) setPage({ id: active, ids });
+  const viewState = useFormViewState();
+  const [page, setPage] = useState<Page>(() => ({ id: lead ? leadSectionId : 'report', ids }));
+  const active = currentTarget(ids, page.id, page.ids);
+  if (active !== page.id) setPage({ id: active, ids });
+  else if (page.ids.join('|') !== ids.join('|')) setPage({ ...page, ids });
   const { index, previous, next } = adjacentTargets(targets, active);
-  const questionPage =
-    active === 'items' || definition.sections.some((section) => section.id === active);
+  const isQuestionPage = (id: string) =>
+    id === 'items' || definition.sections.some((section) => section.id === id);
+  const firstQuestionPage = ids.find(isQuestionPage);
 
   useLayoutEffect(() => {
     scrollRef.current?.scrollTo({ y: 0, animated: false });
@@ -412,19 +428,31 @@ function FormPages({
     if (focus.question) observations.current?.open(focus.question);
   }
 
-  function show(id: string, focus?: ReviewFocus) {
-    if (id === active) {
-      reveal(focus ?? { page: id });
-      return;
-    }
-    pending.current = focus ?? null;
-    setPage({ id, ids });
+  function show(id: string) {
+    if (id === active) scrollRef.current?.scrollTo({ y: 0, animated: true });
+    else setPage({ id, ids });
+  }
+
+  function openEntryOf(field: string | undefined) {
+    const items = definition.items;
+    const entry = items && field ? entryIndexOf(field, items.id) : undefined;
+    if (!items || entry === undefined) return false;
+    const key = itemsOpenKey(items.id);
+    const opening = viewState.get(key) !== entry;
+    viewState.set(key, entry);
+    return opening;
+  }
+
+  function focusOn(focus: ReviewFocus) {
+    const opening = openEntryOf(focus.field);
+    if (focus.page === active && !opening) reveal(focus);
+    else setPage({ id: focus.page, ids, focus });
   }
 
   function onPageLayout() {
-    const focus = pending.current;
+    const focus = page.focus;
     if (!focus || focus.page !== active) return;
-    pending.current = null;
+    setPage({ id: active, ids });
     reveal(focus);
   }
 
@@ -442,10 +470,11 @@ function FormPages({
       definition,
       values,
       missing: missingIds,
+      order: ids,
       leadMissing,
       closingMissing,
     });
-    if (focus && ids.includes(focus.page)) show(focus.page, focus);
+    if (focus && ids.includes(focus.page)) focusOn(focus);
     return total;
   }
 
@@ -495,8 +524,13 @@ function FormPages({
                 onLayout={onPageLayout}
                 className="gap-5"
               >
-                {questionPage ? (
-                  <Intro instructions={definition.instructions} showLegend={showLegend} />
+                {isQuestionPage(active) ? (
+                  <Intro
+                    instructions={
+                      active === firstQuestionPage ? definition.instructions : undefined
+                    }
+                    showLegend={showLegend}
+                  />
                 ) : null}
                 {card}
                 <Pager
@@ -530,6 +564,7 @@ export function FormRenderer({
     withCompleteObservations(definition, withRowIds(definition, defaultValues ?? {}, randomUUID)),
   );
   const form = useForm<FormValues>({ defaultValues: initialValues });
+  const [viewState] = useState(createViewState);
   const { subscribe, getValues } = form;
   const observations = useRef<QuestionObservations>(null);
   const fieldViews = useRef(new Map<string, ViewInstance>());
@@ -557,26 +592,28 @@ export function FormRenderer({
   return (
     <FormProvider {...form}>
       <FormLayoutContext.Provider value={layout}>
-        <FormReadOnlyContext.Provider value={readOnly}>
-          <RootScope definition={definition}>
-            <QuestionObservationsProvider definition={definition} ref={observations}>
-              <ProgressProvider
-                definition={definition}
-                leadComplete={pages.lead?.complete}
-                closingComplete={pages.closing?.complete}
-              >
-                <FormPages
-                  {...pages}
+        <FormViewStateContext.Provider value={viewState}>
+          <FormReadOnlyContext.Provider value={readOnly}>
+            <RootScope definition={definition}>
+              <QuestionObservationsProvider definition={definition} ref={observations}>
+                <ProgressProvider
                   definition={definition}
-                  readOnly={readOnly}
-                  fieldViews={fieldViews}
-                  observations={observations}
-                  showLegend={numbers.size > 0}
-                />
-              </ProgressProvider>
-            </QuestionObservationsProvider>
-          </RootScope>
-        </FormReadOnlyContext.Provider>
+                  leadComplete={pages.lead?.complete}
+                  closingComplete={pages.closing?.complete}
+                >
+                  <FormPages
+                    {...pages}
+                    definition={definition}
+                    readOnly={readOnly}
+                    fieldViews={fieldViews}
+                    observations={observations}
+                    showLegend={numbers.size > 0}
+                  />
+                </ProgressProvider>
+              </QuestionObservationsProvider>
+            </RootScope>
+          </FormReadOnlyContext.Provider>
+        </FormViewStateContext.Provider>
       </FormLayoutContext.Provider>
     </FormProvider>
   );

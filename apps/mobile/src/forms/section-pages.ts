@@ -47,6 +47,7 @@ type ReviewInput = {
   definition: FormDefinition;
   values: FormValues;
   missing: readonly string[];
+  order: readonly string[];
   leadMissing: boolean;
   closingMissing: boolean;
 };
@@ -55,17 +56,21 @@ export function reviewFocus({
   definition,
   values,
   missing,
+  order,
   leadMissing,
   closingMissing,
 }: ReviewInput): ReviewFocus | undefined {
   if (leadMissing) return { page: leadSectionId };
-  const first = missing[0];
-  if (first !== undefined) {
-    const question = observedQuestionName(first, values, definition);
-    const field = question ?? first;
+  let best: { rank: number; focus: ReviewFocus } | undefined;
+  for (const id of missing) {
+    const question = observedQuestionName(id, values, definition);
+    const field = question ?? id;
     const page = fieldPage(definition, values, field);
-    if (page) return question ? { page, field, question } : { page, field };
+    const rank = page ? order.indexOf(page) : -1;
+    if (!page || rank < 0 || (best && best.rank <= rank)) continue;
+    best = { rank, focus: question ? { page, field, question } : { page, field } };
   }
+  if (best) return best.focus;
   if (closingMissing) return { page: closingSectionId };
   return undefined;
 }
@@ -95,5 +100,5 @@ export function currentTarget(
     const later = previousIds.slice(index + 1).find((id) => ids.includes(id));
     if (later) return later;
   }
-  return ids[0];
+  return ids[0] ?? selected;
 }

@@ -20,7 +20,7 @@ import { Button } from '@/components/button';
 import { Icon, type IconName } from '@/components/icon';
 import { useFormProgress } from '@/forms/form-context';
 import type { Progress } from '@/forms/form-values';
-import { closingSectionId, leadSectionId } from '@/forms/section-pages';
+import { closingSectionId, commentsSectionId, leadSectionId } from '@/forms/section-pages';
 import { colors } from '@/theme';
 
 export type NavTarget = { id: string; title: string; number?: number; icon?: IconName };
@@ -72,7 +72,7 @@ export function useNavTargets(
     ...(definition.items
       ? [{ id: 'items', title: itemsTitle(definition), icon: 'layers-outline' as const }]
       : []),
-    { id: 'comments', title: definition.commentsLabel, icon: 'chatbox-outline' as const },
+    { id: commentsSectionId, title: definition.commentsLabel, icon: 'chatbox-outline' as const },
     ...(closing ? [{ id: closingSectionId, title: closing.title, icon: closing.icon }] : []),
   ];
 }
