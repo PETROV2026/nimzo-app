@@ -26,7 +26,7 @@ export async function prepareCompanyLogo(file: File): Promise<Blob | string> {
   try {
     bitmap = await createImageBitmap(file);
   } catch {
-    return 'No se pudo leer la imagen. Usa un PNG, JPG o WebP.';
+    return 'No fue posible leer la imagen. Selecciona un archivo PNG, JPG o WebP.';
   }
   const problem = companyLogoSourceProblem({
     type: file.type,
@@ -47,7 +47,7 @@ export async function prepareCompanyLogo(file: File): Promise<Blob | string> {
     const blob = await canvasBlob(canvas, quality);
     if (blob && blob.type in extensions && blob.size <= companyLogoMaxBytes) return blob;
   }
-  return 'No se pudo ajustar la imagen al tamaño del reporte. Prueba con otra imagen del logo.';
+  return 'No fue posible ajustar la imagen al tamaño del reporte. Selecciona otra imagen del logotipo.';
 }
 
 export async function uploadCompanyLogo(userId: string, logo: Blob) {
@@ -56,7 +56,10 @@ export async function uploadCompanyLogo(userId: string, logo: Blob) {
   const { error } = await supabase.storage
     .from(companyLogoBucket)
     .upload(path, logo, { contentType: logo.type });
-  if (error) throw new Error('No se pudo subir el logo. Revisa tu conexión e intenta de nuevo.');
+  if (error)
+    throw new Error(
+      'No fue posible cargar el logotipo. Verifica tu conexión e inténtalo de nuevo.',
+    );
   return path;
 }
 

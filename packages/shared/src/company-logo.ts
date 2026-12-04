@@ -6,10 +6,12 @@ export const companyLogoTypes = ['image/png', 'image/webp'] as const;
 export type CompanyLogoFile = { type: string; bytes: number; width: number; height: number };
 
 export function companyLogoProblem({ type, bytes, width, height }: CompanyLogoFile) {
-  if (!(companyLogoTypes as readonly string[]).includes(type)) return 'Usa un archivo PNG o WebP.';
-  if (bytes > companyLogoMaxBytes) return 'El logo pesa más de 512 KB. Reduce la imagen.';
+  if (!(companyLogoTypes as readonly string[]).includes(type))
+    return 'El archivo debe estar en formato PNG o WebP.';
+  if (bytes > companyLogoMaxBytes)
+    return 'El logotipo pesa más de 512 KB. Reduce el tamaño de la imagen.';
   if (Math.max(width, height) < companyLogoMinPixels) {
-    return `El logo es muy pequeño. Debe medir al menos ${companyLogoMinPixels} px de su lado más largo.`;
+    return `El logotipo es demasiado pequeño. Debe medir al menos ${companyLogoMinPixels} px en su lado más largo.`;
   }
   return null;
 }
@@ -25,10 +27,10 @@ export const companyLogoSourceTypes = [
 
 export function companyLogoSourceProblem({ type, width, height }: Omit<CompanyLogoFile, 'bytes'>) {
   if (!(companyLogoSourceTypes as readonly string[]).includes(type)) {
-    return 'Usa una imagen PNG, JPG o WebP.';
+    return 'Selecciona una imagen en formato PNG, JPG o WebP.';
   }
   if (Math.max(width, height) < companyLogoMinPixels) {
-    return `El logo es muy pequeño. Debe medir al menos ${companyLogoMinPixels} px de su lado más largo.`;
+    return `El logotipo es demasiado pequeño. Debe medir al menos ${companyLogoMinPixels} px en su lado más largo.`;
   }
   return null;
 }

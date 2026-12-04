@@ -15,7 +15,10 @@ test('a png or webp logo that is light and big enough has no problem', () => {
 });
 
 test('other image types are rejected', () => {
-  assert.equal(companyLogoProblem({ ...good, type: 'image/jpeg' }), 'Usa un archivo PNG o WebP.');
+  assert.equal(
+    companyLogoProblem({ ...good, type: 'image/jpeg' }),
+    'El archivo debe estar en formato PNG o WebP.',
+  );
 });
 
 test('logos over 512 KB are rejected', () => {
@@ -36,7 +39,7 @@ test('a jpg, png, webp or heic image can be chosen as the logo source', () => {
 test('a source that is not an image the app can convert is rejected', () => {
   assert.equal(
     companyLogoSourceProblem({ type: 'image/gif', width: 800, height: 400 }),
-    'Usa una imagen PNG, JPG o WebP.',
+    'Selecciona una imagen en formato PNG, JPG o WebP.',
   );
 });
 

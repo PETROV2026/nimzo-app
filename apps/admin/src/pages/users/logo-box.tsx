@@ -132,9 +132,9 @@ export function LogoBox({ userId, path, name, phone }: LogoBoxProps) {
       values: { logo_path: nextPath },
       successNotification: {
         type: 'success',
-        message: nextPath ? 'Logo guardado' : 'Logo quitado',
+        message: nextPath ? 'Logotipo guardado' : 'Logotipo eliminado',
       },
-      errorNotification: { type: 'error', message: 'No se pudo guardar el logo' },
+      errorNotification: { type: 'error', message: 'No fue posible guardar el logotipo' },
     });
     if (path) void removeCompanyLogo(path);
   }
@@ -190,7 +190,7 @@ export function LogoBox({ userId, path, name, phone }: LogoBoxProps) {
   const hasLogo = Boolean(path || pending);
 
   return (
-    <Postbox title="Logo de la empresa">
+    <Postbox title="Logotipo de la empresa">
       <Box
         component="input"
         ref={inputRef}
@@ -214,7 +214,9 @@ export function LogoBox({ userId, path, name, phone }: LogoBoxProps) {
                 borderColor: 'divider',
               }}
             >
-              {over ? 'Suelta la imagen para reemplazar el logo' : 'Así se ve en sus reportes'}
+              {over
+                ? 'Suelta la imagen para reemplazar el logotipo'
+                : 'Vista previa en sus reportes'}
             </Typography>
             <Letterhead
               name={name}
@@ -228,12 +230,12 @@ export function LogoBox({ userId, path, name, phone }: LogoBoxProps) {
                       <Box
                         component="img"
                         src={shown}
-                        alt="Logo de la empresa"
+                        alt="Logotipo de la empresa"
                         sx={{ ...logoSize, objectFit: 'contain', objectPosition: 'left center' }}
                       />
                     ) : (
                       <Typography variant="body2" color="text.secondary">
-                        No se pudo mostrar el logo
+                        No fue posible mostrar el logotipo
                       </Typography>
                     )}
                     {pending && (
@@ -275,7 +277,7 @@ export function LogoBox({ userId, path, name, phone }: LogoBoxProps) {
               onClick={choose}
               disabled={busy}
             >
-              Cambiar logo
+              Cambiar logotipo
             </Button>
             {path && !busy && (
               <Link
@@ -285,7 +287,7 @@ export function LogoBox({ userId, path, name, phone }: LogoBoxProps) {
                 className="touch-target"
                 sx={{ fontSize: 13, color: 'error.main' }}
               >
-                Quitar logo
+                Eliminar logotipo
               </Link>
             )}
           </Box>
@@ -295,7 +297,7 @@ export function LogoBox({ userId, path, name, phone }: LogoBoxProps) {
           over={over}
           role="button"
           tabIndex={0}
-          aria-label="Subir logo"
+          aria-label="Cargar logotipo"
           aria-busy={busy}
           onClick={choose}
           onKeyDown={(event) => {
@@ -310,11 +312,11 @@ export function LogoBox({ userId, path, name, phone }: LogoBoxProps) {
           <Box>
             <Typography sx={{ fontWeight: 600, color: 'text.primary' }}>
               {over
-                ? 'Suelta la imagen para subirla'
-                : 'Arrastra aquí el logo o haz clic para elegirlo'}
+                ? 'Suelta la imagen para cargarla'
+                : 'Arrastra aquí el logotipo o haz clic para seleccionarlo'}
             </Typography>
             <Typography variant="body2">
-              PNG, JPG o WebP. Se ajusta al tamaño del reporte.
+              Formatos PNG, JPG o WebP. Se ajustará automáticamente al tamaño del reporte.
             </Typography>
           </Box>
         </DropZone>
@@ -325,19 +327,19 @@ export function LogoBox({ userId, path, name, phone }: LogoBoxProps) {
         </Alert>
       )}
       <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>
-        Aparece en el encabezado de sus reportes en PDF. El técnico también puede cambiarlo desde
-        Perfil en la app.
+        Se muestra en el encabezado de sus reportes en PDF. El técnico también puede modificarlo
+        desde Perfil en la app.
       </Typography>
       <ConfirmDialog
         open={confirming}
-        title="¿Quitar el logo?"
-        confirmLabel="Quitar logo"
+        title="¿Eliminar el logotipo?"
+        confirmLabel="Eliminar logotipo"
         destructive
         loading={busy}
         onConfirm={remove}
         onClose={() => setConfirming(false)}
       >
-        Sus próximos reportes en PDF saldrán sin logo hasta que suba otro.
+        Sus próximos reportes en PDF se generarán sin logotipo hasta que se cargue uno nuevo.
       </ConfirmDialog>
     </Postbox>
   );
