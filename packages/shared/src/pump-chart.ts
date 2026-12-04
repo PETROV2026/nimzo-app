@@ -1,3 +1,6 @@
+import type { FormTable } from './form-definition.ts';
+import { formDefinitionFor } from './form-registry.ts';
+
 export type ChartPoint = { x: number; y: number };
 
 export type RunResult = {
@@ -27,6 +30,18 @@ export type PumpChartData = {
 };
 
 type Values = Record<string, unknown>;
+
+const runsTableId = 'performance_runs';
+
+function runLabels() {
+  const nodes = formDefinitionFor('pump_performance_test')?.sections.flatMap(
+    (section) => section.children,
+  );
+  const table = nodes?.find(
+    (node): node is FormTable => node.type === 'table' && node.id === runsTableId,
+  );
+  return new Map(table?.rows.map((row) => [row.id, row.label]));
+}
 
 const acceptanceShare = 0.95;
 
@@ -102,6 +117,7 @@ function runNumber(id: string) {
 }
 
 export function pumpChartData(values: Values): PumpChartData | undefined {
+  const labels = runLabels();
   const ratedFlow = toNumber(values.rated_flow);
   const ratedPressure = toNumber(values.rated_pressure);
   const ratedSpeed = toNumber(values.rated_speed);
@@ -120,8 +136,8 @@ export function pumpChartData(values: Values): PumpChartData | undefined {
   const acceptance = factory.map((point) => ({ x: point.x, y: point.y * acceptanceShare }));
 
   const table =
-    values.performance_runs && typeof values.performance_runs === 'object'
-      ? (values.performance_runs as Record<string, Values | undefined>)
+    values[runsTableId] && typeof values[runsTableId] === 'object'
+      ? (values[runsTableId] as Record<string, Values | undefined>)
       : {};
   const runs = Object.entries(table)
     .sort(([a], [b]) => runNumber(a) - runNumber(b))
@@ -134,7 +150,7 @@ export function pumpChartData(values: Values): PumpChartData | undefined {
       const adjusted = adjustedPressure({ discharge, suction, ratedSpeed, speed });
       if (adjusted <= 0) return [];
       const corrected = adjustedFlow(flow, ratedSpeed, speed);
-      const label = `Desempeño ${runNumber(id) === Number.MAX_SAFE_INTEGER ? id : runNumber(id)}`;
+      const label = labels.get(id) ?? id;
       const net = discharge - suction;
       if (!hasPlate) return [{ id, label, flow, adjustedFlow: corrected, net, adjusted }];
       const expected = expectedFactoryPressure(corrected, ratedFlow, ratedPressure, churn, at150);

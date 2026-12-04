@@ -1,13 +1,8 @@
 {
   "code": "pump_performance_test",
-  "version": 1,
+  "version": 2,
   "serviceObservations": true,
   "report": [
-    {
-      "id": "vta",
-      "type": "text",
-      "label": "VTA"
-    },
     {
       "id": "execution_date",
       "type": "date",
@@ -460,7 +455,7 @@
     },
     {
       "id": "performance",
-      "title": "Desempeño - resultado de prueba de campo",
+      "title": "Resultados de puntos de pruebas",
       "children": [
         {
           "type": "note",
@@ -470,6 +465,7 @@
         {
           "type": "table",
           "id": "performance_runs",
+          "rowHeader": "Punto de prueba",
           "columns": [
             {
               "id": "flow_gpm",
@@ -477,13 +473,6 @@
               "label": "Flujo",
               "inputMode": "decimal",
               "unit": "GPM"
-            },
-            {
-              "id": "flow_percent",
-              "type": "calc",
-              "label": "% de flujo",
-              "expression": "flow_gpm / rated_flow * 100",
-              "unit": "%"
             },
             {
               "id": "speed",
@@ -512,110 +501,14 @@
               "label": "Presión neta",
               "expression": "discharge_pressure - suction_pressure",
               "unit": "PSI"
-            },
-            {
-              "id": "stream_count",
-              "type": "text",
-              "label": "Corriente (flujo): cantidad",
-              "inputMode": "numeric"
-            },
-            {
-              "id": "stream_sizes",
-              "type": "text",
-              "label": "Corriente (flujo): tamaño(s)"
-            },
-            {
-              "id": "stream_pressure_1",
-              "type": "text",
-              "label": "Corriente (flujo): presión 1",
-              "inputMode": "decimal",
-              "unit": "PSI"
-            },
-            {
-              "id": "stream_pressure_2",
-              "type": "text",
-              "label": "Corriente (flujo): presión 2",
-              "inputMode": "decimal",
-              "unit": "PSI"
-            },
-            {
-              "id": "stream_pressure_3",
-              "type": "text",
-              "label": "Corriente (flujo): presión 3",
-              "inputMode": "decimal",
-              "unit": "PSI"
-            },
-            {
-              "id": "stream_pressure_4",
-              "type": "text",
-              "label": "Corriente (flujo): presión 4",
-              "inputMode": "decimal",
-              "unit": "PSI"
-            },
-            {
-              "id": "voltage_ab",
-              "type": "text",
-              "label": "Voltaje A-B",
-              "inputMode": "decimal",
-              "unit": "V"
-            },
-            {
-              "id": "voltage_ac",
-              "type": "text",
-              "label": "Voltaje A-C",
-              "inputMode": "decimal",
-              "unit": "V"
-            },
-            {
-              "id": "voltage_bc",
-              "type": "text",
-              "label": "Voltaje B-C",
-              "inputMode": "decimal",
-              "unit": "V"
-            },
-            {
-              "id": "current_a",
-              "type": "text",
-              "label": "Amperaje A",
-              "inputMode": "decimal",
-              "unit": "A"
-            },
-            {
-              "id": "current_b",
-              "type": "text",
-              "label": "Amperaje B",
-              "inputMode": "decimal",
-              "unit": "A"
-            },
-            {
-              "id": "current_c",
-              "type": "text",
-              "label": "Amperaje C",
-              "inputMode": "decimal",
-              "unit": "A"
             }
           ],
           "rows": [
-            {
-              "id": "run_1",
-              "label": "Desempeño 1"
-            },
-            {
-              "id": "run_2",
-              "label": "Desempeño 2"
-            },
-            {
-              "id": "run_3",
-              "label": "Desempeño 3"
-            },
-            {
-              "id": "run_4",
-              "label": "Desempeño 4"
-            },
-            {
-              "id": "run_5",
-              "label": "Desempeño 5"
-            }
+            { "id": "run_1", "label": "0 %" },
+            { "id": "run_2", "label": "50 %" },
+            { "id": "run_3", "label": "100 %" },
+            { "id": "run_4", "label": "125 %" },
+            { "id": "run_5", "label": "150 %" }
           ]
         }
       ]

@@ -698,7 +698,13 @@ function TableNode({ table }: { table: FormTable }) {
       >
         <View>
           <View className="flex-row border-b border-border bg-surface">
-            <View style={{ width: labelWidth }} className="justify-end px-4 py-3" />
+            <View style={{ width: labelWidth }} className="justify-end px-4 py-3">
+              {table.rowHeader ? (
+                <Text className="font-sans-semibold text-sm text-foreground">
+                  {table.rowHeader}
+                </Text>
+              ) : null}
+            </View>
             {table.columns.map((column) => (
               <View key={column.id} style={{ width: cellWidth }} className="justify-end px-2 py-3">
                 <Text className="font-sans-semibold text-sm text-foreground">{column.label}</Text>

@@ -55,7 +55,6 @@ const input: ReportPdfInput = {
   folio: '000091',
   formName: 'Bomba diésel',
   formSubtitle: 'Mensual',
-  sentAt: '2026-11-14T19:52:00.000Z',
   signedAt: '2026-11-14T19:36:00.000Z',
   snapshot: { client: { name: 'Cliente Demo' }, branch: { name: 'Sucursal Sur' }, system: null },
   technician: { name: 'Carlos Demo', phone: '81 0000 0000', email: null },
@@ -143,7 +142,39 @@ test('draws the pump performance chart with its runs and verdict', () => {
   assert.ok(pumpHtml.includes('<h4>Curva de desempeño</h4>'));
   assert.ok(pumpHtml.includes('<svg'));
   assert.ok(pumpHtml.includes('Aceptación NFPA 25 (−5 %)'));
-  assert.ok(pumpHtml.includes('Desempeño 1'));
+  assert.ok(pumpHtml.includes('<th>Punto de prueba</th>'));
+  assert.ok(pumpHtml.includes('<td>0 %</td>'));
+  assert.ok(pumpHtml.includes('<td class="minimum">'));
   assert.ok(pumpHtml.includes('No cumple'));
   assert.ok(pumpHtml.includes('Resultado sugerido: No aceptable'));
+});
+
+test('a table names its row column with rowHeader', () => {
+  const tableForm = formDefinitionSchema.parse({
+    code: 'demo_table',
+    version: 1,
+    report: [],
+    sections: [
+      {
+        id: 'runs',
+        title: 'Corridas',
+        children: [
+          {
+            type: 'table',
+            id: 'points',
+            rowHeader: 'Punto de prueba',
+            rows: [{ id: 'run_1', label: '0 %' }],
+            columns: [{ id: 'flow', type: 'text', label: 'Flujo', unit: 'GPM' }],
+          },
+        ],
+      },
+    ],
+  });
+  const tableHtml = reportPdfHtml({ ...input, definition: tableForm, answers: {} });
+  assert.ok(tableHtml.includes('<th>Punto de prueba</th><th>Flujo (GPM)</th>'));
+});
+
+test('the signatures end without the sent banner', () => {
+  assert.ok(!html.includes('Enviado el'));
+  assert.ok(!html.includes('class="sealed"'));
 });
