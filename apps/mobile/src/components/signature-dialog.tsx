@@ -5,6 +5,7 @@ import { Button } from '@/components/button';
 import { DialogHeader } from '@/components/dialog-header';
 import { SignatureCanvas } from '@/components/signature-canvas';
 import { renderSignaturePng, signatureHint, useSignatureInk } from '@/lib/signature-ink';
+import { LoadingOverlay } from '@/components/loading-overlay';
 
 type SignatureDialogProps = {
   title: string;
@@ -133,6 +134,7 @@ export function SignatureDialog({ title, name, onSave, onClose, onSaved }: Signa
             )}
           </View>
         </View>
+        <LoadingOverlay visible={saving} message="Guardando tu firma…" />
       </GestureHandlerRootView>
     </Modal>
   );
