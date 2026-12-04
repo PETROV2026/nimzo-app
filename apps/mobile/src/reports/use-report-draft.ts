@@ -4,7 +4,7 @@ import { AppState, Keyboard } from 'react-native';
 import { useBranches, useClients, useSystems } from '@/clients/use-clients';
 import { createSignatures, type SignaturesValue } from '@/forms/signatures-block';
 import { type FormValues, sameAnswers } from '@/forms/form-values';
-import { isSealed, type ReportTarget, resolveTarget } from '@/reports/report-rules';
+import { isSealed, needsSave, type ReportTarget, resolveTarget } from '@/reports/report-rules';
 import {
   changeTarget,
   createReport,
@@ -26,6 +26,10 @@ type ReportDraftOptions = {
 
 function sameTarget(a: ReportTarget | null, b: ReportTarget) {
   return a?.clientId === b.clientId && a.branchId === b.branchId && a.systemId === b.systemId;
+}
+
+function copyOf(values: FormValues) {
+  return JSON.parse(JSON.stringify(values)) as FormValues;
 }
 
 export function useReportDraft({
@@ -52,7 +56,7 @@ export function useReportDraft({
       : null,
   );
   const latest = useRef<FormValues | null>(null);
-  const lastSaved = useRef(initial ? JSON.stringify(initial.answers) : null);
+  const lastSaved = useRef<FormValues | null>(initial ? copyOf(initial.answers) : null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const flush = useCallback(() => {
@@ -60,10 +64,9 @@ export function useReportDraft({
     timer.current = null;
     const id = reportRef.current;
     if (!id || !latest.current) return;
-    const text = JSON.stringify(latest.current);
-    if (text !== lastSaved.current) {
+    if (needsSave(lastSaved.current, latest.current)) {
       saveAnswers(id, latest.current);
-      lastSaved.current = text;
+      lastSaved.current = copyOf(latest.current);
     }
     latest.current = null;
   }, []);
@@ -149,7 +152,7 @@ export function useReportDraft({
         isSealed(next) && !(signaturesRef.current && isSealed(signaturesRef.current));
       if (newlySealed) {
         Keyboard.dismiss();
-        signedAnswers.current = JSON.parse(JSON.stringify(currentValues.current)) as FormValues;
+        signedAnswers.current = copyOf(currentValues.current);
         flush();
         setSignaturesRemoved(false);
       }
