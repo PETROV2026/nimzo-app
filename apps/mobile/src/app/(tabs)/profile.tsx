@@ -7,6 +7,7 @@ import { useSession } from '@/auth/session-provider';
 import { signOutNote } from '@/auth/sign-out-note';
 import { describeUploads, retryRejected, useUploadCounts } from '@/clients/clients-sync';
 import { announce } from '@/components/announcement-toast';
+import { createDemoObservations } from '@/dev/demo-observations';
 import { createDemoReports, deleteDemoReports } from '@/dev/demo-reports';
 import { showDeveloperTools } from '@/dev/developer-tools';
 import { Button } from '@/components/button';
@@ -273,6 +274,25 @@ export default function ProfileScreen() {
                   onPress={() => {
                     const count = createDemoReports(session.session.user.id);
                     announce('Reportes de prueba creados', `${count} en Pendientes.`);
+                  }}
+                />
+                <ActionRow
+                  icon="alert-circle-outline"
+                  title="Crear observaciones de prueba"
+                  description="Solo en desarrollo: visitas falsas con observaciones en tus sucursales, en Pendientes."
+                  onPress={() => {
+                    const result = createDemoObservations(session.session.user.id);
+                    if (result.branches === 0) {
+                      announce(
+                        'No hay sucursales',
+                        'Agrega un cliente con una sucursal para crear observaciones de prueba.',
+                      );
+                    } else {
+                      announce(
+                        'Observaciones de prueba creadas',
+                        `${result.reports} reportes en ${result.branches} sucursales.`,
+                      );
+                    }
                   }}
                 />
                 <ActionRow

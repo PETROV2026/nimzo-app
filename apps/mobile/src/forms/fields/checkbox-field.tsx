@@ -23,7 +23,7 @@ export function CheckboxField({ field, value, onChange, error }: CheckboxFieldPr
           size={28}
           color={checked ? colors['primary-strong'] : colors['border-strong']}
         />
-        <Text className="font-sans-medium text-lg text-foreground">
+        <Text className="font-sans-medium text-base text-foreground">
           {field.label}
           {field.required ? <Text className="text-danger-strong"> *</Text> : null}
         </Text>

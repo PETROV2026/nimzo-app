@@ -139,6 +139,16 @@ export function readReport(id: string) {
   return row ? fromRow(row) : null;
 }
 
+export function readBranchReports(technicianId: string, branchId: string) {
+  return db
+    .getAllSync<ReportRow>(
+      'select * from reports where technician_id = ? and branch_id = ? order by updated_at desc',
+      technicianId,
+      branchId,
+    )
+    .map(fromRow);
+}
+
 function now() {
   return new Date().toISOString();
 }

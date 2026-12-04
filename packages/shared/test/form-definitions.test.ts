@@ -26,17 +26,55 @@ for (const file of files) {
   });
 }
 
-test('every service form has a service observations section and administrative forms do not', () => {
+test('service forms get a hidden question observations node', () => {
   for (const file of files) {
-    const form = formDefinitionSchema.parse(
-      JSON.parse(readFileSync(path.join(folder, file), 'utf8')),
-    );
+    const raw = JSON.parse(readFileSync(path.join(folder, file), 'utf8'));
+    const form = formDefinitionSchema.parse(raw);
     assert.equal(
-      form.serviceObservations !== undefined,
-      !administrativeForms.has(form.code),
+      form.questionObservations?.id,
+      raw.serviceObservations ? 'question_observations' : undefined,
       form.code,
     );
+    assert.equal(form.questionObservations !== undefined, !administrativeForms.has(form.code));
   }
+});
+
+test('only the three diesel approvals observe on no', () => {
+  const found: string[] = [];
+  const visit = (code: string, nodes: unknown[]) => {
+    for (const node of nodes as {
+      id: string;
+      type: string;
+      observeOn?: string;
+      children?: unknown[];
+    }[]) {
+      if (node.type === 'yes_no' && node.observeOn) found.push(`${code}:${node.id}`);
+      if (node.children) visit(code, node.children);
+    }
+  };
+  for (const file of files) {
+    const form = JSON.parse(readFileSync(path.join(folder, file), 'utf8'));
+    visit(form.code, form.report ?? []);
+    visit(form.code, form.header ?? []);
+    for (const section of [...form.sections, ...(form.items?.sections ?? [])])
+      visit(form.code, section.children);
+  }
+  assert.deepEqual(found, [
+    'diesel_pump_annual:pump_approved',
+    'diesel_pump_annual:engine_approved',
+    'diesel_pump_annual:controller_approved',
+  ]);
+});
+
+test('the question observations id is reserved', () => {
+  const problems = definitionProblems({
+    report: [{ id: 'question_observations', type: 'text', label: 'Repetido' }],
+    sections: [
+      { id: 'main', title: 'Principal', children: [{ id: 'a', type: 'check', label: 'A' }] },
+    ],
+    serviceObservations: true,
+  });
+  assert.deepEqual(problems, ['Duplicate id "question_observations"']);
 });
 
 test('every seeded service form has exactly one definition', () => {

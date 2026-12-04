@@ -8,7 +8,7 @@ import { definitionCodes, getDefinition } from '@/forms/definitions';
 import { visibleValues } from '@/forms/form-values';
 import { saveSignaturePng } from '@/forms/signature-files';
 import { deletePhoto } from '@/lib/save-photo';
-import { buildSnapshot } from '@/reports/report-rules';
+import { buildSnapshot, photoFiles } from '@/reports/report-rules';
 import { notifyReports } from '@/reports/reports-db';
 
 const demoClient: ClientDetails = {
@@ -31,18 +31,28 @@ const demoBranch: BranchDetails = {
 };
 
 type DemoFiles = {
+  answers: string;
   supervisor_signature_uri: string | null;
   technician_signature_uri: string | null;
 };
 
+function demoPhotoFiles(answers: string) {
+  try {
+    return photoFiles(JSON.parse(answers));
+  } catch {
+    return [];
+  }
+}
+
 function clearDemoReports(technicianId: string) {
   const rows = db.getAllSync<DemoFiles>(
-    "select supervisor_signature_uri, technician_signature_uri from reports where technician_id = ? and id like 'demo-%'",
+    "select answers, supervisor_signature_uri, technician_signature_uri from reports where technician_id = ? and id like 'demo-%'",
     technicianId,
   );
   for (const row of rows) {
     if (row.supervisor_signature_uri) deletePhoto(row.supervisor_signature_uri);
     if (row.technician_signature_uri) deletePhoto(row.technician_signature_uri);
+    for (const uri of demoPhotoFiles(row.answers)) deletePhoto(uri);
   }
   db.runSync("delete from reports where technician_id = ? and id like 'demo-%'", technicianId);
   return rows.length;

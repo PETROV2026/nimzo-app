@@ -1,6 +1,7 @@
 import { memo, type ReactNode, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useController, useFieldArray, useFormContext, useWatch } from 'react-hook-form';
+import { randomUUID } from 'expo-crypto';
 import {
   type FormField,
   type FormGroup,
@@ -9,7 +10,9 @@ import {
   type FormNote,
   type FormObservations,
   type FormTable,
+  questionObservationsKey,
 } from '@nimzo/shared';
+import { Button } from '@/components/button';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Icon } from '@/components/icon';
 import { TextAction } from '@/components/text-action';
@@ -17,6 +20,8 @@ import { CheckField } from '@/forms/fields/check-field';
 import { CheckboxField } from '@/forms/fields/checkbox-field';
 import { ChoiceField } from '@/forms/fields/choice-field';
 import { DateField } from '@/forms/fields/date-field';
+import { InlineFieldContext } from '@/forms/fields/field-frame';
+import { sheetColumns, sheetFields, sheetRows } from '@/forms/field-sheet';
 import { PhotosField } from '@/forms/fields/photos-field';
 import { SelectField } from '@/forms/fields/select-field';
 import { TextFormField } from '@/forms/fields/text-field';
@@ -27,7 +32,11 @@ import {
   useFormLayout,
   useFormReadOnly,
   useFormScope,
+  useQuestionObservations,
+  useViewState,
 } from '@/forms/form-context';
+import { singularOf } from '@/forms/form-labels';
+import { withoutIndex } from '@/forms/view-state';
 import {
   type Chunk,
   chunkNodes,
@@ -38,7 +47,16 @@ import {
   hiddenInNodes,
   isEmptyValue,
   isField,
+  rowIdKey,
 } from '@/forms/form-values';
+import { QuestionObservationFooter } from '@/forms/question-observation-footer';
+import {
+  blankObservation,
+  entriesOf,
+  fails,
+  isBlank,
+  opensOnChange,
+} from '@/forms/question-observations';
 import type {
   CheckboxValue,
   CheckValue,
@@ -85,11 +103,6 @@ export function NoteNode({ text, tone }: Pick<FormNote, 'text' | 'tone'>) {
   );
 }
 
-export function singularOf(addLabel: string) {
-  const name = addLabel.replace(/^(agregar|añadir)\s+/i, '');
-  return name.charAt(0).toUpperCase() + name.slice(1);
-}
-
 function formatNumber(value: number) {
   return value.toLocaleString('es-MX', { maximumFractionDigits: 2 });
 }
@@ -131,7 +144,7 @@ function CalcValue({ field, rowPrefix }: { field: CalcField; rowPrefix: string }
     <View className="min-h-14 flex-row items-center justify-between gap-2 rounded-lg border border-border bg-surface px-4">
       <Text
         accessibilityLabel={`${field.label}: ${result === undefined ? 'sin datos' : formatNumber(result)}`}
-        className="font-sans-semibold text-lg text-foreground"
+        className="font-sans-semibold text-base text-foreground"
       >
         {result === undefined ? '—' : formatNumber(result)}
       </Text>
@@ -145,7 +158,7 @@ function CalcNode({ field }: { field: CalcField }) {
   return (
     <View className="gap-2">
       <View className="flex-row items-center gap-2">
-        <Text className="font-sans-medium text-lg text-foreground">{field.label}</Text>
+        <Text className="font-sans-medium text-base text-foreground">{field.label}</Text>
         <Icon name="calculator-outline" size={18} color={colors.muted} />
       </View>
       <CalcValue field={field} rowPrefix={prefix} />
@@ -254,28 +267,81 @@ function FieldNode({
   bare?: boolean;
   look?: FieldLook;
 }) {
-  const { control, clearErrors } = useFormContext<FormValues>();
+  const { control, clearErrors, getValues, setValue } = useFormContext<FormValues>();
   const { registerField, numbers } = useFormLayout();
   const { field: input, fieldState } = useController({ control, name });
   const ref = useMemo(() => registerField(name), [registerField, name]);
   const readOnly = useFormReadOnly();
+  const { enabled, open, keyOf } = useQuestionObservations();
+  const observable = !bare && !look && (field.type === 'check' || field.type === 'yes_no');
+  const key = useMemo(() => (observable ? keyOf(name) : undefined), [observable, keyOf, name]);
+  const [pending, setPending] = useState<{ value: unknown; count: number } | null>(null);
+  const number = bare || look ? undefined : numbers.get(field.id);
 
-  function change(value: unknown) {
+  function apply(value: unknown) {
     input.onChange(value);
     if (fieldState.error && !isEmptyValue(value)) clearErrors(name);
   }
 
+  function change(value: unknown) {
+    const previous = input.value;
+    if (key && fails(field, previous) && !fails(field, value)) {
+      const count = entriesOf(getValues(), key).filter(({ entry }) => !isBlank(entry)).length;
+      if (count > 0) {
+        setPending({ value, count });
+        return;
+      }
+    }
+    apply(value);
+    if (key && enabled && opensOnChange(field, previous, value)) open(name, true);
+  }
+
+  function removeObservations(value: unknown) {
+    setPending(null);
+    apply(value);
+    const rows = getValues(questionObservationsKey);
+    if (!Array.isArray(rows)) return;
+    clearErrors(questionObservationsKey);
+    setValue(
+      questionObservationsKey,
+      rows.filter((entry) => (entry as FormValues | null)?.question !== key),
+    );
+  }
+
   return (
-    <View ref={ref} collapsable={false} className={readOnly ? 'pointer-events-none' : undefined}>
-      <FieldInput
-        field={field}
-        value={input.value}
-        onChange={change}
-        error={fieldState.error?.message}
-        number={bare || look ? undefined : numbers.get(field.id)}
-        bare={bare}
-        look={look}
-      />
+    <View ref={ref} collapsable={false}>
+      <View className={readOnly ? 'pointer-events-none' : undefined}>
+        <FieldInput
+          field={field}
+          value={input.value}
+          onChange={change}
+          error={fieldState.error?.message}
+          number={number}
+          bare={bare}
+          look={look}
+        />
+      </View>
+      {key && fails(field, input.value) ? (
+        <QuestionObservationFooter name={name} questionKey={key} indent={Boolean(number)} />
+      ) : null}
+      {pending ? (
+        <ConfirmDialog
+          title={
+            pending.count === 1
+              ? '¿Quitar la observación de esta pregunta?'
+              : `¿Quitar las ${pending.count} observaciones de esta pregunta?`
+          }
+          message={
+            pending.count === 1
+              ? 'La respuesta ya no indica una falla. Se borran el texto, la clasificación y las fotos de la observación.'
+              : 'La respuesta ya no indica una falla. Se borran el texto, la clasificación y las fotos de las observaciones.'
+          }
+          confirmLabel="Quitar"
+          tone="destructive"
+          onClose={() => setPending(null)}
+          onConfirm={() => removeObservations(pending.value)}
+        />
+      ) : null}
     </View>
   );
 }
@@ -321,10 +387,10 @@ function EntryCard({
   return (
     <View className="overflow-hidden rounded-xl border border-border bg-background">
       <View className="flex-row items-center gap-3 border-b border-border bg-surface pl-5 pr-2">
-        <Text className="flex-1 font-sans-semibold text-lg text-foreground">{title}</Text>
+        <Text className="flex-1 font-sans-semibold text-base text-foreground">{title}</Text>
         {onRemove ? <RemoveEntryButton label={title.toLowerCase()} onConfirm={onRemove} /> : null}
       </View>
-      <View className="gap-5 p-5">{children}</View>
+      <View className="gap-4 p-4">{children}</View>
     </View>
   );
 }
@@ -351,7 +417,7 @@ function Collection({
       <View className="flex-row items-center gap-3">
         <Text
           accessibilityRole="header"
-          className="flex-1 font-sans-semibold text-lg text-foreground"
+          className="flex-1 font-sans-semibold text-base text-foreground"
         >
           {label}
         </Text>
@@ -376,7 +442,11 @@ function Collection({
         </EntryCard>
       ))}
       {readOnly ? null : (
-        <TextAction icon="add-circle-outline" label={addLabel} onPress={() => append({})} />
+        <TextAction
+          icon="add-circle-outline"
+          label={addLabel}
+          onPress={() => append({ [rowIdKey]: randomUUID() })}
+        />
       )}
     </View>
   );
@@ -429,11 +499,11 @@ function OptionBadge({ fields, id, value }: { fields: FormNode[]; id: string; va
   return <Badge label={option.label} tone={observationTones[id]?.[value] ?? 'neutral'} />;
 }
 
-function ObservationBody({ fields, name }: { fields: FormField[]; name: string }) {
+export function ObservationBody({ fields, name }: { fields: FormField[]; name: string }) {
   const blocks = useMemo(() => arrangeObservation(fields), [fields]);
   return (
     <ScopeProvider prefix={name} nodes={fields}>
-      <View className="gap-8">
+      <View className="gap-6">
         {blocks.map((block) => (
           <View key={block.title} className="gap-4">
             <View className="flex-row items-center gap-2">
@@ -473,7 +543,7 @@ function ObservationBody({ fields, name }: { fields: FormField[]; name: string }
   );
 }
 
-function ObservationCard({
+export function ObservationCard({
   fields,
   name,
   number,
@@ -483,14 +553,14 @@ function ObservationCard({
 }: {
   fields: FormField[];
   name: string;
-  number: number;
+  number?: number;
   open: boolean;
   onToggle: () => void;
   onRemove?: () => void;
 }) {
   const row = (useWatch<FormValues>({ name }) ?? {}) as FormValues;
   const summary = observationSummary(row);
-  const title = `Observación ${number}`;
+  const title = number === undefined ? 'Observación' : `Observación ${number}`;
 
   return (
     <View
@@ -504,13 +574,15 @@ function ObservationCard({
           onPress={onToggle}
           className="min-h-20 flex-1 flex-row items-center gap-4 py-3 pl-4 active:bg-border/60"
         >
-          <View className="size-10 items-center justify-center rounded-full bg-foreground">
+          <View className="size-9 items-center justify-center rounded-full bg-foreground">
             <Text className="font-sans-bold text-base text-background">{number}</Text>
           </View>
           <View className="flex-1 gap-1.5">
-            <Text numberOfLines={1} className="font-sans-semibold text-lg text-foreground">
+            <Text numberOfLines={1} className="font-sans-semibold text-base text-foreground">
               {title}
-              {summary ? <Text className="font-sans text-lg text-muted"> · {summary}</Text> : null}
+              {summary ? (
+                <Text className="font-sans text-base text-muted"> · {summary}</Text>
+              ) : null}
             </Text>
             <View className="flex-row flex-wrap gap-2">
               <OptionBadge fields={fields} id="classification" value={row.classification} />
@@ -538,15 +610,16 @@ function ObservationsNode({ node }: { node: FormObservations }) {
   const name = `${prefix}${node.id}`;
   const { fields, append, remove } = useFieldArray<EntryValues>({ name });
   const readOnly = useFormReadOnly();
-  const [collapsed, setCollapsed] = useState(
-    () => new Set(fields.length > 1 ? fields.map((entry) => entry.id) : []),
+  const [collapsed, setCollapsed] = useViewState<ReadonlySet<number>>(
+    `${name}:collapsed`,
+    () => new Set(fields.length > 1 ? fields.map((_, index) => index) : []),
   );
 
-  function toggle(id: string) {
+  function toggle(index: number) {
     setCollapsed((current) => {
       const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
+      if (next.has(index)) next.delete(index);
+      else next.add(index);
       return next;
     });
   }
@@ -560,8 +633,8 @@ function ObservationsNode({ node }: { node: FormObservations }) {
       ) : fields.length === 0 ? (
         <View className="items-center gap-2 rounded-2xl border border-dashed border-border-strong px-6 py-8">
           <Icon name="clipboard-outline" size={36} color={colors.muted} />
-          <Text className="text-center font-sans-semibold text-lg text-foreground">
-            Aún no hay observaciones
+          <Text className="text-center font-sans-semibold text-base text-foreground">
+            Aún no hay observaciones en este reporte
           </Text>
           <Text className="max-w-[480px] text-center font-sans text-base text-muted">
             Agrega una por cada hallazgo: dónde está, qué tan grave es y cómo se corrige.
@@ -578,17 +651,26 @@ function ObservationsNode({ node }: { node: FormObservations }) {
           fields={node.children}
           name={`${name}.${index}`}
           number={index + 1}
-          open={!collapsed.has(entry.id)}
-          onToggle={() => toggle(entry.id)}
-          onRemove={readOnly ? undefined : () => remove(index)}
+          open={!collapsed.has(index)}
+          onToggle={() => toggle(index)}
+          onRemove={
+            readOnly
+              ? undefined
+              : () => {
+                  remove(index);
+                  setCollapsed((current) => withoutIndex(current, index));
+                }
+          }
         />
       ))}
       {readOnly ? null : (
-        <TextAction
-          icon="add-circle-outline"
-          label="Agregar observación"
-          onPress={() => append({})}
-        />
+        <View className="self-start">
+          <Button
+            label="Agregar observación nueva"
+            icon="add-circle-outline"
+            onPress={() => append(blankObservation(node.children))}
+          />
+        </View>
       )}
     </View>
   );
@@ -609,7 +691,7 @@ function TableNode({ table }: { table: FormTable }) {
   return (
     <View className="gap-3">
       {table.label ? (
-        <Text accessibilityRole="header" className="font-sans-semibold text-lg text-foreground">
+        <Text accessibilityRole="header" className="font-sans-semibold text-base text-foreground">
           {table.label}
         </Text>
       ) : null}
@@ -659,7 +741,7 @@ function GroupNode({ group }: { group: FormGroup }) {
           <View className="flex-row items-center gap-3 rounded-lg border-l-4 border-primary-strong bg-surface px-4 py-3">
             <Text
               accessibilityRole="header"
-              className="flex-1 font-sans-semibold text-lg text-foreground"
+              className="flex-1 font-sans-semibold text-base text-foreground"
             >
               {group.label}
             </Text>
@@ -671,9 +753,9 @@ function GroupNode({ group }: { group: FormGroup }) {
   }
 
   return (
-    <View className="gap-4 rounded-xl border border-border p-5">
+    <View className="gap-3 rounded-xl border border-border p-4">
       {group.label ? (
-        <Text accessibilityRole="header" className="font-sans-semibold text-lg text-foreground">
+        <Text accessibilityRole="header" className="font-sans-semibold text-base text-foreground">
           {group.label}
         </Text>
       ) : null}
@@ -752,9 +834,9 @@ function ChunkView({ chunk }: { chunk: Chunk }) {
   }
 
   if (chunk.kind === 'grid') {
-    const cell = width >= 640 ? 'w-1/2 px-3' : 'w-full px-3';
+    const cell = width >= 1100 ? 'w-1/3 px-3' : width >= 640 ? 'w-1/2 px-3' : 'w-full px-3';
     return (
-      <View className="-mx-3 flex-row flex-wrap gap-y-5">
+      <View className="-mx-3 flex-row flex-wrap gap-y-4">
         {chunk.nodes.map((node, index) => (
           <RenderNode key={keyOf(node, index)} node={node} className={cell} />
         ))}
@@ -768,10 +850,46 @@ function ChunkView({ chunk }: { chunk: Chunk }) {
 export function Nodes({ nodes }: { nodes: FormNode[] }) {
   const chunks = useMemo(() => chunkNodes(nodes), [nodes]);
   return (
-    <View className="gap-5">
+    <View className="gap-4">
       {chunks.map((chunk, index) => (
         <ChunkView key={index} chunk={chunk} />
       ))}
     </View>
   );
+}
+
+function Sheet({ fields }: { fields: FormField[] }) {
+  const { hidden } = useFormScope();
+  const [width, setWidth] = useState<number | null>(null);
+  const columns = sheetColumns(width ?? 0);
+  const rows = sheetRows(
+    fields.filter((field) => !hidden.has(field.id)),
+    columns,
+  );
+  return (
+    <InlineFieldContext value>
+      <View onLayout={(event) => setWidth(event.nativeEvent.layout.width)} className="-my-2">
+        {width === null
+          ? null
+          : rows.map((row, index) => (
+              <View
+                key={row[0].id}
+                className={`flex-row gap-8 ${index > 0 ? 'border-t border-border' : ''}`}
+              >
+                {row.map((field) => (
+                  <View key={field.id} className="flex-1">
+                    <RenderNode node={field} />
+                  </View>
+                ))}
+                {row.length < columns ? <View className="flex-1" /> : null}
+              </View>
+            ))}
+      </View>
+    </InlineFieldContext>
+  );
+}
+
+export function SheetNodes({ nodes }: { nodes: FormNode[] }) {
+  const fields = useMemo(() => sheetFields(nodes), [nodes]);
+  return fields ? <Sheet fields={fields} /> : <Nodes nodes={nodes} />;
 }
