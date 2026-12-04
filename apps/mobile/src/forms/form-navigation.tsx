@@ -20,6 +20,7 @@ import { Button } from '@/components/button';
 import { Icon, type IconName } from '@/components/icon';
 import { useFormProgress } from '@/forms/form-context';
 import type { Progress } from '@/forms/form-values';
+import { closingSectionId, commentsSectionId, leadSectionId } from '@/forms/section-pages';
 import { colors } from '@/theme';
 
 export type NavTarget = { id: string; title: string; number?: number; icon?: IconName };
@@ -34,16 +35,15 @@ export function useTargetProgress(id: string): Progress | undefined {
   return progress.sections.find((section) => section.id === id);
 }
 
-export const leadSectionId = 'service';
-
-export const closingSectionId = 'signatures';
-
 export type LeadTarget = { title: string; icon: IconName };
+
+export type ExtraTarget = { id: string; before: string; title: string; icon: IconName };
 
 export function useNavTargets(
   definition: FormDefinition,
   lead?: LeadTarget,
   closing?: LeadTarget,
+  extras: ExtraTarget[] = [],
 ): NavTarget[] {
   const progress = useFormProgress();
   return [
@@ -63,24 +63,16 @@ export function useNavTargets(
           },
         ]
       : []),
-    ...progress.sections.map((section) => ({
-      id: section.id,
-      title: section.title,
-      number: section.number,
-    })),
+    ...progress.sections.flatMap((section) => [
+      ...extras
+        .filter((extra) => extra.before === section.id)
+        .map(({ id, title, icon }) => ({ id, title, icon })),
+      { id: section.id, title: section.title, number: section.number },
+    ]),
     ...(definition.items
       ? [{ id: 'items', title: itemsTitle(definition), icon: 'layers-outline' as const }]
       : []),
-    ...(definition.serviceObservations
-      ? [
-          {
-            id: definition.serviceObservations.id,
-            title: 'Observaciones',
-            icon: 'clipboard-outline' as const,
-          },
-        ]
-      : []),
-    { id: 'comments', title: definition.commentsLabel, icon: 'chatbox-outline' as const },
+    { id: commentsSectionId, title: definition.commentsLabel, icon: 'chatbox-outline' as const },
     ...(closing ? [{ id: closingSectionId, title: closing.title, icon: closing.icon }] : []),
   ];
 }
@@ -162,9 +154,7 @@ function NavCount({ id }: { id: string }) {
 }
 
 type SectionNavProps = {
-  definition: FormDefinition;
-  lead?: LeadTarget;
-  closing?: LeadTarget;
+  targets: NavTarget[];
   active: string;
   onSelect: (id: string) => void;
   layout: 'side' | 'top';
@@ -289,15 +279,7 @@ function NavItem({
   );
 }
 
-export function SectionNav({
-  definition,
-  lead,
-  closing,
-  active,
-  onSelect,
-  layout,
-}: SectionNavProps) {
-  const targets = useNavTargets(definition, lead, closing);
+export function SectionNav({ targets, active, onSelect, layout }: SectionNavProps) {
   const { boxes, measure } = useBoxes();
   const scrollRef = useRef<ScrollViewInstance>(null);
   const [viewport, setViewport] = useState(0);

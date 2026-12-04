@@ -6,6 +6,7 @@ type TextFieldProps = TextInputProps & {
   label?: string;
   error?: string;
   rightAccessory?: ReactNode;
+  dense?: boolean;
   surface?: 'background' | 'canvas';
   ref?: Ref<TextInputInstance>;
 };
@@ -14,6 +15,7 @@ export function TextField({
   label,
   error,
   rightAccessory,
+  dense,
   surface = 'background',
   ref,
   onFocus,
@@ -37,7 +39,9 @@ export function TextField({
   return (
     <View className="gap-2">
       {label && !floating ? (
-        <Text className="font-sans-medium text-lg text-foreground">{label}</Text>
+        <Text className={`font-sans-medium ${dense ? 'text-base' : 'text-lg'} text-foreground`}>
+          {label}
+        </Text>
       ) : null}
       <View
         className={`flex-row items-center rounded-lg border-2 ${backgroundClass} ${borderClass}`}
@@ -51,7 +55,7 @@ export function TextField({
         ) : null}
         <TextInput
           ref={ref}
-          className={`min-h-14 flex-1 px-4 font-sans text-lg ${disabled ? 'text-muted' : 'text-foreground'}`}
+          className={`min-h-14 flex-1 px-4 font-sans ${dense ? 'text-base' : 'text-lg'} ${disabled ? 'text-muted' : 'text-foreground'}`}
           placeholderTextColor={colors.placeholder}
           cursorColor={colors['primary-strong']}
           selectionColor={colors.primary}

@@ -47,8 +47,9 @@ export function CheckField({ field, value, onChange, error, number }: CheckField
       }
     >
       {measurement && value && value.status !== 'na' ? (
-        <View className="w-64">
+        <View className="w-56">
           <TextField
+            dense
             label={measurement.label}
             error={numberError(text, decimal)}
             inputMode={measurement.inputMode}
@@ -60,7 +61,7 @@ export function CheckField({ field, value, onChange, error, number }: CheckField
             }}
             rightAccessory={
               measurement.unit ? (
-                <Text className="px-4 font-sans text-lg text-muted">{measurement.unit}</Text>
+                <Text className="px-3 font-sans text-base text-muted">{measurement.unit}</Text>
               ) : null
             }
           />

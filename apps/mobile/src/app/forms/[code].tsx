@@ -1,6 +1,6 @@
 import { formTitle } from '@nimzo/shared';
 import { router, Stack, useLocalSearchParams, usePreventRemove } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useSession } from '@/auth/session-provider';
 import { announce } from '@/components/announcement-toast';
@@ -11,7 +11,6 @@ import { Icon } from '@/components/icon';
 import { Notice } from '@/components/notice';
 import {
   EditServiceButton,
-  PendingServiceBadge,
   ServicePicker,
   ServiceSummary,
   type ServiceTarget,
@@ -20,6 +19,7 @@ import {
 import { getDefinition } from '@/forms/definitions';
 import { FormRenderer } from '@/forms/form-renderer';
 import { type FormValues, hasAnswer, visibleValues } from '@/forms/form-values';
+import { ObservationHistoryList, useObservationHistory } from '@/forms/observation-history-panel';
 import { SignaturesBlock, validateSignatures } from '@/forms/signatures-block';
 import { isFullySigned } from '@/reports/report-rules';
 import { useOpenForm } from '@/reports/photo-cleanup';
@@ -31,6 +31,7 @@ import {
   saveAnswers,
 } from '@/reports/reports-db';
 import { useReportDraft } from '@/reports/use-report-draft';
+import type { ServiceSelection } from '@/service-forms/new-service';
 import { useServiceForms } from '@/service-forms/service-forms-db';
 import { colors } from '@/theme';
 
@@ -166,6 +167,7 @@ function ReportForm({ params, initial }: { params: ServiceParams; initial: Local
   const definition = getDefinition(params.code);
   const [target, setTarget] = useState<ServiceTarget | null>(() => initialTarget(params, initial));
   const [editing, setEditing] = useState(() => initialTarget(params, initial) === null);
+  const [picking, setPicking] = useState<ServiceSelection | null>(null);
   const [answered, setAnswered] = useState(false);
   const [leaving, setLeaving] = useState<(() => void) | null>(null);
   const [signatureErrors, setSignatureErrors] = useState(false);
@@ -181,6 +183,26 @@ function ReportForm({ params, initial }: { params: ServiceParams; initial: Local
     initial,
     profileSignaturePath,
   });
+
+  const historyBranchId =
+    definition?.code === 'observations_report' && technicianId ? target?.branchId : undefined;
+  const history = useObservationHistory(technicianId, historyBranchId, draft.reportId);
+  const extraSections = useMemo(
+    () =>
+      history.visits.length > 0
+        ? [
+            {
+              id: 'observation_history',
+              before: 'observations',
+              title: 'Observaciones anteriores',
+              icon: 'time-outline' as const,
+              note: history.note,
+              content: <ObservationHistoryList visits={history.visits} />,
+            },
+          ]
+        : undefined,
+    [history],
+  );
 
   usePreventRemove(answered && !draft.reportId, ({ repeat }) => setLeaving(() => repeat));
 
@@ -226,30 +248,37 @@ function ReportForm({ params, initial }: { params: ServiceParams; initial: Local
             title: 'Cliente y sucursal',
             icon: 'business-outline',
             complete,
-            action: complete ? (
-              draft.sealed ? undefined : (
+            action:
+              complete && !editing && !draft.sealed ? (
                 <EditServiceButton onPress={() => setEditing(true)} />
-              )
-            ) : target ? (
-              <View />
-            ) : (
-              <PendingServiceBadge />
-            ),
+              ) : (
+                <View />
+              ),
             children:
               editing || !target || !targetComplete ? (
                 <ServicePicker
                   technicianId={technicianId}
-                  initial={target}
+                  selection={picking ?? target ?? {}}
+                  onSelectionChange={setPicking}
                   onSave={(next) => {
                     setTarget(next);
+                    setPicking(null);
                     setEditing(false);
                   }}
-                  onCancel={target && targetComplete ? () => setEditing(false) : undefined}
+                  onCancel={
+                    target && targetComplete
+                      ? () => {
+                          setPicking(null);
+                          setEditing(false);
+                        }
+                      : undefined
+                  }
                 />
               ) : (
                 <ServiceSummary technicianId={technicianId} target={target} />
               ),
           }}
+          extraSections={extraSections}
           closing={{
             title: 'Firmas',
             icon: 'create-outline',

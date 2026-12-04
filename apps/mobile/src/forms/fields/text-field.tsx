@@ -1,15 +1,16 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { Text } from 'react-native';
 import type { FormField } from '@nimzo/shared';
 import { TextField } from '@/components/text-field';
 import { cleanNumber, numberError, toNumber } from '@/forms/to-number';
 import type { FieldProps, TextValue } from '@/forms/types';
-import { FieldFrame } from './field-frame';
+import { FieldFrame, InlineFieldContext } from './field-frame';
 
 type TextFormFieldProps = FieldProps<Extract<FormField, { type: 'text' }>, TextValue>;
 
 export function TextFormField({ field, value, onChange, error, bare }: TextFormFieldProps) {
   const [text, setText] = useState(value?.toString() ?? '');
+  const inline = useContext(InlineFieldContext);
   const numeric = field.inputMode === 'numeric' || field.inputMode === 'decimal';
   const label = field.required ? `${field.label} *` : field.label;
   const decimal = field.inputMode === 'decimal';
@@ -22,10 +23,11 @@ export function TextFormField({ field, value, onChange, error, bare }: TextFormF
   return (
     <FieldFrame
       field={bare ? { ...field, help: undefined } : field}
-      hideLabel={bare || Boolean(shownError)}
+      hideLabel={bare || (!inline && Boolean(shownError))}
     >
       <TextField
-        label={shownError && !bare ? label : undefined}
+        dense
+        label={shownError && !bare && !inline ? label : undefined}
         error={shownError}
         accessibilityLabel={field.label}
         inputMode={field.inputMode}
@@ -40,7 +42,7 @@ export function TextFormField({ field, value, onChange, error, bare }: TextFormF
         }}
         rightAccessory={
           field.unit ? (
-            <Text className="px-4 font-sans text-lg text-muted">{field.unit}</Text>
+            <Text className="px-3 font-sans text-base text-muted">{field.unit}</Text>
           ) : null
         }
       />
