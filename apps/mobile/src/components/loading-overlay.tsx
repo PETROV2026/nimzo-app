@@ -37,16 +37,16 @@ export function LoadingOverlay({ visible, message }: LoadingOverlayProps) {
 
   return (
     <Modal transparent statusBarTranslucent animationType="fade" onRequestClose={() => undefined}>
-      <View className="flex-1 items-center justify-center bg-foreground/40 p-8">
+      <View className="flex-1 items-center justify-center bg-foreground/60 p-8">
         <View
           accessible
           accessibilityViewIsModal
           accessibilityRole="progressbar"
           accessibilityLabel={message}
           accessibilityLiveRegion="polite"
-          className="size-24 items-center justify-center rounded-2xl bg-background"
+          className="size-24 items-center justify-center"
         >
-          <ActivityIndicator size="large" color={colors['primary-strong']} />
+          <ActivityIndicator size="large" color={colors.background} />
         </View>
       </View>
     </Modal>
