@@ -7,6 +7,7 @@ import { useSession, type Profile } from '@/auth/session-provider';
 import { FormDialog } from '@/components/form-dialog';
 import { FormTextField } from '@/components/form-text-field';
 import { SelectField } from '@/components/select-field';
+import { LoadingOverlay } from '@/components/loading-overlay';
 
 const profileEditSchema = userEditSchema.omit({ role: true });
 
@@ -123,6 +124,7 @@ export function EditProfileDialog({ profile, onClose, onSaved }: EditProfileDial
           />
         </View>
       </View>
+      <LoadingOverlay visible={isSubmitting} message="Guardando tus datos…" />
     </FormDialog>
   );
 }

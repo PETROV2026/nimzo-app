@@ -21,6 +21,7 @@ import { TextField } from '@/components/text-field';
 import { readLastEmail } from '@/lib/last-email';
 import { useOnline } from '@/lib/use-online';
 import { colors } from '@/theme/colors';
+import { LoadingOverlay } from '@/components/loading-overlay';
 
 type FieldErrors = Partial<Record<'email' | 'password', string>>;
 
@@ -227,6 +228,7 @@ export default function LoginScreen() {
           </ScrollView>
         )}
       </KeyboardAvoidingView>
+      <LoadingOverlay visible={loading} message="Iniciando sesión…" />
     </SafeAreaView>
   );
 }

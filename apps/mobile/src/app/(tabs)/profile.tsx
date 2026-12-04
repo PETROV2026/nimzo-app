@@ -27,6 +27,7 @@ import { useOnline } from '@/lib/use-online';
 import { useNotificationAccess } from '@/notes/reminders';
 import { useReportCounts } from '@/reports/reports-db';
 import { colors } from '@/theme';
+import { LoadingOverlay } from '@/components/loading-overlay';
 
 const roomyWidth = 640;
 const appVersion = Constants.expoConfig?.version;
@@ -368,6 +369,7 @@ export default function ProfileScreen() {
             loading={signingOut}
           />
         ) : null}
+        <LoadingOverlay visible={signingOut} message="Cerrando sesión…" />
       </ScrollView>
       {toast}
     </View>
