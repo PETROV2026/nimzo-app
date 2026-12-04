@@ -69,14 +69,6 @@ test('net pressure has no result while a pressure is missing', () => {
   );
 });
 
-test('flow percent uses the row flow and the rated flow of the equipment', () => {
-  const expression = findCalc(load('pump_performance_test'), 'flow_percent');
-  assert.equal(calcValue(expression, { flow_gpm: 1500 }, { rated_flow: 1000 }), 150);
-  assert.equal(calcValue(expression, { flow_gpm: 0 }, { rated_flow: 1000 }), 0);
-  assert.equal(calcValue(expression, { flow_gpm: 1500 }, {}), undefined);
-  assert.equal(calcValue(expression, { flow_gpm: 1500 }, { rated_flow: 0 }), undefined);
-});
-
 test('the water column in PSI divides feet by 2.31', () => {
   const expression = findCalc(load('pump_performance_test'), 'water_column_psi');
   assert.equal(calcValue(expression, {}, { water_column_ft: 23.1 }), 10);

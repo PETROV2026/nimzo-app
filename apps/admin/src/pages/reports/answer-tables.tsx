@@ -71,7 +71,7 @@ export function TableAnswers({ table, values }: { table: FormTable; values: Form
       label={table.label}
       head={
         <>
-          <TableCell />
+          <TableCell>{table.rowHeader}</TableCell>
           {table.columns.map((column) => (
             <HeaderCell key={column.id} field={column} />
           ))}

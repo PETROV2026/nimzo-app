@@ -74,3 +74,7 @@ export function fieldUnit(field: FormField) {
 export function cellValue(field: FormField, row: FormValues, root: FormValues) {
   return field.type === 'calc' ? calcValue(field.expression, row, root) : row[field.id];
 }
+
+export function columnTitle(label: string, unit?: string) {
+  return unit ? `${label} (${unit})` : label;
+}

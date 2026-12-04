@@ -63,10 +63,9 @@ h1 { font-size: 26pt; margin: 22px 0 2px; }
 h3 { font-size: 11pt; margin: 12px 0 6px; break-after: avoid; }
 .group { margin: 10px 0; }
 table { width: 100%; border-collapse: collapse; margin: 4px 0 12px; }
-th { text-align: left; font-size: 8.5pt; font-weight: 600; color: #555; padding: 5px 6px; border-bottom: 1.5px solid #1a1a1a; }
+thead th { text-align: left; font-size: 8.5pt; font-weight: 600; color: #1a1a1a; background: #f2f2f2; padding: 6px; }
 td, tbody th { padding: 6px; border-bottom: 1px solid #e3e3e3; vertical-align: top; color: #1a1a1a; }
 tr { break-inside: avoid; }
-th small { display: block; font-weight: 400; }
 .grid.dense { table-layout: fixed; font-size: 7pt; }
 .grid.dense th, .grid.dense td { padding: 4px 3px; overflow-wrap: break-word; hyphens: auto; }
 .grid.dense th { font-size: 6.5pt; }
@@ -88,6 +87,9 @@ tr.strong td { font-weight: 700; }
 .chart-key { display: inline-flex; align-items: center; gap: 6px; }
 .chart-line { display: inline-block; width: 26px; border-top: 3px solid; }
 .chart-line.dashed { border-top-style: dashed; }
+.fact { break-inside: avoid; }
+tbody th { text-align: left; font-weight: 600; }
+.minimum { color: #B64524; font-weight: 600; }
 .verdict { margin: 8px 0 0; padding: 8px 10px; border-radius: 4px; font-weight: 600; }
 .verdict.acceptable { background: #eaf3ea; }
 .verdict.not_acceptable { background: #fbece7; }
@@ -109,8 +111,6 @@ figcaption { font-size: 8pt; color: #555; margin-top: 3px; }
 .ink { height: 80px; margin: 0 14px; border-bottom: 1px solid #1a1a1a; display: flex; align-items: center; justify-content: center; }
 .ink img { max-width: 100%; max-height: 72px; object-fit: contain; }
 .signature strong { display: block; padding: 6px 10px 0; text-align: center; }
-.sealed { display: flex; justify-content: space-between; gap: 16px; margin-top: 16px; padding: 10px 12px; background: #f5f5f5; border-radius: 6px; font-size: 9pt; color: #555; }
-.sealed strong { color: #1a1a1a; white-space: nowrap; }
 .card.service { grid-column: 1 / -1; }
 .card.service .facts { grid-template-columns: repeat(3, 1fr); }
 tbody th { font-size: 10pt; font-weight: 500; color: #1a1a1a; }

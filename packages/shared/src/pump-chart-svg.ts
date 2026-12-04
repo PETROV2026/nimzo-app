@@ -8,7 +8,7 @@ export const pumpChartSeries = {
 } as const;
 
 export const pumpRunColumns = [
-  'Corrida',
+  'Punto de prueba',
   'Flujo (GPM)',
   'Flujo ajustado (GPM)',
   'Neta (PSI)',

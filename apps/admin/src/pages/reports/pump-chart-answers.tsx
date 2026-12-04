@@ -19,6 +19,8 @@ import { Notice } from '@/components/notice';
 
 import { AnswerTable } from './answer-tables';
 
+const minimumColumn = pumpRunColumns.indexOf('Mínimo (PSI)');
+
 function Legend() {
   return (
     <Stack direction="row" useFlexGap sx={{ flexWrap: 'wrap', gap: 1, columnGap: 3 }}>
@@ -73,7 +75,16 @@ export function PumpChartAnswers({ title, values }: { title: string; values: For
                 return (
                   <TableRow key={run.id}>
                     {cells.slice(0, -1).map((cell, index) => (
-                      <TableCell key={index}>{cell}</TableCell>
+                      <TableCell
+                        key={index}
+                        sx={
+                          index === minimumColumn
+                            ? { color: 'error.main', fontWeight: 600 }
+                            : undefined
+                        }
+                      >
+                        {cell}
+                      </TableCell>
                     ))}
                     <TableCell>
                       {run.passed === undefined ? (

@@ -116,6 +116,7 @@ export const tableSchema = z.object({
   type: z.literal('table'),
   id: fieldId,
   label: label.optional(),
+  rowHeader: label.optional(),
   rows: z.array(z.object({ id: fieldId, label })).min(1),
   columns: z.array(fieldSchema).min(1),
 });
