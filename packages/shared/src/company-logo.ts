@@ -13,3 +13,27 @@ export function companyLogoProblem({ type, bytes, width, height }: CompanyLogoFi
   }
   return null;
 }
+
+export const companyLogoMaxPixels = 1000;
+export const companyLogoSourceTypes = [
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/heic',
+  'image/heif',
+] as const;
+
+export function companyLogoSourceProblem({ type, width, height }: Omit<CompanyLogoFile, 'bytes'>) {
+  if (!(companyLogoSourceTypes as readonly string[]).includes(type)) {
+    return 'Usa una imagen PNG, JPG o WebP.';
+  }
+  if (Math.max(width, height) < companyLogoMinPixels) {
+    return `El logo es muy pequeño. Debe medir al menos ${companyLogoMinPixels} px de su lado más largo.`;
+  }
+  return null;
+}
+
+export function companyLogoFit(width: number, height: number) {
+  const scale = Math.min(1, companyLogoMaxPixels / Math.max(width, height));
+  return { width: Math.round(width * scale), height: Math.round(height * scale) };
+}
