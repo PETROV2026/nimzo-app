@@ -1,1 +1,1 @@
-export const showDeveloperTools: boolean = true;
+export const showDeveloperTools: boolean = false;
