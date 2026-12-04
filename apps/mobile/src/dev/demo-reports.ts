@@ -2,7 +2,7 @@ import { randomUUID } from 'expo-crypto';
 import type { BranchDetails } from '@/clients/branches-db';
 import type { ClientDetails } from '@/clients/clients-db';
 import { db } from '@/db/database';
-import { demoAnswers } from '@/dev/demo-answers';
+import { demoAnswers, demoPumpAnswers } from '@/dev/demo-answers';
 import { demoSignaturePng } from '@/dev/demo-signature';
 import { formDefinitionCodes, formDefinitionFor, visibleValues } from '@nimzo/shared';
 import { saveSignaturePng } from '@/forms/signature-files';
@@ -68,9 +68,19 @@ export function createDemoReports(technicianId: string) {
   const snapshot = JSON.stringify(buildSnapshot(demoClient, demoBranch, null));
   const png = demoSignaturePng();
   let created = 0;
-  for (const code of formDefinitionCodes) {
+  const variants = formDefinitionCodes.flatMap((code) => {
     const definition = formDefinitionFor(code);
-    if (!definition) continue;
+    if (!definition) return [];
+    const answers = demoAnswers(definition);
+    return code === 'pump_performance_test'
+      ? [
+          { definition, answers },
+          { definition, answers: { ...answers, ...demoPumpAnswers(false) } },
+        ]
+      : [{ definition, answers }];
+  });
+  for (const { definition, answers } of variants) {
+    const code = definition.code;
     const time = new Date(Date.now() - created * 60_000).toISOString();
     db.runSync(
       `insert into reports (id, technician_id, client_id, branch_id, form_code, form_version, status,
@@ -81,7 +91,7 @@ export function createDemoReports(technicianId: string) {
       technicianId,
       code,
       definition.version,
-      JSON.stringify(visibleValues(definition, demoAnswers(definition))),
+      JSON.stringify(visibleValues(definition, answers)),
       snapshot,
       'Supervisor de prueba',
       saveSignaturePng(png),
