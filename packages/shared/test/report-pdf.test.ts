@@ -183,6 +183,8 @@ test('the pump performance pdf draws the chart, its four series and the verdict'
   assert.ok(pumpHtml.includes('<th>Punto de prueba</th>'));
   assert.ok(pumpHtml.includes('<h4>Gráfica de desempeño de sistema de bombeo</h4>'));
   assert.equal(pumpHtml.match(/<td class="minimum">/g)?.length, 3);
+  assert.ok(pumpHtml.includes('<span class="muted">No aplica</span>'));
+  assert.ok(!pumpHtml.includes('Sin respuesta'));
 });
 
 test('a run under 95 % of the factory curve is marked and the verdict is not acceptable', () => {

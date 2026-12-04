@@ -115,7 +115,7 @@ function answerHtml(field: FormField, value: unknown, showUnit = true) {
   const answer = describeAnswer(field, value, showUnit);
   switch (answer.kind) {
     case 'empty':
-      return '<span class="muted">Sin respuesta</span>';
+      return '<span class="muted">No aplica</span>';
     case 'text':
       return e(answer.text);
     case 'yes_no':
