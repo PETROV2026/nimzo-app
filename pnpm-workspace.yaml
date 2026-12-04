@@ -39,3 +39,5 @@ minimumReleaseAgeExclude:
 overrides:
   cross-spawn: 7.1.2
   node-forge: 1.4.3
+  'ws@>=7.0.0 <7.5.14': 7.5.14
+  'ws@>=8.0.0 <8.23.0': 8.23.1

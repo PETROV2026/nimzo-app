@@ -54,7 +54,11 @@ export const choiceFieldSchema = z.object({
   options: z.array(option).min(2),
 });
 
-export const yesNoFieldSchema = z.object({ ...fieldBase, type: z.literal('yes_no') });
+export const yesNoFieldSchema = z.object({
+  ...fieldBase,
+  type: z.literal('yes_no'),
+  observeOn: z.literal('no').optional(),
+});
 
 export const checkFieldSchema = z.object({
   ...fieldBase,
@@ -167,13 +171,15 @@ export const observationFields: FormField[] = [
   { id: 'photos', type: 'photos', label: 'Fotos', count: 4 },
 ];
 
-const serviceObservationIds = ['observation', 'classification', 'photos'];
+const questionObservationRequired = ['observation', 'classification'];
 
-export const serviceObservationFields: FormField[] = serviceObservationIds.flatMap(
-  (id) => observationFields.find((field) => field.id === id) ?? [],
+export const questionObservationFields: FormField[] = observationFields.map((field) =>
+  questionObservationRequired.includes(field.id) ? { ...field, required: true } : field,
 );
 
-export const serviceObservationsKey = 'service_observations';
+export const questionObservationsKey = 'question_observations';
+
+export const legacyServiceObservationsKey = 'service_observations';
 
 export const observationsSchema = z
   .object({
@@ -294,11 +300,11 @@ export const formDefinitionSchema = z
   })
   .transform(({ serviceObservations, ...form }) => ({
     ...form,
-    serviceObservations: serviceObservations
+    questionObservations: serviceObservations
       ? {
           type: 'observations' as const,
-          id: serviceObservationsKey,
-          children: serviceObservationFields,
+          id: questionObservationsKey,
+          children: questionObservationFields,
         }
       : undefined,
   }));
@@ -393,7 +399,7 @@ export function definitionProblems(form: DefinitionShape): string[] {
   ];
   const ids: string[] = [...allSections.map((section) => section.id)];
   if (form.items) ids.push(form.items.id);
-  if (form.serviceObservations) ids.push(serviceObservationsKey);
+  if (form.serviceObservations) ids.push(questionObservationsKey);
   const fields = new Map<string, FormNode>();
   collectIds(nodes, ids, fields);
 

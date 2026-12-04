@@ -23,6 +23,7 @@ type SecondaryAction = {
 
 type FormDialogProps = {
   title: string;
+  titleBadge?: ReactNode;
   description?: string;
   dirty: boolean;
   discardQuestion?: string;
@@ -33,6 +34,10 @@ type FormDialogProps = {
   error?: string | null;
   wide?: boolean;
   secondaryAction?: SecondaryAction;
+  cancelable?: boolean;
+  closeOnBackdrop?: boolean;
+  footerStart?: ReactNode;
+  submitVariant?: 'success' | 'primary';
   onSubmit: () => void;
   onClose: () => void;
   children: ReactNode;
@@ -40,6 +45,7 @@ type FormDialogProps = {
 
 export function FormDialog({
   title,
+  titleBadge,
   description,
   dirty,
   discardQuestion = '¿Descartar los cambios que hiciste?',
@@ -50,6 +56,10 @@ export function FormDialog({
   error,
   wide,
   secondaryAction,
+  cancelable = true,
+  closeOnBackdrop = false,
+  footerStart,
+  submitVariant = 'success',
   onSubmit,
   onClose,
   children,
@@ -76,11 +86,20 @@ export function FormDialog({
           contentContainerClassName={`grow items-center p-8 ${keyboardVisible ? 'justify-start' : 'justify-center'}`}
           keyboardShouldPersistTaps="handled"
         >
+          {closeOnBackdrop ? (
+            <Pressable
+              accessible={false}
+              importantForAccessibility="no"
+              onPress={() => leave(onClose)}
+              className="absolute inset-0"
+            />
+          ) : null}
           <View
             className={`w-full rounded-3xl bg-background ${wide ? 'max-w-[760px]' : 'max-w-[640px]'} ${compact ? 'gap-5 p-6' : 'gap-7 p-8'}`}
           >
             <DialogHeader
               title={title}
+              badge={titleBadge}
               description={description}
               onClose={() => leave(onClose)}
               disabled={submitting}
@@ -113,26 +132,42 @@ export function FormDialog({
               </View>
             ) : (
               <View className="gap-4">
-                <View className="flex-row gap-3">
-                  <View className="flex-1">
-                    <Button
-                      variant="secondary"
-                      label="Cancelar"
-                      onPress={() => leave(onClose)}
-                      disabled={submitting}
-                    />
+                {cancelable ? (
+                  <View className="flex-row gap-3">
+                    <View className="flex-1">
+                      <Button
+                        variant="secondary"
+                        label="Cancelar"
+                        onPress={() => leave(onClose)}
+                        disabled={submitting}
+                      />
+                    </View>
+                    <View className="flex-1">
+                      <Button
+                        label={submitLabel}
+                        variant={submitVariant}
+                        icon={submitIcon}
+                        onPress={onSubmit}
+                        loading={submitting}
+                        disabled={submitDisabled}
+                      />
+                    </View>
                   </View>
-                  <View className="flex-1">
-                    <Button
-                      label={submitLabel}
-                      variant="success"
-                      icon={submitIcon}
-                      onPress={onSubmit}
-                      loading={submitting}
-                      disabled={submitDisabled}
-                    />
+                ) : (
+                  <View className="flex-row flex-wrap items-center justify-between gap-3">
+                    {footerStart ?? <View />}
+                    <View className="min-w-40">
+                      <Button
+                        label={submitLabel}
+                        variant={submitVariant}
+                        icon={submitIcon}
+                        onPress={onSubmit}
+                        loading={submitting}
+                        disabled={submitDisabled}
+                      />
+                    </View>
                   </View>
-                </View>
+                )}
                 {secondaryAction ? (
                   <Pressable
                     onPress={() => leave(secondaryAction.onPress)}

@@ -57,6 +57,7 @@
             {
               "id": "pump_approved",
               "type": "yes_no",
+              "observeOn": "no",
               "label": "Aprobada",
               "required": true
             },
@@ -166,6 +167,7 @@
             {
               "id": "engine_approved",
               "type": "yes_no",
+              "observeOn": "no",
               "label": "Aprobado",
               "required": true
             },
@@ -207,6 +209,7 @@
             {
               "id": "controller_approved",
               "type": "yes_no",
+              "observeOn": "no",
               "label": "Aprobado",
               "required": true
             },

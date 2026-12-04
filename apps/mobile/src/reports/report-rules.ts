@@ -3,6 +3,7 @@ import type { BranchDetails } from '@/clients/branches-db';
 import type { ClientDetails } from '@/clients/clients-db';
 import type { SystemDetails } from '@/clients/systems-db';
 import type { SignaturesValue } from '@/forms/signatures-block';
+import { type FormValues, sameAnswers } from '../../../../packages/shared/src/form-values.ts';
 
 export type LocalReportStatus = Exclude<ReportStatus, 'sent'>;
 
@@ -137,4 +138,8 @@ export function resolveTarget<
   const system = target.systemId ? systems.find((item) => item.id === target.systemId) : null;
   if (!client || !branch || system === undefined) return null;
   return { client, branch, system };
+}
+
+export function needsSave(saved: FormValues | null, next: FormValues) {
+  return saved === null || !sameAnswers(saved, next);
 }

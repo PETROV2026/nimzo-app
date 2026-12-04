@@ -48,8 +48,8 @@ h1 { font-size: 26pt; margin: 22px 0 2px; }
 .pairs { display: grid; grid-template-columns: 72px 1fr; gap: 3px 10px; margin: 0; }
 .pairs dt { color: #555; }
 .pairs dd { margin: 0; font-weight: 600; }
-.attention-row { display: grid; grid-template-columns: 150px 1fr auto; gap: 12px; padding: 7px 0; border-bottom: 1px solid #eee; }
-.where { font-size: 9pt; color: #555; white-space: nowrap; }
+.attention-row { display: grid; grid-template-columns: 150px 1fr 190px; gap: 12px; padding: 7px 0; border-bottom: 1px solid #eee; }
+.where { font-size: 9pt; color: #555; }
 .chip { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 8pt; font-weight: 700; background: #e5e5e5; white-space: nowrap; }
 .chip.ok { background: #17807a; color: #fff; }
 .chip.x, .chip.critical_deficiency { background: #c2452d; color: #fff; }
@@ -67,6 +67,9 @@ th { text-align: left; font-size: 8.5pt; font-weight: 600; color: #555; padding:
 td, tbody th { padding: 6px; border-bottom: 1px solid #e3e3e3; vertical-align: top; color: #1a1a1a; }
 tr { break-inside: avoid; }
 th small { display: block; font-weight: 400; }
+.grid.dense { table-layout: fixed; font-size: 7pt; }
+.grid.dense th, .grid.dense td { padding: 4px 3px; overflow-wrap: break-word; hyphens: auto; }
+.grid.dense th { font-size: 6.5pt; }
 .checks .num { width: 38px; color: #555; }
 .checks .result-cell { width: 110px; text-align: right; white-space: nowrap; }
 tr.fail td { background: #fbe9e4; font-weight: 600; }
@@ -77,6 +80,17 @@ tr.strong td { font-weight: 700; }
 .fact.wide { grid-column: 1 / -1; }
 .observation { padding: 10px 0; border-bottom: 1px solid #e3e3e3; break-inside: avoid; }
 .observation-head { display: flex; gap: 8px; align-items: center; margin-bottom: 4px; }
+.observation-where { font-size: 9pt; color: #555; margin: 0 0 4px; }
+.chart-block { break-inside: avoid; }
+.chart { margin: 4px 0 6px; }
+.chart svg { display: block; width: 100%; max-width: 620px; height: auto; }
+.chart-legend { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 8.5pt; margin-bottom: 10px; }
+.chart-key { display: inline-flex; align-items: center; gap: 6px; }
+.chart-line { display: inline-block; width: 26px; border-top: 3px solid; }
+.chart-line.dashed { border-top-style: dashed; }
+.verdict { margin: 8px 0 0; padding: 8px 10px; border-radius: 4px; font-weight: 600; }
+.verdict.acceptable { background: #eaf3ea; }
+.verdict.not_acceptable { background: #fbece7; }
 .photos { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0; }
 figure { margin: 0; width: 170px; break-inside: avoid; }
 figure img, .photo-missing { display: block; width: 170px; height: 115px; object-fit: cover; border: 1px solid #ddd; border-radius: 4px; background: #f5f5f5; }

@@ -3,17 +3,16 @@ import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSession } from '@/auth/session-provider';
 import { signOutNote } from '@/auth/sign-out-note';
 import { describeUploads, retryRejected, useUploadCounts } from '@/clients/clients-sync';
 import { announce } from '@/components/announcement-toast';
+import { createDemoObservations } from '@/dev/demo-observations';
 import { createDemoReports, deleteDemoReports } from '@/dev/demo-reports';
 import { showDeveloperTools } from '@/dev/developer-tools';
 import { Button } from '@/components/button';
 import { CompanyLogoCard } from '@/components/company-logo-card';
 import { ConfirmDialog } from '@/components/confirm-dialog';
-import { ConnectionStatus } from '@/components/connection-status';
 import { EditProfileDialog } from '@/components/edit-profile-dialog';
 import { Icon, type IconName } from '@/components/icon';
 import { SectionHeader } from '@/components/section-header';
@@ -36,7 +35,6 @@ export default function ProfileScreen() {
   const session = useSession();
   const online = useOnline();
   const { width, height } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
   const notifications = useNotificationAccess();
   const [editing, setEditing] = useState(false);
   const [signing, setSigning] = useState(false);
@@ -128,7 +126,6 @@ export default function ProfileScreen() {
           </Text>
         ) : null}
       </View>
-      <ConnectionStatus tone="page" />
     </View>
   );
 
@@ -243,7 +240,6 @@ export default function ProfileScreen() {
 
   return (
     <View className="flex-1 bg-canvas">
-      <View className="bg-muted" style={{ height: insets.top }} />
       <ScrollView className="flex-1" contentContainerClassName="items-center p-7">
         <View className="w-full max-w-[1120px] gap-6">
           {signatureAlert}
@@ -285,6 +281,25 @@ export default function ProfileScreen() {
                   onPress={() => {
                     const count = createDemoReports(session.session.user.id);
                     announce('Reportes de prueba creados', `${count} en Pendientes.`);
+                  }}
+                />
+                <ActionRow
+                  icon="alert-circle-outline"
+                  title="Crear observaciones de prueba"
+                  description="Solo en desarrollo: visitas falsas con observaciones en tus sucursales, en Pendientes."
+                  onPress={() => {
+                    const result = createDemoObservations(session.session.user.id);
+                    if (result.branches === 0) {
+                      announce(
+                        'No hay sucursales',
+                        'Agrega un cliente con una sucursal para crear observaciones de prueba.',
+                      );
+                    } else {
+                      announce(
+                        'Observaciones de prueba creadas',
+                        `${result.reports} reportes en ${result.branches} sucursales.`,
+                      );
+                    }
                   }}
                 />
                 <ActionRow

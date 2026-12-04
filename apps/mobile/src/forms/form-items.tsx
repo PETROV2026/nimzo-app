@@ -7,23 +7,33 @@ import {
   useFormState,
   useWatch,
 } from 'react-hook-form';
-import type { FormDefinition, FormSection, FormServiceType } from '@nimzo/shared';
-import { Button } from '@/components/button';
-import { ConfirmDialog } from '@/components/confirm-dialog';
-import { Icon } from '@/components/icon';
-import { TextField } from '@/components/text-field';
-import { requiredMessage, useFormLayout, useFormReadOnly } from '@/forms/form-context';
 import {
   customSectionsKey,
   customServiceType,
-  entryProgress,
   enabledSections,
+  entryProgress,
+  type FormDefinition,
+  type FormSection,
+  type FormServiceType,
   type FormValues,
   itemKeyProblem,
   serviceTypeKey,
   serviceTypeOptions,
+  withoutOrphans,
 } from '@nimzo/shared';
-import { NoteNode, Nodes, ScopeProvider, singularOf } from '@/forms/render-node';
+import { Button } from '@/components/button';
+import { ConfirmDialog } from '@/components/confirm-dialog';
+import { Icon } from '@/components/icon';
+import { TextField } from '@/components/text-field';
+import {
+  requiredMessage,
+  useFormLayout,
+  useFormReadOnly,
+  useViewState,
+} from '@/forms/form-context';
+import { itemsOpenKey } from '@/forms/view-state';
+import { singularOf } from '@/forms/form-labels';
+import { NoteNode, Nodes, ScopeProvider } from '@/forms/render-node';
 import { colors } from '@/theme';
 
 type EntryValues = Record<string, Record<string, unknown>[]>;
@@ -162,7 +172,7 @@ export function SectionBlock({
           <Text className="font-sans-bold text-sm text-background">{number}</Text>
         </View>
         <View className="flex-1">
-          <Text accessibilityRole="header" className="font-sans-semibold text-lg text-foreground">
+          <Text accessibilityRole="header" className="font-sans-semibold text-base text-foreground">
             {section.title}
           </Text>
           {section.note ? (
@@ -293,7 +303,7 @@ function ItemCard({
             color={colors.foreground}
           />
           <View className="flex-1 gap-0.5 py-2">
-            <Text className="font-sans-semibold text-lg text-foreground">{title}</Text>
+            <Text className="font-sans-semibold text-base text-foreground">{title}</Text>
             {incomplete ? (
               <Text className="font-sans-semibold text-sm text-danger-strong">
                 Faltan campos obligatorios
@@ -342,17 +352,28 @@ function nextKey(entries: FormValues[]) {
 
 export function ItemsNode({ definition }: { definition: FormDefinition }) {
   const items = definition.items!;
-  const { getValues, getFieldState, clearErrors } = useFormContext<FormValues>();
+  const { getValues, getFieldState, clearErrors, setValue } = useFormContext<FormValues>();
   const { registerField } = useFormLayout();
   const ref = useMemo(() => registerField(items.id), [registerField, items.id]);
   const formState = useFormState<FormValues>({ name: items.id });
   const noItems = getFieldState(items.id, formState).error?.message === requiredMessage;
   const { fields, append, remove } = useFieldArray<EntryValues>({ name: items.id });
-  const [openIndex, setOpenIndex] = useState<number | null>(null);
-  const [key, setKey] = useState('');
+  const [openIndex, setOpenIndex] = useViewState<number | null>(itemsOpenKey(items.id), () => null);
+  const [key, setKey] = useViewState(`${items.id}:new_key`, () => '');
   const [problem, setProblem] = useState<string>();
   const singular = singularOf(items.addLabel).toLowerCase();
   const readOnly = useFormReadOnly();
+
+  function removeOrphanObservations() {
+    const node = definition.questionObservations;
+    if (!node) return;
+    const values = getValues();
+    const kept = withoutOrphans(definition, values);
+    const rows = values[node.id];
+    if (!Array.isArray(rows) || kept.length === rows.length) return;
+    clearErrors(node.id);
+    setValue(node.id, kept);
+  }
 
   function add() {
     const entries = (getValues(items.id) as FormValues[] | undefined) ?? [];
@@ -394,6 +415,7 @@ export function ItemsNode({ definition }: { definition: FormDefinition }) {
               : () => {
                   remove(index);
                   setOpenIndex(null);
+                  removeOrphanObservations();
                 }
           }
         />

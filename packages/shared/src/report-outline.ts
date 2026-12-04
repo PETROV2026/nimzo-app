@@ -1,22 +1,24 @@
 import { type CheckStatus, checkValueSchema } from './field-values.ts';
 import { type FormDefinition, type FormNode, observationFields } from './form-definition.ts';
 import {
+  fieldNumbers,
   type FormValues,
   formSections,
   hiddenInNodes,
   itemSections,
   rowsOf,
 } from './form-values.ts';
+import { questionPlace } from './question-observations.ts';
 
 export type ReportBlock = { title?: string; nodes: FormNode[] };
 export type ReportPart = {
-  number: number;
+  number?: number;
   title: string;
   blocks: ReportBlock[];
   values: FormValues;
 };
 export type ReportObservation = {
-  part: number;
+  where: string;
   classification: string | null;
   text: string;
   row: FormValues;
@@ -78,32 +80,41 @@ export function reportParts(definition: FormDefinition, values: FormValues): Rep
   if (items) {
     rowsOf(values[items.id]).forEach((entry, index) => {
       parts.push({
-        number: index + 1,
         title: `${items.title} ${String(entry.key ?? index + 1)}`,
         blocks: itemSections(definition, values, entry).map((section) => ({
-          title: section.title,
+          title: `${items.sections.indexOf(section) + 1}. ${section.title}`,
           nodes: section.children,
         })),
         values: entry,
       });
     });
   }
-  if (definition.serviceObservations) {
-    parts.push({
-      number: (parts.at(-1)?.number ?? 0) + 1,
-      title: 'Observaciones',
-      blocks: [{ nodes: [definition.serviceObservations] }],
-      values,
-    });
+  const observations = definition.questionObservations;
+  if (observations && rowsOf(values[observations.id]).length > 0) {
+    parts.push({ title: 'Observaciones', blocks: [{ nodes: [observations] }], values });
   }
   return parts;
 }
 
-export function reportSummary(parts: ReportPart[]): ReportSummary {
+export function questionWhere(definition: FormDefinition, values: FormValues, key: unknown) {
+  if (typeof key !== 'string') return null;
+  const place = questionPlace(key, values, definition);
+  if (!place) return null;
+  const number = fieldNumbers(definition).get(place.field.id);
+  const question = number ? `${number} ${place.field.label}` : place.field.label;
+  const items = definition.items;
+  return place.entry && items ? `${question} · ${items.title} ${place.entry}` : question;
+}
+
+function partName(part: ReportPart) {
+  return part.number ? `${part.number}. ${part.title}` : part.title;
+}
+
+export function reportSummary(definition: FormDefinition, parts: ReportPart[]): ReportSummary {
   const counts: Record<CheckStatus, number> = { ok: 0, x: 0, na: 0 };
   const observations: ReportObservation[] = [];
 
-  function visit(nodes: FormNode[], values: FormValues, part: number) {
+  function visit(nodes: FormNode[], values: FormValues, part: ReportPart) {
     const hidden = hiddenInNodes(nodes, values);
     for (const node of nodes) {
       if ('id' in node && hidden.has(node.id)) continue;
@@ -119,7 +130,7 @@ export function reportSummary(parts: ReportPart[]): ReportSummary {
       } else if (node.type === 'observations') {
         for (const row of rowsOf(values[node.id])) {
           observations.push({
-            part,
+            where: questionWhere(definition, part.values, row.question) ?? partName(part),
             classification: typeof row.classification === 'string' ? row.classification : null,
             text: typeof row.observation === 'string' ? row.observation : '',
             row,
@@ -130,7 +141,7 @@ export function reportSummary(parts: ReportPart[]): ReportSummary {
   }
 
   for (const part of parts) {
-    for (const block of part.blocks) visit(block.nodes, part.values, part.number);
+    for (const block of part.blocks) visit(block.nodes, part.values, part);
   }
   observations.sort((a, b) => rank(a.classification) - rank(b.classification));
   return { counts, observations };

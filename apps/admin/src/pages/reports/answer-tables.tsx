@@ -36,7 +36,7 @@ function HeaderCell({ field }: { field: FormField }) {
   );
 }
 
-function AnswerTable({
+export function AnswerTable({
   label,
   head,
   children,

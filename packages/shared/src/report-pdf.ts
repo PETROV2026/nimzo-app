@@ -1,6 +1,7 @@
 import { cellValue, checkStatusLabels, describeAnswer, fieldUnit } from './answer-format.ts';
 import type { Tables } from './database.types.ts';
 import {
+  type FormChart,
   type FormDefinition,
   type FormField,
   type FormList,
@@ -18,11 +19,11 @@ import {
   isEmptyValue,
   isField,
   rowsOf,
-  serviceTypeKey,
-  serviceTypeLabel,
+  serviceTypeText,
 } from './form-values.ts';
 import {
   classificationLabel,
+  questionWhere,
   type ReportPart,
   type ReportSummary,
   reportParts,
@@ -30,6 +31,14 @@ import {
   summaryDetail,
   summaryHeadline,
 } from './report-outline.ts';
+import { pumpChartData } from './pump-chart.ts';
+import {
+  pumpChartSeries,
+  pumpChartSvg,
+  pumpRunCells,
+  pumpRunColumns,
+  pumpVerdictText,
+} from './pump-chart-svg.ts';
 import { reportPdfStyles } from './report-pdf-styles.ts';
 
 export type ReportPdfSnapshot = {
@@ -60,6 +69,7 @@ export type ReportPdfInput = {
 };
 
 type Context = {
+  definition: FormDefinition;
   images: ReportPdfImages;
   root: FormValues;
   numbers: Map<string, string>;
@@ -159,7 +169,7 @@ function checksHtml(fields: FormField[], values: FormValues, ctx: Context) {
     const value = values[field.id];
     const failed = (value as { status?: unknown } | undefined)?.status === 'x';
     const classes = [failed ? 'fail' : '', field.highlight ? 'strong' : ''].join(' ').trim();
-    return `<tr class="${classes}"><td class="num">${ctx.numbers.get(field.id) ?? ''}</td><td class="result-cell">${answerHtml(field, value)}</td></tr>`;
+    return `<tr class="${classes}"><td class="num">${ctx.numbers.get(field.id) ?? ''}</td><td>${e(field.label)}</td><td class="result-cell">${answerHtml(field, value)}</td></tr>`;
   });
   return `<table class="checks"><thead><tr><th class="num">Núm.</th><th>Actividad</th><th class="result-cell">Resultado</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
 }
@@ -183,17 +193,25 @@ function headerCells(columns: FormField[]) {
     .join('');
 }
 
+function cellHtml(field: FormField, value: unknown) {
+  return isEmptyValue(value) ? '<span class="muted">—</span>' : answerHtml(field, value, false);
+}
+
+function gridClass(columns: number) {
+  return columns > 8 ? 'grid dense' : 'grid';
+}
+
 function tableHtml(table: FormTable, values: FormValues) {
   const rows = (values[table.id] ?? {}) as Record<string, FormValues | undefined>;
   const body = table.rows.map((row) => {
     const rowValues = rows[row.id] ?? {};
     const cells = table.columns.map(
-      (column) => `<td>${answerHtml(column, cellValue(column, rowValues, values), false)}</td>`,
+      (column) => `<td>${cellHtml(column, cellValue(column, rowValues, values))}</td>`,
     );
     return `<tr><th scope="row">${e(row.label)}</th>${cells.join('')}</tr>`;
   });
   const title = table.label ? `<h4>${e(table.label)}</h4>` : '';
-  return `${title}<table class="grid"><thead><tr><th></th>${headerCells(table.columns)}</tr></thead><tbody>${body.join('')}</tbody></table>`;
+  return `${title}<table class="${gridClass(table.columns.length)}"><thead><tr><th></th>${headerCells(table.columns)}</tr></thead><tbody>${body.join('')}</tbody></table>`;
 }
 
 function listHtml(list: FormList, values: FormValues) {
@@ -205,12 +223,12 @@ function listHtml(list: FormList, values: FormValues) {
         const cells = columns.map((column) =>
           hidden.has(column.id)
             ? '<td>—</td>'
-            : `<td>${answerHtml(column, cellValue(column, row, values), false)}</td>`,
+            : `<td>${cellHtml(column, cellValue(column, row, values))}</td>`,
         );
         return `<tr><td>${index + 1}</td>${cells.join('')}</tr>`;
       })
     : [`<tr><td colspan="${columns.length + 1}" class="muted">Sin registros</td></tr>`];
-  return `<h4>${e(list.label)}</h4><table class="grid"><thead><tr><th>#</th>${headerCells(columns)}</tr></thead><tbody>${body.join('')}</tbody></table>`;
+  return `<h4>${e(list.label)}</h4><table class="${gridClass(columns.length)}"><thead><tr><th>#</th>${headerCells(columns)}</tr></thead><tbody>${body.join('')}</tbody></table>`;
 }
 
 function legendHtml() {
@@ -235,15 +253,45 @@ function observationsHtml(node: FormObservations, values: FormValues, ctx: Conte
     const chip = classification
       ? `<span class="chip ${e(classification)}">${e(classificationLabel(classification))}</span>`
       : '';
+    const where = questionWhere(ctx.definition, ctx.root, row.question);
+    const place = where ? `<p class="observation-where">${e(where)}</p>` : '';
     const text = typeof row.observation === 'string' ? `<p>${e(row.observation)}</p>` : '';
     const details = detailFields.filter(
       (field) => !hidden.has(field.id) && !isEmptyValue(row[field.id]),
     );
-    return `<div class="observation"><div class="observation-head"><strong>Observación ${index + 1}</strong>${chip}</div>${text}${details.length ? factsHtml(details, row, ctx) : ''}${photosHtml(row.photos, ctx.images.photos)}</div>`;
+    return `<div class="observation"><div class="observation-head"><strong>Observación ${index + 1}</strong>${chip}</div>${place}${text}${details.length ? factsHtml(details, row, ctx) : ''}${photosHtml(row.photos, ctx.images.photos)}</div>`;
   });
   const legend = ctx.legendShown ? '' : legendHtml();
   ctx.legendShown = true;
   return items.join('') + legend;
+}
+
+function chartHtml(node: FormChart, ctx: Context) {
+  const data = pumpChartData(ctx.root);
+  const title = `<h4>${e(node.label)}</h4>`;
+  if (!data) return `${title}<p class="muted">Sin datos para la gráfica</p>`;
+  const legend = Object.values(pumpChartSeries)
+    .map(
+      (item) =>
+        `<span class="chart-key"><span class="chart-line${item.dashed ? ' dashed' : ''}" style="border-color: ${item.color}"></span>${e(item.label)}</span>`,
+    )
+    .join('');
+  const head = pumpRunColumns.map((column) => `<th>${e(column)}</th>`).join('');
+  const rows = data.runs
+    .map(
+      (run) =>
+        `<tr>${pumpRunCells(run)
+          .map((cell) => `<td>${e(cell)}</td>`)
+          .join('')}</tr>`,
+    )
+    .join('');
+  const runs = rows
+    ? `<table class="grid"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>`
+    : '<p class="muted">Sin corridas registradas</p>';
+  const verdict = data.verdict
+    ? `<p class="verdict ${data.verdict}">${e(pumpVerdictText(data.verdict))}</p>`
+    : '';
+  return `<div class="chart-block">${title}<div class="chart">${pumpChartSvg(data)}</div><div class="chart-legend">${legend}</div></div>${runs}${verdict}`;
 }
 
 function blockHtml(node: FormNode, values: FormValues, ctx: Context): string {
@@ -258,6 +306,8 @@ function blockHtml(node: FormNode, values: FormValues, ctx: Context): string {
       return listHtml(node, values);
     case 'observations':
       return observationsHtml(node, values, ctx);
+    case 'chart':
+      return chartHtml(node, ctx);
     default:
       return '';
   }
@@ -298,7 +348,8 @@ function partHtml(part: ReportPart, ctx: Context) {
         `${block.title ? `<h3>${e(block.title)}</h3>` : ''}${nodesHtml(block.nodes, part.values, ctx)}`,
     )
     .join('');
-  return `<section class="part"><header class="part-head"><span class="part-number">${part.number}</span><h2>${e(part.title)}</h2></header>${body}</section>`;
+  const number = part.number ? `<span class="part-number">${part.number}</span>` : '';
+  return `<section class="part"><header class="part-head">${number}<h2>${e(part.title)}</h2></header>${itemServiceTypeHtml(part, ctx)}${body}</section>`;
 }
 
 function infoCard(title: string, rows: [string, string | null | undefined][]) {
@@ -328,16 +379,29 @@ function attentionHtml(summary: ReportSummary) {
   if (summary.observations.length === 0) return '';
   const rows = summary.observations.map(
     (item) =>
-      `<div class="attention-row"><span><span class="chip ${e(item.classification ?? '')}">${e(classificationLabel(item.classification))}</span></span><p>${e(item.text || 'Sin descripción')}</p><span class="where">Sección ${item.part}</span></div>`,
+      `<div class="attention-row"><span><span class="chip ${e(item.classification ?? '')}">${e(classificationLabel(item.classification))}</span></span><p>${e(item.text || 'Sin descripción')}</p><span class="where">${e(item.where)}</span></div>`,
   );
   return `<div class="attention"><h3>Qué requiere atención</h3>${rows.join('')}</div>`;
 }
 
+function serviceTypeFact(label: string, text: string | null) {
+  return text
+    ? `<dl class="facts"><div class="fact"><dt>${e(label)}</dt><dd>${e(text)}</dd></div></dl>`
+    : '';
+}
+
 function serviceTypeHtml({ definition, answers }: ReportPdfInput) {
   const type = definition.serviceType;
-  const label = type && serviceTypeLabel(type, answers[serviceTypeKey]);
-  if (!type || !label) return '';
-  return `<dl class="facts"><div class="fact"><dt>${e(type.label)}</dt><dd>${e(label)}</dd></div></dl>`;
+  if (!type) return '';
+  const sections = definition.items?.sections ?? definition.sections;
+  return serviceTypeFact(type.label, serviceTypeText(type, sections, answers));
+}
+
+function itemServiceTypeHtml(part: ReportPart, ctx: Context) {
+  const items = ctx.definition.items;
+  const type = items?.serviceType;
+  if (!items || !type || part.values === ctx.root) return '';
+  return serviceTypeFact(type.label, serviceTypeText(type, items.sections, part.values));
 }
 
 function coverHtml(input: ReportPdfInput, summary: ReportSummary, ctx: Context) {
@@ -397,8 +461,9 @@ function pageCss(input: ReportPdfInput) {
 
 export function reportPdfHtml(input: ReportPdfInput) {
   const parts = reportParts(input.definition, input.answers);
-  const summary = reportSummary(parts);
+  const summary = reportSummary(input.definition, parts);
   const ctx: Context = {
+    definition: input.definition,
     images: input.images,
     root: input.answers,
     numbers: fieldNumbers(input.definition),

@@ -42,8 +42,9 @@ const input: ReportPdfInput = {
     valve: { status: 'x' },
     other: false,
     other_detail: 'no debe salir',
-    service_observations: [
+    question_observations: [
       {
+        question: 'valve',
         classification: 'critical_deficiency',
         observation: 'Batería <script>alert(1)</script>',
         photos: [photo],
@@ -72,8 +73,8 @@ const html = reportPdfHtml(input);
 test('shows the folio, the result and numbered sections', () => {
   assert.ok(html.includes('Folio 000091'));
   assert.ok(html.includes('Opera con 1 deficiencia crítica'));
-  assert.ok(html.includes('<td class="num">1.1</td>'));
-  assert.ok(html.includes('Sección 2'));
+  assert.ok(html.includes('<td class="num">1.1</td><td>Válvula abierta</td>'));
+  assert.ok(html.includes('1.1 Válvula abierta'));
   assert.ok(html.includes('Cuarto de bombas limpio'));
   assert.ok(html.includes('Sofía Ficticio'));
 });
@@ -108,4 +109,41 @@ test('finds every photo in the answers', () => {
     ),
     [],
   );
+});
+
+test('draws the pump performance chart with its runs and verdict', () => {
+  const pumpForm = formDefinitionSchema.parse({
+    code: 'demo_pump',
+    version: 1,
+    report: [],
+    sections: [
+      {
+        id: 'plate',
+        title: 'Datos del equipo',
+        children: [
+          { id: 'rated_flow', type: 'text', label: 'Flujo nominal', inputMode: 'decimal' },
+          { id: 'rated_pressure', type: 'text', label: 'Presión nominal', inputMode: 'decimal' },
+          { type: 'chart', id: 'curve', chart: 'pump_performance', label: 'Curva de desempeño' },
+        ],
+      },
+    ],
+  });
+  const pumpHtml = reportPdfHtml({
+    ...input,
+    definition: pumpForm,
+    answers: {
+      rated_flow: 1000,
+      rated_pressure: 100,
+      performance_runs: {
+        run_1: { flow_gpm: 0, suction_pressure: 10, discharge_pressure: 125 },
+        run_2: { flow_gpm: 1000, suction_pressure: 10, discharge_pressure: 90 },
+      },
+    },
+  });
+  assert.ok(pumpHtml.includes('<h4>Curva de desempeño</h4>'));
+  assert.ok(pumpHtml.includes('<svg'));
+  assert.ok(pumpHtml.includes('Aceptación NFPA 25 (−5 %)'));
+  assert.ok(pumpHtml.includes('Desempeño 1'));
+  assert.ok(pumpHtml.includes('No cumple'));
+  assert.ok(pumpHtml.includes('Resultado sugerido: No aceptable'));
 });

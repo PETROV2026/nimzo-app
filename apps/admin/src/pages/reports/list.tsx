@@ -1,4 +1,5 @@
 import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
 import Link from '@mui/material/Link';
 import Paper from '@mui/material/Paper';
 import TextField from '@mui/material/TextField';
@@ -14,14 +15,16 @@ import { useCatalogGridProps } from '@/components/catalog-grid';
 import { GridEmptyState } from '@/components/grid-empty-state';
 import { ListToolbar } from '@/components/list-toolbar';
 import { PageHeader } from '@/components/page-header';
+import { ServiceFormFilter } from '@/components/service-form-filter';
 import { TechnicianFilter } from '@/components/technician-field';
 import { technicianCrudFilter } from '@/lib/technician-filter';
 import { useDebouncedFilters } from '@/lib/use-debounced-filters';
-import { useDateParam, useDigitsParam, useIdParam } from '@/lib/use-list-params';
+import { useClearParams, useDateParam, useIdParam, useTextParam } from '@/lib/use-list-params';
 
 import { formatSentAt } from './format';
-import { FOLIO_MAX_DIGITS, MIN_DATE, reportCrudFilters } from './report-filter';
+import { MIN_DATE, reportCrudFilters } from './report-filter';
 
+const filterKeys = ['folio', 'technician', 'client', 'form', 'from', 'to'] as const;
 const technicianClears = ['client'] as const;
 const dateLimits = { min: MIN_DATE, max: '9999-12-31' };
 
@@ -37,7 +40,8 @@ export function ReportList() {
   const navigate = useNavigate();
   const [technicianId, setTechnicianId] = useIdParam('technician', technicianClears);
   const [clientId, setClientId] = useIdParam('client');
-  const [folio, setFolio] = useDigitsParam('folio', FOLIO_MAX_DIGITS);
+  const [formId, setFormId] = useTextParam('form');
+  const [folio, setFolio] = useTextParam('folio');
   const [from, setFrom] = useDateParam('from');
   const [to, setTo] = useDateParam('to');
   const datesReversed = from >= MIN_DATE && to >= MIN_DATE && to < from;
@@ -54,9 +58,17 @@ export function ReportList() {
 
   const filters = [
     ...technicianCrudFilter(technicianId),
-    ...reportCrudFilters({ folio, clientId, from, to }),
+    ...reportCrudFilters({ folio, clientId, formId, from, to }),
   ];
   useDebouncedFilters({ setFilters, setCurrentPage }, filters);
+
+  const clearFilters = useClearParams(filterKeys);
+  const filtering = filters.length > 0;
+  const clearButton = (
+    <Button variant="outlined" onClick={clearFilters}>
+      Limpiar filtros
+    </Button>
+  );
 
   const columns = useMemo<GridColDef<ReportRow>[]>(
     () => [
@@ -141,18 +153,18 @@ export function ReportList() {
     [],
   );
 
-  const emptyState =
-    filters.length > 0 ? (
-      <GridEmptyState
-        title="No se encontraron reportes"
-        description="Revisa el folio y las fechas, o cambia los filtros."
-      />
-    ) : (
-      <GridEmptyState
-        title="Aún no hay reportes"
-        description="Los reportes aparecen aquí cuando un técnico los envía desde la app."
-      />
-    );
+  const emptyState = filtering ? (
+    <GridEmptyState
+      title="No se encontraron reportes"
+      description="Revisa el folio y las fechas, o cambia los filtros."
+      action={clearButton}
+    />
+  ) : (
+    <GridEmptyState
+      title="Aún no hay reportes"
+      description="Los reportes aparecen aquí cuando un técnico los envía desde la app."
+    />
+  );
 
   return (
     <>
@@ -180,6 +192,7 @@ export function ReportList() {
             onChange={setClientId}
             technicianId={technicianId}
           />
+          <ServiceFormFilter value={formId || undefined} onChange={(id) => setFormId(id ?? '')} />
           <TextField
             type="date"
             label="Enviado desde"
@@ -198,6 +211,7 @@ export function ReportList() {
             slotProps={{ htmlInput: dateLimits, inputLabel: { shrink: true } }}
             sx={{ width: { xs: '100%', sm: 170 } }}
           />
+          {filtering && clearButton}
         </Box>
       </ListToolbar>
 

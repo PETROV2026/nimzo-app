@@ -8,6 +8,7 @@ import {
   canFinish,
   isFullySigned,
   isSealed,
+  needsSave,
   parseAnswers,
   parseSnapshot,
   photoFiles,
@@ -207,4 +208,22 @@ test('photo files no report uses are listed for deletion', () => {
   assert.deepEqual(unusedPhotoFiles(folder, answers), ['file:///data/photos/b.jpg']);
   assert.deepEqual(unusedPhotoFiles(folder, []), folder);
   assert.deepEqual(unusedPhotoFiles([], answers), []);
+});
+
+test('opening a draft does not save it again when only empty fields and row ids were added', () => {
+  const saved = { place: 'Planta', rows: [{ name: 'Bomba' }] };
+  const opened = {
+    place: 'Planta',
+    rows: [{ name: 'Bomba', row_id: 'r1', notes: null, photos: [] }],
+    question_observations: [],
+  };
+  assert.equal(needsSave(saved, opened), false);
+});
+
+test('a changed answer is saved', () => {
+  assert.equal(needsSave({ place: 'Planta' }, { place: 'Almacén' }), true);
+});
+
+test('a report without saved answers is saved', () => {
+  assert.equal(needsSave(null, {}), true);
 });

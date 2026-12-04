@@ -1,6 +1,5 @@
-import { systemTypeLabels } from '@nimzo/shared';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { Button } from '@/components/button';
 import { BranchFormDialog } from '@/components/clients/branch-form-dialog';
@@ -9,15 +8,12 @@ import { SelectField } from '@/components/select-field';
 import { TextAction } from '@/components/text-action';
 import { type BranchDetails, createBranch } from '@/clients/branches-db';
 import { branchPlace, useBranches, useClients, useSystems } from '@/clients/use-clients';
-import { serviceChoices } from '@/service-forms/new-service';
+import { type ServiceSelection, serviceChoices } from '@/service-forms/new-service';
 import { colors } from '@/theme';
 
 const searchThreshold = 7;
-const noSystem = 'none';
 
 export type ServiceTarget = { clientId: string; branchId: string; systemId: string | null };
-
-type Selection = { clientId?: string | null; branchId?: string | null; systemId?: string | null };
 
 function useCatalog(technicianId: string) {
   return {
@@ -37,21 +33,13 @@ export function EditServiceButton({ onPress }: { onPress: () => void }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="Editar cliente y sucursal"
+      accessibilityLabel="Cambiar cliente y sucursal"
       onPress={onPress}
-      className="min-h-14 flex-row items-center gap-2 rounded-lg border-2 border-border-strong px-4 active:bg-surface"
+      className="min-h-14 flex-row items-center gap-2 rounded-lg px-3 active:bg-primary/10"
     >
-      <Icon name="pencil-outline" size={20} color={colors.foreground} />
-      <Text className="font-sans-semibold text-base text-foreground">Editar</Text>
+      <Icon name="swap-horizontal" size={22} color={colors['primary-strong']} />
+      <Text className="font-sans-semibold text-base text-primary-strong">Cambiar</Text>
     </Pressable>
-  );
-}
-
-export function PendingServiceBadge() {
-  return (
-    <View className="rounded-full bg-accent/30 px-3 py-1">
-      <Text className="font-sans-semibold text-sm text-foreground">Por elegir</Text>
-    </View>
   );
 }
 
@@ -99,13 +87,10 @@ export function ServiceSummary({
   technicianId: string;
   target: ServiceTarget;
 }) {
-  const { width } = useWindowDimensions();
-  const { clients, branches, systems } = useCatalog(technicianId);
+  const { clients, branches } = useCatalog(technicianId);
   const client = clients.find((item) => item.id === target.clientId);
   const branch = branches.find((item) => item.id === target.branchId);
-  const system = systems.find((item) => item.id === target.systemId);
   if (!client || !branch) return null;
-  const wide = width >= 900;
   const contact = [
     client.contact_name ? { icon: 'person-outline' as const, text: client.contact_name } : null,
     client.contact_phone ? { icon: 'call-outline' as const, text: client.contact_phone } : null,
@@ -133,54 +118,58 @@ export function ServiceSummary({
         </View>
       </View>
       <View className="h-px bg-border" />
-      <View className={wide ? 'flex-row gap-6' : 'gap-5'}>
-        <DetailColumn
-          icon="location-outline"
-          label="Sucursal"
-          title={branch.name}
-          lines={[branch.address, branchPlace(branch)]}
-        />
-        {wide ? <View className="w-px bg-border" /> : null}
-        <DetailColumn
-          icon="construct-outline"
-          label="Sistema"
-          title={system ? system.name : 'Sin sistema'}
-          lines={
-            system
-              ? [systemTypeLabels[system.system_type], system.location]
-              : ['El formato es general para la sucursal.']
-          }
-        />
-      </View>
+      <DetailColumn
+        icon="location-outline"
+        label="Sucursal"
+        title={branch.name}
+        lines={[branch.address, branchPlace(branch)]}
+      />
     </View>
   );
 }
 
 type ServicePickerProps = {
   technicianId: string;
-  initial: ServiceTarget | null;
+  selection: ServiceSelection;
+  onSelectionChange: (selection: ServiceSelection) => void;
   onSave: (target: ServiceTarget) => void;
   onCancel?: () => void;
 };
 
-export function ServicePicker({ technicianId, initial, onSave, onCancel }: ServicePickerProps) {
+export function ServicePicker({
+  technicianId,
+  selection,
+  onSelectionChange: setSelection,
+  onSave,
+  onCancel,
+}: ServicePickerProps) {
   const { width } = useWindowDimensions();
   const { clients, branches, systems } = useCatalog(technicianId);
-  const [selection, setSelection] = useState<Selection>(initial ?? {});
   const [addingBranch, setAddingBranch] = useState(false);
+  const awaitingBranch = useRef(false);
   const choices = serviceChoices(clients, branches, systems, selection);
   const client = choices.clients.find((item) => item.id === choices.clientId);
   const cell = width >= 1000 ? 'flex-1' : 'w-full';
+
+  useEffect(() => {
+    if (!awaitingBranch.current || !choices.clientId || !choices.branchId) return;
+    awaitingBranch.current = false;
+    onSave({ clientId: choices.clientId, branchId: choices.branchId, systemId: null });
+  }, [onSave, choices.clientId, choices.branchId]);
+
+  function choose(next: typeof selection) {
+    setSelection(next);
+    const picked = serviceChoices(clients, branches, systems, next);
+    if (picked.clientId && picked.branchId) {
+      onSave({ clientId: picked.clientId, branchId: picked.branchId, systemId: null });
+    }
+  }
 
   function addBranch(details: BranchDetails) {
     if (!client) return;
     createBranch(technicianId, client.id, details);
     setAddingBranch(false);
-  }
-
-  function save() {
-    if (!choices.clientId || !choices.branchId) return;
-    onSave({ clientId: choices.clientId, branchId: choices.branchId, systemId: choices.systemId });
+    awaitingBranch.current = true;
   }
 
   if (choices.clients.length === 0) {
@@ -203,7 +192,7 @@ export function ServicePicker({ technicianId, initial, onSave, onCancel }: Servi
   return (
     <View className="gap-5">
       <Text className="font-sans text-base text-muted">
-        Elige para quién es este servicio. Sus datos aparecerán en el reporte.
+        Elige para quién es este servicio. Al elegir la sucursal, sus datos se agregan al reporte.
       </Text>
       <View className={width >= 1000 ? 'flex-row items-start gap-4' : 'gap-4'}>
         <View className={cell}>
@@ -212,7 +201,7 @@ export function ServicePicker({ technicianId, initial, onSave, onCancel }: Servi
             placeholder="Elige el cliente"
             value={choices.clientId}
             options={choices.clients.map((item) => ({ value: item.id, label: item.name }))}
-            onChange={(clientId) => setSelection({ clientId })}
+            onChange={(clientId) => choose({ clientId })}
             searchPlaceholder={
               choices.clients.length > searchThreshold ? 'Buscar cliente' : undefined
             }
@@ -242,56 +231,19 @@ export function ServicePicker({ technicianId, initial, onSave, onCancel }: Servi
                 label: item.name,
                 description: branchPlace(item) || undefined,
               }))}
-              onChange={(branchId) => setSelection({ ...selection, branchId, systemId: null })}
+              onChange={(branchId) => choose({ ...selection, branchId, systemId: null })}
               searchPlaceholder={
                 choices.branches.length > searchThreshold ? 'Buscar sucursal' : undefined
               }
             />
           )}
         </View>
-        <View className={cell}>
-          <SelectField
-            label="Sistema (opcional)"
-            placeholder={choices.branchId ? 'Sin sistema' : 'Primero elige la sucursal'}
-            disabled={!choices.branchId || choices.systems.length === 0}
-            value={choices.branchId ? (choices.systemId ?? noSystem) : null}
-            options={[
-              {
-                value: noSystem,
-                label: 'Sin sistema',
-                description: 'El formato es general para la sucursal.',
-              },
-              ...choices.systems.map((item) => ({
-                value: item.id,
-                label: item.name,
-                description:
-                  [systemTypeLabels[item.system_type], item.location].filter(Boolean).join(' · ') ||
-                  undefined,
-              })),
-            ]}
-            onChange={(systemId) =>
-              setSelection({ ...selection, systemId: systemId === noSystem ? null : systemId })
-            }
-            searchPlaceholder={
-              choices.systems.length > searchThreshold ? 'Buscar sistema' : undefined
-            }
-          />
-          {choices.branchId && choices.systems.length === 0 ? (
-            <Text className="pt-2 font-sans text-sm text-muted">
-              Esta sucursal no tiene sistemas registrados.
-            </Text>
-          ) : null}
+      </View>
+      {onCancel ? (
+        <View className="flex-row justify-end">
+          <Button variant="secondary" label="Cancelar" onPress={onCancel} />
         </View>
-      </View>
-      <View className="flex-row flex-wrap justify-end gap-3">
-        {onCancel ? <Button variant="secondary" label="Cancelar" onPress={onCancel} /> : null}
-        <Button
-          icon="checkmark"
-          label={initial ? 'Guardar cambios' : 'Usar estos datos'}
-          disabled={!choices.ready}
-          onPress={save}
-        />
-      </View>
+      ) : null}
       {addingBranch && client ? (
         <BranchFormDialog
           clientName={client.name}

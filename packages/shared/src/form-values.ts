@@ -1,20 +1,47 @@
-import type {
-  FormDefinition,
-  FormField,
-  FormList,
-  FormNode,
-  FormObservations,
-  FormSection,
-  FormServiceType,
-} from './form-definition.ts';
+import type { FormDefinition, FormField, FormNode, FormServiceType } from './form-definition.ts';
 
-export type FormValues = Record<string, unknown>;
+import {
+  customSectionsKey,
+  customServiceType,
+  type FormValues,
+  hasAnswer,
+  headNodes,
+  hiddenIds,
+  hiddenInNodes,
+  isCollection,
+  isEmptyValue,
+  isField,
+  itemSections,
+  formSections,
+  rowIdKey,
+  serviceTypeKey,
+  visibility,
+} from './form-visibility.ts';
+import {
+  isBlank,
+  keepQuestionObservations,
+  observesFailingQuestion,
+} from './question-observations.ts';
 
-export type Condition = { field: string; equals: string | boolean | number };
-
-export const serviceTypeKey = 'service_type';
-export const customSectionsKey = 'custom_sections';
-export const customServiceType = 'custom';
+export {
+  type Condition,
+  conditionFields,
+  conditionFieldsOf,
+  customSectionsKey,
+  customServiceType,
+  enabledSections,
+  type FormValues,
+  formSections,
+  hasAnswer,
+  hiddenIds,
+  hiddenInNodes,
+  isEmptyValue,
+  isField,
+  isVisible,
+  itemSections,
+  rowIdKey,
+  serviceTypeKey,
+} from './form-visibility.ts';
 
 export function serviceTypeOptions(serviceType: FormServiceType) {
   return [
@@ -29,39 +56,18 @@ export function serviceTypeLabel(serviceType: FormServiceType, value: unknown) {
   return serviceTypeOptions(serviceType).find((option) => option.value === value)?.label ?? null;
 }
 
-const fieldTypes = new Set<string>([
-  'text',
-  'date',
-  'time',
-  'select',
-  'choice',
-  'yes_no',
-  'check',
-  'checkbox',
-  'photos',
-  'calc',
-]);
-
-export function isField(node: FormNode): node is FormField {
-  return fieldTypes.has(node.type);
-}
-
-function isCollection(node: FormNode): node is FormList | FormObservations {
-  return node.type === 'list' || node.type === 'observations';
-}
-
-export function isEmptyValue(value: unknown) {
-  if (value === undefined || value === null || value === false) return true;
-  if (typeof value === 'string') return value.trim() === '';
-  if (Array.isArray(value)) return value.length === 0;
-  return false;
-}
-
-export function hasAnswer(value: unknown): boolean {
-  if (isEmptyValue(value)) return false;
-  if (Array.isArray(value)) return value.some(hasAnswer);
-  if (typeof value === 'object') return Object.values(value as object).some(hasAnswer);
-  return true;
+export function serviceTypeText(
+  serviceType: FormServiceType,
+  sections: { id: string; title: string }[],
+  values: FormValues,
+) {
+  if (values[serviceTypeKey] !== customServiceType || !serviceType.allowCustom) {
+    return serviceTypeLabel(serviceType, values[serviceTypeKey]);
+  }
+  const chosen = values[customSectionsKey];
+  const ids = new Set(Array.isArray(chosen) ? chosen : []);
+  const titles = sections.filter((section) => ids.has(section.id)).map((section) => section.title);
+  return titles.length > 0 ? `Otro: ${titles.join(', ')}` : 'Otro';
 }
 
 export function sameAnswers(a: unknown, b: unknown): boolean {
@@ -74,118 +80,10 @@ export function sameAnswers(a: unknown, b: unknown): boolean {
     const left = a as FormValues;
     const right = b as FormValues;
     const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
+    keys.delete(rowIdKey);
     return [...keys].every((key) => sameAnswers(left[key], right[key]));
   }
   return a === b;
-}
-
-export function isVisible(condition: Condition | undefined, values: FormValues) {
-  return !condition || values[condition.field] === condition.equals;
-}
-
-function conditionOf(node: FormNode) {
-  return 'visibleWhen' in node ? node.visibleWhen : undefined;
-}
-
-function hideAll(nodes: FormNode[], hidden: Set<string>) {
-  for (const node of nodes) {
-    if ('id' in node) hidden.add(node.id);
-    if (node.type === 'group' || isCollection(node)) hideAll(node.children, hidden);
-  }
-}
-
-function walk(nodes: FormNode[], values: FormValues, shown: FormField[], hidden: Set<string>) {
-  for (const node of nodes) {
-    const condition = conditionOf(node);
-    const blocked = condition ? hidden.has(condition.field) : false;
-    if (blocked || !isVisible(condition, values)) {
-      hideAll([node], hidden);
-      continue;
-    }
-    if (node.type === 'group') walk(node.children, values, shown, hidden);
-    else if (isField(node)) shown.push(node);
-  }
-}
-
-export function enabledSections(
-  sections: FormSection[],
-  serviceType: FormServiceType | undefined,
-  values: FormValues,
-) {
-  if (!serviceType) return sections;
-  const chosen = values[serviceTypeKey];
-  if (chosen === customServiceType && serviceType.allowCustom) {
-    const custom = values[customSectionsKey];
-    const ids = new Set(Array.isArray(custom) ? custom : []);
-    return sections.filter((section) => ids.has(section.id));
-  }
-  const option = serviceType.options.find((item) => item.value === chosen);
-  if (!option) return [];
-  return sections.filter((section) => option.sections.includes(section.id));
-}
-
-export function formSections(definition: FormDefinition, values: FormValues) {
-  if (definition.items) return [];
-  return enabledSections(definition.sections, definition.serviceType, values);
-}
-
-export function itemSections(definition: FormDefinition, values: FormValues, entry: FormValues) {
-  if (!definition.items) return [];
-  const shared = enabledSections(definition.items.sections, definition.serviceType, values);
-  return enabledSections(shared, definition.items.serviceType, entry);
-}
-
-function headNodes(definition: FormDefinition): FormNode[] {
-  return [...definition.report, ...(definition.header ?? [])];
-}
-
-function visibility(definition: FormDefinition, values: FormValues) {
-  const shown: FormField[] = [];
-  const hidden = new Set<string>();
-  const enabled = formSections(definition, values);
-  const disabled = definition.sections.filter((section) => !enabled.includes(section));
-  hideAll(
-    disabled.flatMap((section) => section.children),
-    hidden,
-  );
-  walk(
-    [...headNodes(definition), ...enabled.flatMap((section) => section.children)],
-    values,
-    shown,
-    hidden,
-  );
-  return { shown, hidden };
-}
-
-export function hiddenInNodes(nodes: FormNode[], values: FormValues) {
-  const hidden = new Set<string>();
-  walk(nodes, values, [], hidden);
-  return hidden;
-}
-
-function collectConditions(nodes: FormNode[], fields: Set<string>) {
-  for (const node of nodes) {
-    const condition = conditionOf(node);
-    if (condition) fields.add(condition.field);
-    if (node.type === 'group' || isCollection(node)) collectConditions(node.children, fields);
-  }
-}
-
-export function conditionFieldsOf(nodes: FormNode[]) {
-  const fields = new Set<string>();
-  collectConditions(nodes, fields);
-  return [...fields];
-}
-
-export function conditionFields(definition: FormDefinition) {
-  return conditionFieldsOf([
-    ...headNodes(definition),
-    ...definition.sections.flatMap((section) => section.children),
-  ]);
-}
-
-export function hiddenIds(definition: FormDefinition, values: FormValues) {
-  return visibility(definition, values).hidden;
 }
 
 export function rowsOf(value: unknown): FormValues[] {
@@ -220,7 +118,28 @@ function serviceTypeChosen(serviceType: FormServiceType | undefined, chosen: unk
   return serviceType.options.some((option) => option.value === chosen);
 }
 
+function collectObservationsMissing(
+  definition: FormDefinition,
+  values: FormValues,
+  missing: string[],
+) {
+  const node = definition.questionObservations;
+  if (!node) return;
+  const observed = observesFailingQuestion(definition, values);
+  rowsOf(values[node.id]).forEach((entry, index) => {
+    if (!observed(entry) || isBlank(entry)) return;
+    const hidden = hiddenInNodes(node.children, entry);
+    collectMissing(node.children, entry, hidden, `${node.id}.${index}.`, missing);
+  });
+}
+
 export function missingRequired(definition: FormDefinition, values: FormValues) {
+  const missing = requiredMissing(definition, values);
+  collectObservationsMissing(definition, values, missing);
+  return missing;
+}
+
+function requiredMissing(definition: FormDefinition, values: FormValues) {
   const missing: string[] = [];
   const { hidden } = visibility(definition, values);
   collectMissing(headNodes(definition), values, hidden, '', missing);
@@ -307,7 +226,7 @@ export function visibleValues(definition: FormDefinition, values: FormValues): F
     [
       ...headNodes(definition),
       ...formSections(definition, values).flatMap((section) => section.children),
-      ...(definition.serviceObservations ? [definition.serviceObservations] : []),
+      ...(definition.questionObservations ? [definition.questionObservations] : []),
     ],
     Object.fromEntries(Object.entries(values).filter(([id]) => !hidden.has(id))),
   );
@@ -318,7 +237,7 @@ export function visibleValues(definition: FormDefinition, values: FormValues): F
       keepEntry(definition, values, entry),
     );
   }
-  return kept;
+  return keepQuestionObservations(definition, kept);
 }
 
 export type ChunkKind = 'rows' | 'chips' | 'grid' | 'block';

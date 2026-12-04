@@ -1,9 +1,8 @@
-import { formDefinitionCodes, formDefinitionFor, formTitle } from '@nimzo/shared';
+import { formDefinitionCodes, formDefinitionFor, formTitle, type FormValues } from '@nimzo/shared';
 import { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { SelectField } from '@/components/select-field';
 import { FormRenderer } from '@/forms/form-renderer';
-import type { FormValues } from '@nimzo/shared';
 import { useServiceForms } from '@/service-forms/service-forms-db';
 
 export default function FormPreviewScreen() {
