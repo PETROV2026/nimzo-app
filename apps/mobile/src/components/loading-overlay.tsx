@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, ActivityIndicator, Modal, Text, View } from 'react-native';
-import { hideDelay, showAfterMs, slowAfterMs } from '@/lib/loading-timing';
+import { AccessibilityInfo, ActivityIndicator, Modal, View } from 'react-native';
+import { hideDelay, showAfterMs } from '@/lib/loading-timing';
 import { colors } from '@/theme';
 
 type LoadingOverlayProps = { visible: boolean; message: string };
 
 export function LoadingOverlay({ visible, message }: LoadingOverlayProps) {
   const [shownAt, setShownAt] = useState<number | null>(null);
-  const [slow, setSlow] = useState(false);
   const shown = useRef<number | null>(null);
 
   useEffect(() => {
@@ -24,7 +23,6 @@ export function LoadingOverlay({ visible, message }: LoadingOverlayProps) {
       () => {
         shown.current = null;
         setShownAt(null);
-        setSlow(false);
       },
       hideDelay(shown.current, Date.now()),
     );
@@ -32,10 +30,7 @@ export function LoadingOverlay({ visible, message }: LoadingOverlayProps) {
   }, [visible]);
 
   useEffect(() => {
-    if (shownAt === null) return;
-    AccessibilityInfo.announceForAccessibility(message);
-    const timer = setTimeout(() => setSlow(true), slowAfterMs - showAfterMs);
-    return () => clearTimeout(timer);
+    if (shownAt !== null) AccessibilityInfo.announceForAccessibility(message);
   }, [shownAt, message]);
 
   if (shownAt === null) return null;
@@ -47,19 +42,11 @@ export function LoadingOverlay({ visible, message }: LoadingOverlayProps) {
           accessible
           accessibilityViewIsModal
           accessibilityRole="progressbar"
-          accessibilityLabel={slow ? `${message} Está tardando más de lo normal.` : message}
+          accessibilityLabel={message}
           accessibilityLiveRegion="polite"
-          className="w-full max-w-[420px] flex-row items-center gap-5 rounded-2xl bg-background px-6 py-5"
+          className="size-24 items-center justify-center rounded-2xl bg-background"
         >
           <ActivityIndicator size="large" color={colors['primary-strong']} />
-          <View className="flex-1 gap-1">
-            <Text className="font-sans-semibold text-lg text-foreground">{message}</Text>
-            {slow ? (
-              <Text className="font-sans text-base text-muted">
-                Está tardando más de lo normal. Revisa tu conexión.
-              </Text>
-            ) : null}
-          </View>
         </View>
       </View>
     </Modal>
