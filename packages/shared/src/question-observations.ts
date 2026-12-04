@@ -5,7 +5,7 @@ import type {
   FormList,
   FormNode,
   FormObservations,
-} from '@nimzo/shared';
+} from './form-definition.ts';
 
 import {
   type FormValues,
@@ -186,6 +186,15 @@ export function questionFieldOfKey(key: string, values: FormValues, definition: 
 export function questionName(key: string, values: FormValues, definition: FormDefinition) {
   const context = { definition, values, visibleOnly: false };
   return byKey(context, topFrame(context), key)?.name.join('.');
+}
+
+export function questionPlace(key: string, values: FormValues, definition: FormDefinition) {
+  const context = { definition, values, visibleOnly: false };
+  const located = byKey(context, topFrame(context), key);
+  if (!located) return undefined;
+  const items = definition.items;
+  const entry = items && located.key[0] === items.id ? located.key[1] : undefined;
+  return { field: located.field, entry };
 }
 
 export function observedQuestionName(id: string, values: FormValues, definition: FormDefinition) {

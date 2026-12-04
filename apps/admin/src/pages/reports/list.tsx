@@ -8,7 +8,7 @@ import { DataGrid, type GridColDef } from '@mui/x-data-grid';
 import { formatFolio, type Report } from '@nimzo/shared';
 import { useDataGrid } from '@refinedev/mui';
 import { useMemo } from 'react';
-import { Link as RouterLink } from 'react-router';
+import { Link as RouterLink, useNavigate } from 'react-router';
 
 import { ClientFilter } from '@/components/client-filter';
 import { useCatalogGridProps } from '@/components/catalog-grid';
@@ -37,6 +37,7 @@ type ReportRow = Report & {
 
 export function ReportList() {
   const gridProps = useCatalogGridProps();
+  const navigate = useNavigate();
   const [technicianId, setTechnicianId] = useIdParam('technician', technicianClears);
   const [clientId, setClientId] = useIdParam('client');
   const [formId, setFormId] = useTextParam('form');
@@ -76,9 +77,13 @@ export function ReportList() {
         headerName: 'Folio',
         minWidth: 110,
         renderCell: ({ row }) => (
-          <Typography sx={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+          <Link
+            component={RouterLink}
+            to={`/reports/${row.id}`}
+            sx={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}
+          >
             {formatFolio(row.folio)}
-          </Typography>
+          </Link>
         ),
       },
       {
@@ -112,7 +117,11 @@ export function ReportList() {
         sortable: false,
         renderCell: ({ row }) => (
           <Box sx={{ lineHeight: 1.4, py: 1 }}>
-            <Link component={RouterLink} to={`/clients/${row.client_id}/edit`}>
+            <Link
+              component={RouterLink}
+              to={`/clients/${row.client_id}/edit`}
+              onClick={(event) => event.stopPropagation()}
+            >
               {row.client?.name ?? '—'}
             </Link>
             {row.branch && (
@@ -214,6 +223,7 @@ export function ReportList() {
             indexRelativeToCurrentPage % 2 ? 'row-alt' : ''
           }
           columns={columns}
+          onRowClick={({ row }) => navigate(`/reports/${row.id}`)}
           slots={{ noRowsOverlay: () => emptyState, noResultsOverlay: () => emptyState }}
         />
       </Paper>

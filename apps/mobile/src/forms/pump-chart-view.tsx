@@ -4,14 +4,14 @@ import { Modal, Text, View } from 'react-native';
 import { useController, useWatch } from 'react-hook-form';
 import { DialogHeader } from '@/components/dialog-header';
 import { TextAction } from '@/components/text-action';
-import type { FormValues } from '@/forms/form-values';
 import { useFormReadOnly } from '@/forms/form-context';
 import {
   type ChartPoint,
+  type FormValues,
   type PumpChartData,
   pumpChartData,
   type RunResult,
-} from '@/forms/pump-chart';
+} from '@nimzo/shared';
 import { NoteNode } from '@/forms/render-node';
 import { landscapeFrame } from '@/lib/landscape-frame';
 import { colors } from '@/theme';

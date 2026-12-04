@@ -7,7 +7,20 @@ import {
   useFormState,
   useWatch,
 } from 'react-hook-form';
-import type { FormDefinition, FormSection, FormServiceType } from '@nimzo/shared';
+import {
+  customSectionsKey,
+  customServiceType,
+  enabledSections,
+  entryProgress,
+  type FormDefinition,
+  type FormSection,
+  type FormServiceType,
+  type FormValues,
+  itemKeyProblem,
+  serviceTypeKey,
+  serviceTypeOptions,
+  withoutOrphans,
+} from '@nimzo/shared';
 import { Button } from '@/components/button';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Icon } from '@/components/icon';
@@ -19,16 +32,6 @@ import {
   useViewState,
 } from '@/forms/form-context';
 import { itemsOpenKey } from '@/forms/view-state';
-import {
-  customSectionsKey,
-  customServiceType,
-  entryProgress,
-  enabledSections,
-  type FormValues,
-  itemKeyProblem,
-  serviceTypeKey,
-} from '@/forms/form-values';
-import { withoutOrphans } from '@/forms/question-observations';
 import { singularOf } from '@/forms/form-labels';
 import { NoteNode, Nodes, ScopeProvider } from '@/forms/render-node';
 import { colors } from '@/theme';
@@ -78,12 +81,7 @@ export function ServiceTypePicker({ serviceType, sections, prefix = '' }: Servic
   const custom = useController<FormValues>({ name: `${prefix}${customSectionsKey}` });
   const chosen = type.field.value;
   const picked = Array.isArray(custom.field.value) ? (custom.field.value as string[]) : [];
-  const options = [
-    ...serviceType.options.map((option) => ({ value: option.value, label: option.label })),
-    ...(serviceType.allowCustom
-      ? [{ value: customServiceType, label: 'Otro: elegir las secciones' }]
-      : []),
-  ];
+  const options = serviceTypeOptions(serviceType);
   const cell = width >= 640 ? 'w-1/2 p-1.5' : 'w-full p-1.5';
 
   function toggle(id: string) {

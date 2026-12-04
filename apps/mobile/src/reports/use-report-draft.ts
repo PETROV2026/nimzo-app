@@ -1,9 +1,8 @@
-import type { FormDefinition } from '@nimzo/shared';
+import { type FormDefinition, type FormValues, sameAnswers } from '@nimzo/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Keyboard } from 'react-native';
 import { useBranches, useClients, useSystems } from '@/clients/use-clients';
 import { createSignatures, type SignaturesValue } from '@/forms/signatures-block';
-import { type FormValues, sameAnswers } from '@/forms/form-values';
 import { isSealed, needsSave, type ReportTarget, resolveTarget } from '@/reports/report-rules';
 import {
   changeTarget,
@@ -17,7 +16,7 @@ const saveDelayMs = 600;
 
 type ReportDraftOptions = {
   technicianId: string;
-  definition: FormDefinition | undefined;
+  definition: FormDefinition | null;
   target: ReportTarget | null;
   editingTarget: boolean;
   initial: LocalReport | null;

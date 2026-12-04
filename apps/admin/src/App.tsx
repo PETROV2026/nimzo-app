@@ -74,6 +74,7 @@ const PackageEdit = lazy(() => loadPackages().then((module) => ({ default: modul
 const loadReports = () => import('@/pages/reports');
 
 const ReportList = lazy(() => loadReports().then((module) => ({ default: module.ReportList })));
+const ReportShow = lazy(() => loadReports().then((module) => ({ default: module.ReportShow })));
 
 const loadMessages = () => import('@/pages/messages');
 
@@ -197,6 +198,7 @@ const resources = [
   {
     name: 'reports',
     list: '/reports',
+    show: '/reports/:id',
     meta: {
       label: 'Reportes',
       group: 'Actividad',
@@ -249,7 +251,7 @@ const titles: Record<string, Partial<Record<'list' | 'create' | 'edit' | 'show',
   systems: { list: 'Sistemas' },
   service_forms: { list: 'Formatos', create: 'Agregar formato', edit: 'Editar formato' },
   service_packages: { edit: 'Paquete de servicio' },
-  reports: { list: 'Reportes' },
+  reports: { list: 'Reportes', show: 'Reporte' },
   feedback_messages: { list: 'Mensajes', show: 'Mensaje' },
   profiles: { list: 'Usuarios', create: 'Agregar usuario', edit: 'Editar usuario' },
   tools: { list: 'Herramientas' },
@@ -350,10 +352,13 @@ export default function App() {
                   path="/reports"
                   element={
                     <Suspense fallback={<PageLoader label="Cargando reportes…" />}>
-                      <ReportList />
+                      <Outlet />
                     </Suspense>
                   }
-                />
+                >
+                  <Route index element={<ReportList />} />
+                  <Route path=":id" element={<ReportShow />} />
+                </Route>
                 <Route
                   path="/messages"
                   element={

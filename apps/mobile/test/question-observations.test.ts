@@ -13,7 +13,7 @@ import {
   missingRequired,
   sameAnswers,
   visibleValues,
-} from '../src/forms/form-values.ts';
+} from '../../../packages/shared/src/form-values.ts';
 import {
   blankObservation,
   entriesOf,
@@ -31,7 +31,7 @@ import {
   withoutOrphans,
   withCompleteObservations,
   withRowIds,
-} from '../src/forms/question-observations.ts';
+} from '../../../packages/shared/src/question-observations.ts';
 import { unusedPhotoFiles } from '../src/reports/report-rules.ts';
 
 const check = (id: string, extra: object = {}) => ({ id, type: 'check', label: id, ...extra });

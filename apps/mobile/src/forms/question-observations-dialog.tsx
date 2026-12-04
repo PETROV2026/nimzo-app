@@ -8,7 +8,18 @@ import {
 } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useFieldArray, useFormContext, useWatch } from 'react-hook-form';
-import type { FormDefinition, FormObservations } from '@nimzo/shared';
+import {
+  blankObservation,
+  entriesOf,
+  fails,
+  type FormDefinition,
+  type FormObservations,
+  type FormValues,
+  isBlank,
+  isIncomplete,
+  questionField,
+  questionKey,
+} from '@nimzo/shared';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { FormDialog } from '@/components/form-dialog';
 import { Icon } from '@/components/icon';
@@ -18,16 +29,6 @@ import {
   QuestionObservationsContext,
   useFormReadOnly,
 } from '@/forms/form-context';
-import type { FormValues } from '@/forms/form-values';
-import {
-  blankObservation,
-  entriesOf,
-  fails,
-  isBlank,
-  isIncomplete,
-  questionField,
-  questionKey,
-} from '@/forms/question-observations';
 import { ObservationBody, ObservationCard } from '@/forms/render-node';
 import { colors } from '@/theme';
 

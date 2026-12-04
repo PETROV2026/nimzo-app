@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useState, useSyncExternalStore } from 'react';
 import type { ViewInstance } from 'react-native';
-import type { FormProgress } from '@/forms/form-values';
+import type { FormProgress } from '@nimzo/shared';
 import { createViewState, type ViewState } from '@/forms/view-state';
 
 export type FormLayout = {

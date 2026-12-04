@@ -7,7 +7,7 @@ import {
   expectedFactoryPressure,
   pressureAt150,
   pumpChartData,
-} from '../src/forms/pump-chart.ts';
+} from '../src/pump-chart.ts';
 
 const close = (actual: number | undefined, expected: number, tolerance = 1e-9) =>
   assert.ok(

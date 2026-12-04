@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { formDefinitionSchema } from '../../../packages/shared/src/form-definition.ts';
-import { chunkNodes, fieldNumbers, formProgress } from '../src/forms/form-values.ts';
+import {
+  chunkNodes,
+  fieldNumbers,
+  formProgress,
+} from '../../../packages/shared/src/form-values.ts';
 
 function definition(sections: { id: string; children: unknown[] }[], report: unknown[] = []) {
   return formDefinitionSchema.parse({

@@ -1,6 +1,6 @@
 import type { FormDefinition } from '@nimzo/shared';
 
-import { questionFieldOfKey } from '../forms/question-observations.ts';
+import { questionFieldOfKey } from '../../../../packages/shared/src/question-observations.ts';
 import type { LocalReport } from './reports-db.ts';
 
 export type HistoryObservation = {
@@ -95,7 +95,7 @@ function visitObservations(answers: Record_, definition: FormDefinition) {
 export function observationHistory(
   reports: LocalReport[],
   currentReportId: string | null,
-  definitionFor: (code: string) => FormDefinition | undefined,
+  definitionFor: (code: string) => FormDefinition | null | undefined,
   titleFor: (code: string) => string,
 ): HistoryVisit[] {
   const visits: HistoryVisit[] = [];

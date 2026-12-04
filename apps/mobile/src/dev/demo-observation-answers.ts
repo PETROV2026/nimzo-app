@@ -1,7 +1,12 @@
 import type { FormDefinition, FormField, FormNode } from '@nimzo/shared';
 
-import { formSections, isField, itemSections, type FormValues } from '../forms/form-visibility.ts';
-import { fails, questionKey } from '../forms/question-observations.ts';
+import {
+  formSections,
+  isField,
+  itemSections,
+  type FormValues,
+} from '../../../../packages/shared/src/form-visibility.ts';
+import { fails, questionKey } from '../../../../packages/shared/src/question-observations.ts';
 
 export type DemoNote = {
   observation: string;

@@ -3,7 +3,7 @@ import type { BranchDetails } from '@/clients/branches-db';
 import type { ClientDetails } from '@/clients/clients-db';
 import type { SystemDetails } from '@/clients/systems-db';
 import type { SignaturesValue } from '@/forms/signatures-block';
-import { type FormValues, sameAnswers } from '../forms/form-values.ts';
+import { type FormValues, sameAnswers } from '../../../../packages/shared/src/form-values.ts';
 
 export type LocalReportStatus = Exclude<ReportStatus, 'sent'>;
 

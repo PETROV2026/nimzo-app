@@ -1,4 +1,4 @@
-import type { FormDefinition } from '@nimzo/shared';
+import type { FormDefinition, Progress } from '@nimzo/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   type LayoutChangeEvent,
@@ -19,7 +19,6 @@ import Animated, {
 import { Button } from '@/components/button';
 import { Icon, type IconName } from '@/components/icon';
 import { useFormProgress } from '@/forms/form-context';
-import type { Progress } from '@/forms/form-values';
 import { closingSectionId, commentsSectionId, leadSectionId } from '@/forms/section-pages';
 import { colors } from '@/theme';
 

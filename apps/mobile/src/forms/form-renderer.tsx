@@ -20,7 +20,23 @@ import {
 import Animated, { FadeIn, LayoutAnimationConfig, ReduceMotion } from 'react-native-reanimated';
 import { FormProvider, useForm, useFormContext, useWatch } from 'react-hook-form';
 import { randomUUID } from 'expo-crypto';
-import type { FormDefinition, FormNode } from '@nimzo/shared';
+import {
+  conditionFields,
+  customSectionsKey,
+  fieldNumbers,
+  type FormDefinition,
+  type FormNode,
+  formProgress,
+  formSections,
+  type FormValues,
+  hiddenIds,
+  missingRequired,
+  pathAndParents,
+  serviceTypeKey,
+  visibleValues,
+  withCompleteObservations,
+  withRowIds,
+} from '@nimzo/shared';
 import { Button } from '@/components/button';
 import { Icon, type IconName } from '@/components/icon';
 import {
@@ -44,21 +60,7 @@ import {
   SectionNav,
   useNavTargets,
 } from '@/forms/form-navigation';
-import {
-  conditionFields,
-  customSectionsKey,
-  fieldNumbers,
-  type FormValues,
-  formProgress,
-  formSections,
-  hiddenIds,
-  missingRequired,
-  pathAndParents,
-  serviceTypeKey,
-  visibleValues,
-} from '@/forms/form-values';
 import { QuestionObservationsProvider } from '@/forms/question-observations-dialog';
-import { withCompleteObservations, withRowIds } from '@/forms/question-observations';
 import { NoteNode, Nodes, RenderNode, SheetNodes } from '@/forms/render-node';
 import {
   adjacentTargets,

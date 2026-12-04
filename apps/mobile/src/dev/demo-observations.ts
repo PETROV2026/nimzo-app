@@ -6,8 +6,7 @@ import { db } from '@/db/database';
 import { demoAnswers } from '@/dev/demo-answers';
 import { type DemoNote, withDemoQuestionObservations } from '@/dev/demo-observation-answers';
 import { demoSignaturePng } from '@/dev/demo-signature';
-import { getDefinition } from '@/forms/definitions';
-import { visibleValues } from '@/forms/form-values';
+import { formDefinitionFor, visibleValues } from '@nimzo/shared';
 import { saveSignaturePng } from '@/forms/signature-files';
 import { photosFolder } from '@/lib/save-photo';
 import { buildSnapshot } from '@/reports/report-rules';
@@ -229,7 +228,7 @@ function insertReport(
   time: string,
   png: Uint8Array,
 ) {
-  const definition = getDefinition(code);
+  const definition = formDefinitionFor(code);
   if (!definition) return false;
   db.runSync(
     `insert into reports (id, technician_id, client_id, branch_id, form_code, form_version, status,
@@ -255,7 +254,7 @@ function insertReport(
 }
 
 function observationReport(notes: ReportNote[], time: string, png: Uint8Array, missing: boolean) {
-  const definition = getDefinition('observations_report');
+  const definition = formDefinitionFor('observations_report');
   if (!definition) return undefined;
   return {
     ...demoAnswers(definition),
@@ -276,7 +275,7 @@ function observationReport(notes: ReportNote[], time: string, png: Uint8Array, m
 }
 
 function serviceReport(code: string, offset: number, time: string, png: Uint8Array) {
-  const definition = getDefinition(code);
+  const definition = formDefinitionFor(code);
   if (!definition) return undefined;
   const notes: DemoNote[] = [0, 1].map((step) => {
     const note = questionNotes[(offset + step) % questionNotes.length];

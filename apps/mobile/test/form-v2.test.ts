@@ -14,7 +14,7 @@ import {
   missingRequired,
   numericValue,
   visibleValues,
-} from '../src/forms/form-values.ts';
+} from '../../../packages/shared/src/form-values.ts';
 
 const formatos = path.resolve(import.meta.dirname, '../../../packages/shared/formatos');
 

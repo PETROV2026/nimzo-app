@@ -6,7 +6,7 @@ import type {
   FormObservations,
   FormSection,
   FormServiceType,
-} from '@nimzo/shared';
+} from './form-definition.ts';
 
 export type FormValues = Record<string, unknown>;
 

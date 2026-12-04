@@ -5,8 +5,8 @@ import {
   type FormValues,
   formSections,
   serviceTypeKey,
-} from './form-visibility.ts';
-import { observedQuestionName } from './question-observations.ts';
+} from '../../../../packages/shared/src/form-visibility.ts';
+import { observedQuestionName } from '../../../../packages/shared/src/question-observations.ts';
 
 export const leadSectionId = 'service';
 

@@ -3,6 +3,14 @@ import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-na
 import { useController, useFieldArray, useFormContext, useWatch } from 'react-hook-form';
 import { randomUUID } from 'expo-crypto';
 import {
+  blankObservation,
+  calcValue,
+  type Chunk,
+  chunkNodes,
+  conditionFieldsOf,
+  entriesOf,
+  expressionNames,
+  fails,
   type FormField,
   type FormGroup,
   type FormList,
@@ -10,7 +18,14 @@ import {
   type FormNote,
   type FormObservations,
   type FormTable,
+  type FormValues,
+  hiddenInNodes,
+  isBlank,
+  isEmptyValue,
+  isField,
+  opensOnChange,
   questionObservationsKey,
+  rowIdKey,
 } from '@nimzo/shared';
 import { Button } from '@/components/button';
 import { ConfirmDialog } from '@/components/confirm-dialog';
@@ -37,26 +52,7 @@ import {
 } from '@/forms/form-context';
 import { singularOf } from '@/forms/form-labels';
 import { withoutIndex } from '@/forms/view-state';
-import {
-  type Chunk,
-  chunkNodes,
-  calcValue,
-  conditionFieldsOf,
-  expressionNames,
-  type FormValues,
-  hiddenInNodes,
-  isEmptyValue,
-  isField,
-  rowIdKey,
-} from '@/forms/form-values';
 import { QuestionObservationFooter } from '@/forms/question-observation-footer';
-import {
-  blankObservation,
-  entriesOf,
-  fails,
-  isBlank,
-  opensOnChange,
-} from '@/forms/question-observations';
 import type {
   CheckboxValue,
   CheckValue,

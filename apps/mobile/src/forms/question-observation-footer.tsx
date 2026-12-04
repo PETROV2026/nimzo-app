@@ -2,17 +2,18 @@ import { useCallback, useRef, useSyncExternalStore } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Animated, { Easing, Keyframe, ReduceMotion } from 'react-native-reanimated';
 import { useFormContext } from 'react-hook-form';
-import { observationFields, questionObservationsKey } from '@nimzo/shared';
+import {
+  entriesOf,
+  type FormValues,
+  observationFields,
+  type ObservationsSummary,
+  questionObservationsKey,
+  type Severity,
+  summarizeObservations,
+} from '@nimzo/shared';
 import { Icon } from '@/components/icon';
 import { TextAction } from '@/components/text-action';
 import { useQuestionObservations } from '@/forms/form-context';
-import type { FormValues } from '@/forms/form-values';
-import {
-  entriesOf,
-  type ObservationsSummary,
-  type Severity,
-  summarizeObservations,
-} from '@/forms/question-observations';
 import { colors } from '@/theme';
 
 const chipEntering = new Keyframe({

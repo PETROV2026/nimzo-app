@@ -1,4 +1,4 @@
-import type { FormDefinition, FormField, FormNode, FormServiceType } from '@nimzo/shared';
+import type { FormDefinition, FormField, FormNode, FormServiceType } from './form-definition.ts';
 
 import {
   customSectionsKey,
@@ -43,6 +43,33 @@ export {
   serviceTypeKey,
 } from './form-visibility.ts';
 
+export function serviceTypeOptions(serviceType: FormServiceType) {
+  return [
+    ...serviceType.options.map(({ value, label }) => ({ value, label })),
+    ...(serviceType.allowCustom
+      ? [{ value: customServiceType, label: 'Otro: elegir las secciones' }]
+      : []),
+  ];
+}
+
+export function serviceTypeLabel(serviceType: FormServiceType, value: unknown) {
+  return serviceTypeOptions(serviceType).find((option) => option.value === value)?.label ?? null;
+}
+
+export function serviceTypeText(
+  serviceType: FormServiceType,
+  sections: { id: string; title: string }[],
+  values: FormValues,
+) {
+  if (values[serviceTypeKey] !== customServiceType || !serviceType.allowCustom) {
+    return serviceTypeLabel(serviceType, values[serviceTypeKey]);
+  }
+  const chosen = values[customSectionsKey];
+  const ids = new Set(Array.isArray(chosen) ? chosen : []);
+  const titles = sections.filter((section) => ids.has(section.id)).map((section) => section.title);
+  return titles.length > 0 ? `Otro: ${titles.join(', ')}` : 'Otro';
+}
+
 export function sameAnswers(a: unknown, b: unknown): boolean {
   if (isEmptyValue(a) && isEmptyValue(b)) return true;
   if (Array.isArray(a) && Array.isArray(b)) {
@@ -59,7 +86,7 @@ export function sameAnswers(a: unknown, b: unknown): boolean {
   return a === b;
 }
 
-function rowsOf(value: unknown): FormValues[] {
+export function rowsOf(value: unknown): FormValues[] {
   return Array.isArray(value) ? (value as FormValues[]) : [];
 }
 
@@ -273,7 +300,7 @@ export function chunkNodes(nodes: FormNode[]): Chunk[] {
   return chunks;
 }
 
-function fieldsOf(nodes: FormNode[]): FormField[] {
+export function fieldsOf(nodes: FormNode[]): FormField[] {
   return nodes.flatMap((node) => {
     if (node.type === 'group') return fieldsOf(node.children);
     return isField(node) ? [node] : [];
@@ -397,7 +424,7 @@ function tokenize(expression: string): Token[] | undefined {
     if (!match) return undefined;
     if (match[1]) tokens.push({ kind: 'number', value: Number(match[1]) });
     else if (match[2]) tokens.push({ kind: 'name', value: match[2] });
-    else tokens.push({ kind: 'op', value: match[3] });
+    else if (match[3]) tokens.push({ kind: 'op', value: match[3] });
     index = pattern.lastIndex;
   }
   return tokens;

@@ -1,8 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { formTitle, observationFields } from '@nimzo/shared';
+import { formDefinitionFor, formTitle, observationFields } from '@nimzo/shared';
 import { Icon } from '@/components/icon';
-import { getDefinition } from '@/forms/definitions';
 import { ObservationPreviewDialog, severityMarks } from '@/forms/observation-preview-dialog';
 import {
   type HistoryEntry,
@@ -36,7 +35,7 @@ export function useObservationHistory(
             observationHistory(
               readBranchReports(technicianId, branchId),
               reportId,
-              getDefinition,
+              formDefinitionFor,
               historyTitles(forms, formTitle),
             ),
           )

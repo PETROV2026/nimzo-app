@@ -4,8 +4,7 @@ import type { ClientDetails } from '@/clients/clients-db';
 import { db } from '@/db/database';
 import { demoAnswers } from '@/dev/demo-answers';
 import { demoSignaturePng } from '@/dev/demo-signature';
-import { definitionCodes, getDefinition } from '@/forms/definitions';
-import { visibleValues } from '@/forms/form-values';
+import { formDefinitionCodes, formDefinitionFor, visibleValues } from '@nimzo/shared';
 import { saveSignaturePng } from '@/forms/signature-files';
 import { deletePhoto } from '@/lib/save-photo';
 import { buildSnapshot, photoFiles } from '@/reports/report-rules';
@@ -69,8 +68,8 @@ export function createDemoReports(technicianId: string) {
   const snapshot = JSON.stringify(buildSnapshot(demoClient, demoBranch, null));
   const png = demoSignaturePng();
   let created = 0;
-  for (const code of definitionCodes) {
-    const definition = getDefinition(code);
+  for (const code of formDefinitionCodes) {
+    const definition = formDefinitionFor(code);
     if (!definition) continue;
     const time = new Date(Date.now() - created * 60_000).toISOString();
     db.runSync(

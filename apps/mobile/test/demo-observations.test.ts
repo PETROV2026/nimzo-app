@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { formDefinitionSchema } from '../../../packages/shared/src/form-definition.ts';
 import { demoAnswers } from '../src/dev/demo-answers.ts';
 import { withDemoQuestionObservations } from '../src/dev/demo-observation-answers.ts';
-import { visibleValues } from '../src/forms/form-values.ts';
+import { visibleValues } from '../../../packages/shared/src/form-values.ts';
 
 const formsDir = path.resolve(import.meta.dirname, '../../../packages/shared/formatos');
 
