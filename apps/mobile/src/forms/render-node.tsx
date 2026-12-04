@@ -301,6 +301,7 @@ function FieldNode({
     apply(value);
     const rows = getValues(questionObservationsKey);
     if (!Array.isArray(rows)) return;
+    clearErrors(questionObservationsKey);
     setValue(
       questionObservationsKey,
       rows.filter((entry) => (entry as FormValues | null)?.question !== key),

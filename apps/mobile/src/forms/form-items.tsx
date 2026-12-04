@@ -372,7 +372,9 @@ export function ItemsNode({ definition }: { definition: FormDefinition }) {
     const values = getValues();
     const kept = withoutOrphans(definition, values);
     const rows = values[node.id];
-    if (Array.isArray(rows) && kept.length !== rows.length) setValue(node.id, kept);
+    if (!Array.isArray(rows) || kept.length === rows.length) return;
+    clearErrors(node.id);
+    setValue(node.id, kept);
   }
 
   function add() {
