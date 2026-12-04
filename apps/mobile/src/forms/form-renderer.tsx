@@ -298,7 +298,8 @@ function Pager({ index, total, previous, next, onSelect }: PagerProps) {
             <Button
               icon="chevron-forward"
               iconPosition="end"
-              label={`Siguiente: ${next.title}`}
+              label={`Siguiente`}
+              //label={`Siguiente: ${next.title}`}
               onPress={() => onSelect(next.id)}
             />
           </View>
