@@ -48,9 +48,9 @@ export function RecordFilter<T extends BaseRecord>({
   });
 
   const current =
-    selected && selected.id === value
+    selected && String(selected.id) === value
       ? selected
-      : (autocompleteProps.options.find((option) => option.id === value) ?? null);
+      : (autocompleteProps.options.find((option) => String(option.id) === value) ?? null);
 
   return (
     <Autocomplete

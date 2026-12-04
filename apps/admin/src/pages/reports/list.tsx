@@ -183,7 +183,7 @@ export function ReportList() {
             onChange={setClientId}
             technicianId={technicianId}
           />
-          <ServiceFormFilter value={formId} onChange={setFormId} />
+          <ServiceFormFilter value={formId || undefined} onChange={(id) => setFormId(id ?? '')} />
           <TextField
             type="date"
             label="Enviado desde"
