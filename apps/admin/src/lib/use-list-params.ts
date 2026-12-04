@@ -94,16 +94,27 @@ export function useSearchParam(): [string, (value: string) => void] {
   return useDraftParam('q');
 }
 
-export function useDigitsParam(key: string, maxLength: number): [string, (value: string) => void] {
-  const [draft, setDraft] = useDraftParam(key);
-  const setDigits = useCallback(
-    (value: string) => setDraft(value.replace(/\D/g, '').slice(0, maxLength)),
-    [maxLength, setDraft],
-  );
-  return [draft.replace(/\D/g, '').slice(0, maxLength), setDigits];
+export function useTextParam(key: string): [string, (value: string) => void] {
+  return useDraftParam(key);
 }
 
 export function useDateParam(key: string): [string, (value: string) => void] {
   const [draft, setDraft] = useDraftParam(key);
   return [isDate(draft) ? draft : '', setDraft];
+}
+
+export function useClearParams(keys: readonly string[]) {
+  const [, setParams] = useSearchParams();
+  return useCallback(
+    () =>
+      setParams(
+        () => {
+          const next = new URLSearchParams(window.location.search);
+          for (const key of keys) next.delete(key);
+          return next;
+        },
+        { replace: true },
+      ),
+    [keys, setParams],
+  );
 }
