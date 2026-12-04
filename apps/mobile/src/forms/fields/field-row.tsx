@@ -24,7 +24,7 @@ const inlineMinWidth = 700;
 
 export function FieldRow({ field, number, tone, error, control, children }: FieldRowProps) {
   const { width } = useWindowDimensions();
-  const indent = number ? 'pl-[52px]' : '';
+  const indent = number ? 'pl-[44px]' : '';
   const label = (
     <View className="flex-row gap-3">
       {number ? (

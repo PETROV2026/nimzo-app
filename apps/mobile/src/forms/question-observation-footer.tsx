@@ -85,7 +85,7 @@ type FooterProps = { name: string; questionKey: string; indent: boolean };
 export function QuestionObservationFooter({ name, questionKey, indent }: FooterProps) {
   const { enabled, open } = useQuestionObservations();
   const summary = useObservationsSummary(questionKey);
-  const padding = indent ? 'pl-[76px]' : 'pl-6';
+  const padding = indent ? 'pl-[68px]' : 'pl-6';
 
   if (summary.count === 0) {
     if (!enabled) return null;
