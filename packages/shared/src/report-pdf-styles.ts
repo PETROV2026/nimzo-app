@@ -80,6 +80,7 @@ tr.strong td { font-weight: 700; }
 .facts dt { font-size: 8.5pt; color: #555; }
 .facts dd { margin: 0; font-weight: 500; white-space: pre-wrap; }
 .fact.wide { grid-column: 1 / -1; }
+.fact { break-inside: avoid; }
 .observation { padding: 10px 0; border-bottom: 1px solid #e3e3e3; break-inside: avoid; }
 .observation-head { display: flex; gap: 8px; align-items: center; margin-bottom: 4px; }
 .photos { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0; }
@@ -100,8 +101,6 @@ figcaption { font-size: 8pt; color: #555; margin-top: 3px; }
 .ink { height: 80px; margin: 0 14px; border-bottom: 1px solid #1a1a1a; display: flex; align-items: center; justify-content: center; }
 .ink img { max-width: 100%; max-height: 72px; object-fit: contain; }
 .signature strong { display: block; padding: 6px 10px 0; text-align: center; }
-.sealed { display: flex; justify-content: space-between; gap: 16px; margin-top: 16px; padding: 10px 12px; background: #f5f5f5; border-radius: 6px; font-size: 9pt; color: #555; }
-.sealed strong { color: #1a1a1a; white-space: nowrap; }
 .card.service { grid-column: 1 / -1; }
 .card.service .facts { grid-template-columns: repeat(3, 1fr); }
 tbody th { font-size: 10pt; font-weight: 500; color: #1a1a1a; }

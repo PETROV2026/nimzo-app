@@ -59,7 +59,6 @@ export type ReportPdfInput = {
   folio: string;
   formName: string;
   formSubtitle: string | null;
-  sentAt: string;
   signedAt: string;
   snapshot: ReportPdfSnapshot;
   technician: { name: string; phone: string | null; email: string | null };
@@ -387,7 +386,7 @@ function coverHtml(input: ReportPdfInput, summary: ReportSummary, ctx: Context) 
 function signaturesHtml(input: ReportPdfInput) {
   const card = (role: string, name: string, src: string | null) =>
     `<div class="signature"><span class="role">${role}</span><div class="ink">${src ? `<img src="${e(src)}" alt="Firma de ${e(name)}">` : ''}</div><strong>${e(name)}</strong></div>`;
-  return `<section class="signatures"><h2 class="plain">Firmas</h2><p class="lead">Con su firma, el supervisor confirma que el técnico realizó el servicio descrito en este reporte.</p><div class="signature-grid">${card('Recibió · Supervisor del cliente', input.supervisorName, input.images.supervisorSignature)}${card('Realizó · Técnico', input.technician.name, input.images.technicianSignature)}</div><div class="sealed"><span>Firmado el ${e(stampFormat.format(new Date(input.signedAt)))} · Enviado el ${e(stampFormat.format(new Date(input.sentAt)))} · Después de enviarse no se puede modificar.</span><strong>Folio ${e(input.folio)}</strong></div></section>`;
+  return `<section class="signatures"><h2 class="plain">Firmas</h2><p class="lead">Con su firma, el supervisor confirma que el técnico realizó el servicio descrito en este reporte.</p><div class="signature-grid">${card('Recibió · Supervisor del cliente', input.supervisorName, input.images.supervisorSignature)}${card('Realizó · Técnico', input.technician.name, input.images.technicianSignature)}</div></section>`;
 }
 
 function pageCss(input: ReportPdfInput) {

@@ -78,6 +78,7 @@ test('shows the folio, the result and numbered sections', () => {
   assert.ok(html.includes('Sección 2'));
   assert.ok(html.includes('Cuarto de bombas limpio'));
   assert.ok(html.includes('Sofía Ficticio'));
+  assert.ok(!html.includes('Enviado el'));
 });
 
 test('hides fields that were hidden in the form', () => {

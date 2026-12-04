@@ -76,7 +76,6 @@ export async function printReport(report: ReportDetail, definition: FormDefiniti
     folio,
     formName: report.form?.name ?? report.form_code,
     formSubtitle: report.form?.subtitle ?? null,
-    sentAt: report.sent_at,
     signedAt: report.signed_at,
     snapshot,
     technician: {
