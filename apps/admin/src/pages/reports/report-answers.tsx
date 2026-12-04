@@ -13,6 +13,7 @@ import {
   formDefinitionFor,
   formSections,
   hiddenInNodes,
+  isEmptyValue,
   isField,
   itemSections,
   type Json,
@@ -111,6 +112,8 @@ function AnswerNode({ node, values }: { node: FormNode; values: FormValues }) {
   }
 }
 
+const alwaysShown = new Set(['observation', 'classification']);
+
 type ObservationsAnswersProps = {
   node: FormObservations;
   values: FormValues;
@@ -138,7 +141,12 @@ function ObservationsAnswers({ node, values, definition }: ObservationsAnswersPr
             {where}
           </Typography>
         )}
-        <NodeList nodes={node.children} values={row} />
+        <NodeList
+          nodes={node.children.filter(
+            (field) => alwaysShown.has(field.id) || !isEmptyValue(row[field.id]),
+          )}
+          values={row}
+        />
       </Box>
     );
   });
