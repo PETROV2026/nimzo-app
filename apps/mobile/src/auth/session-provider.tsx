@@ -51,7 +51,7 @@ const mobileRoles: readonly UserRole[] = ['technician'];
 const noAccessMessage =
   'Tu cuenta no tiene acceso a la app. Si eres administrador, entra desde el panel web.';
 const profileMissingMessage = 'No se pudo cargar tu perfil. Revisa tu conexión e intenta de nuevo.';
-const logoErrorMessage = 'No se pudo guardar el logo. Intenta de nuevo.';
+const logoErrorMessage = 'No fue posible guardar el logotipo. Inténtalo de nuevo.';
 
 const SessionContext = createContext<SessionContextValue | null>(null);
 

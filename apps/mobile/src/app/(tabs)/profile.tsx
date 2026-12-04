@@ -175,9 +175,12 @@ export default function ProfileScreen() {
       </View>
       <CompanyLogoCard
         path={profile?.logoPath ?? null}
+        name={name}
+        phone={profile?.phone ?? null}
+        online={online}
         canEdit={canEdit}
         onSave={saveLogo}
-        onSaved={(title) => showToast(title, 'Aparecerá en tus próximos reportes en PDF.')}
+        onSaved={(title) => showToast(title, 'Se mostrará en tus próximos reportes en PDF.')}
       />
       <View className="gap-5 rounded-2xl border border-border bg-background p-6">
         <SectionHeader
