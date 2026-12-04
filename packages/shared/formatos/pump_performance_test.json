@@ -4,11 +4,6 @@
   "serviceObservations": true,
   "report": [
     {
-      "id": "vta",
-      "type": "text",
-      "label": "VTA"
-    },
-    {
       "id": "execution_date",
       "type": "date",
       "label": "Fecha de ejecución",
