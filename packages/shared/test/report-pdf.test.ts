@@ -56,7 +56,6 @@ const input: ReportPdfInput = {
   folio: '000091',
   formName: 'Bomba diésel',
   formSubtitle: 'Mensual',
-  sentAt: '2026-11-14T19:52:00.000Z',
   signedAt: '2026-11-14T19:36:00.000Z',
   snapshot: { client: { name: 'Cliente Demo' }, branch: { name: 'Sucursal Sur' }, system: null },
   technician: { name: 'Carlos Demo', phone: '81 0000 0000', email: null },
