@@ -49,3 +49,10 @@ test('reports are laid out in rows of the given number of columns', () => {
   assert.deepEqual(reportRows(['a', 'b'], 1), [['a'], ['b']]);
   assert.deepEqual(reportRows([], 2), []);
 });
+
+test('a pending report the server rejected asks for attention', () => {
+  assert.deepEqual(
+    reportCardStatus({ status: 'pending', hasTarget: true, missing: 0, signed, rejected: true }),
+    { tone: 'todo', label: 'Rechazado por el servidor' },
+  );
+});

@@ -3,6 +3,7 @@ import { randomUUID } from 'expo-crypto';
 import { Directory, File, Paths } from 'expo-file-system';
 import { cachedProfileSignature } from '@/lib/profile-signature';
 import { supabase } from '@/lib/supabase';
+import { uploadTimeoutMs, withTimeout } from '@/lib/sync-errors';
 
 function newSignatureFile() {
   const directory = new Directory(Paths.document, 'signatures');
@@ -29,13 +30,18 @@ type ReportSignatures = {
   technicianSignature: string;
 };
 
-async function uploadReportFile(path: string, uri: string) {
+export async function uploadReportFile(path: string, uri: string) {
   const bucket = supabase.storage.from(reportFilesBucket);
-  const { error } = await bucket.upload(path, await new File(uri).bytes(), {
-    contentType: 'image/png',
-  });
+  const bytes = await new File(uri).bytes();
+  const { error } = await withTimeout(
+    () =>
+      bucket.upload(path, bytes, {
+        contentType: uri.endsWith('.png') ? 'image/png' : 'image/jpeg',
+      }),
+    uploadTimeoutMs,
+  );
   if (!error) return;
-  const { data: alreadyUploaded } = await bucket.exists(path);
+  const { data: alreadyUploaded } = await withTimeout(() => bucket.exists(path));
   if (!alreadyUploaded) throw error;
 }
 

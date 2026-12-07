@@ -8,8 +8,9 @@ import { systemsTable } from '@/clients/systems-db';
 import type { SyncedMeta } from '@/db/synced-table';
 import { reportError } from '@/lib/monitoring';
 import { supabase } from '@/lib/supabase';
-import { SyncTimeoutError, syncErrorToReport } from '@/lib/sync-errors';
+import { isRejection, syncErrorToReport, withTimeout } from '@/lib/sync-errors';
 import { useOnline } from '@/lib/use-online';
+import type { ReportTarget } from '@/reports/report-rules';
 
 export type UploadCounts = { clients: number; branches: number; systems: number };
 
@@ -90,7 +91,6 @@ const entries: SyncEntry[] = [
 
 const retryMs = 30_000;
 const pageSize = 1000;
-const requestTimeoutMs = 15_000;
 
 let status: ClientsSyncStatus = { state: 'idle', lastSyncedAt: null };
 const listeners = new Set<() => void>();
@@ -107,24 +107,6 @@ function subscribeStatus(listener: () => void) {
   return () => {
     listeners.delete(listener);
   };
-}
-
-function isRejection(error: PostgrestError) {
-  return /^2[23]/.test(error.code) || error.code === '42501' || error.code === 'P0001';
-}
-
-async function withTimeout<T>(request: (signal: AbortSignal) => PromiseLike<T>): Promise<T> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), requestTimeoutMs);
-  try {
-    const result = await request(controller.signal);
-    if (controller.signal.aborted) {
-      throw new SyncTimeoutError(requestTimeoutMs);
-    }
-    return result;
-  } finally {
-    clearTimeout(timer);
-  }
 }
 
 async function upload({ local, upsert }: SyncEntry, technicianId: string) {
@@ -204,6 +186,16 @@ export function syncClients(technicianId: string): Promise<void> {
 export function retryRejected(technicianId: string) {
   for (const { local } of entries) local.clearRejected(technicianId);
   return syncClients(technicianId);
+}
+
+export function targetSyncState({ clientId, branchId, systemId }: ReportTarget) {
+  const states = [
+    clientsTable.syncState(clientId),
+    branchesTable.syncState(branchId),
+    systemId ? systemsTable.syncState(systemId) : 'synced',
+  ];
+  if (states.includes('rejected')) return 'rejected';
+  return states.every((state) => state === 'synced') ? 'synced' : 'pending';
 }
 
 export function useClientsSyncStatus() {

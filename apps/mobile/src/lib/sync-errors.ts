@@ -16,3 +16,29 @@ export function syncErrorToReport(error: unknown, label: string): Error | null {
   if (isServerError(error)) return new Error(`${label} failed: ${error.code} ${error.message}`);
   return null;
 }
+
+export function isRejection(error: { code: string }) {
+  return /^2[23]/.test(error.code) || error.code === '42501' || error.code === 'P0001';
+}
+
+const requestTimeoutMs = 15_000;
+export const uploadTimeoutMs = 60_000;
+
+export async function withTimeout<T>(
+  request: (signal: AbortSignal) => PromiseLike<T>,
+  timeoutMs = requestTimeoutMs,
+): Promise<T> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(new SyncTimeoutError(timeoutMs));
+    }, timeoutMs);
+  });
+  try {
+    return await Promise.race([request(controller.signal), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}

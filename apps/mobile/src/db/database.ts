@@ -124,6 +124,33 @@ const migrations = [
   );
   create index if not exists reports_technician_idx on reports (technician_id, status, updated_at);
   `,
+  `
+  create table reports_next (
+    id text primary key not null,
+    technician_id text not null,
+    client_id text not null,
+    branch_id text not null,
+    system_id text,
+    service_package_id text,
+    form_code text not null,
+    form_version integer not null,
+    status text not null default 'draft' check (status in ('draft', 'pending', 'sent')),
+    answers text not null default '{}',
+    snapshot text not null,
+    supervisor_name text,
+    supervisor_signature_uri text,
+    technician_signature_uri text,
+    started_at text not null,
+    updated_at text not null,
+    signed_at text,
+    folio integer,
+    send_error text
+  );
+  insert into reports_next select *, null, null from reports;
+  drop table reports;
+  alter table reports_next rename to reports;
+  create index reports_technician_idx on reports (technician_id, status, updated_at);
+  `,
 ];
 
 export const db = openDatabaseSync('nimzo.db');

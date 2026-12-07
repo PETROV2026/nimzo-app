@@ -100,6 +100,15 @@ export function createSyncedTable<T>(
     );
   }
 
+  function syncState(id: string) {
+    const row = db.getFirstSync<{ synced_at: string | null; sync_error: string | null }>(
+      `select synced_at, sync_error from ${table} where id = ?`,
+      id,
+    );
+    if (row?.sync_error) return 'rejected';
+    return row?.synced_at ? 'synced' : 'pending';
+  }
+
   function payload(row: SyncedRow) {
     return {
       id: row.id,
@@ -182,6 +191,7 @@ export function createSyncedTable<T>(
     update,
     setActive,
     pending,
+    syncState,
     payload,
     markSynced,
     markRejected,

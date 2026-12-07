@@ -1,12 +1,13 @@
 import {
+  formatFolio,
   formDefinitionFor,
   formTitle,
   type FormValues,
   hasAnswer,
   visibleValues,
 } from '@nimzo/shared';
-import { router, Stack, useLocalSearchParams, usePreventRemove } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { router, Stack, useLocalSearchParams, useNavigation, usePreventRemove } from 'expo-router';
+import { useMemo, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useSession } from '@/auth/session-provider';
 import { announce } from '@/components/announcement-toast';
@@ -15,6 +16,7 @@ import { ConfirmDialog } from '@/components/confirm-dialog';
 import { EmptyState } from '@/components/empty-state';
 import { Icon } from '@/components/icon';
 import { Notice } from '@/components/notice';
+import { LoadingOverlay } from '@/components/loading-overlay';
 import {
   EditServiceButton,
   ServicePicker,
@@ -25,6 +27,7 @@ import {
 import { FormRenderer } from '@/forms/form-renderer';
 import { ObservationHistoryList, useObservationHistory } from '@/forms/observation-history-panel';
 import { SignaturesBlock, validateSignatures } from '@/forms/signatures-block';
+import { useOnline } from '@/lib/use-online';
 import { isFullySigned } from '@/reports/report-rules';
 import { useOpenForm } from '@/reports/photo-cleanup';
 import {
@@ -34,6 +37,7 @@ import {
   reopen,
   saveAnswers,
 } from '@/reports/reports-db';
+import { sendReport, type SendResult } from '@/reports/send-report';
 import { useReportDraft } from '@/reports/use-report-draft';
 import type { ServiceSelection } from '@/service-forms/new-service';
 import { useServiceForms } from '@/service-forms/service-forms-db';
@@ -69,11 +73,54 @@ function LockedNotice({ message, actionLabel, onAction }: LockedNoticeProps) {
   );
 }
 
+const sendMessages: Record<Exclude<SendResult['status'], 'sent'>, [string, string]> = {
+  rejected: ['El servidor rechazó el reporte', 'Ábrelo en Pendientes para ver la causa.'],
+  unsynced: [
+    'No se pudo sincronizar el cliente',
+    'Revisa el cliente, la sucursal o el sistema de este reporte en Clientes.',
+  ],
+  demo: ['Reporte de prueba', 'Los reportes de prueba no se envían.'],
+  retry: ['No se pudo enviar', 'El reporte se queda en Pendientes. Vuelve a intentarlo.'],
+};
+
+function useReportSender() {
+  const online = useOnline();
+  const navigation = useNavigation();
+  const busy = useRef(false);
+  const [sending, setSending] = useState(false);
+
+  async function send(report: LocalReport) {
+    if (busy.current) return;
+    busy.current = true;
+    if (online) {
+      setSending(true);
+      const result = await sendReport(report).finally(() => setSending(false));
+      if (result.status === 'sent') {
+        announce(`Reporte enviado, folio ${formatFolio(result.folio)}`);
+      } else {
+        announce(...sendMessages[result.status]);
+      }
+    } else {
+      announce('Sin conexión', 'El reporte se queda en Pendientes hasta que haya internet.');
+    }
+    if (navigation.isFocused()) router.back();
+    else busy.current = false;
+  }
+
+  return {
+    send,
+    busy,
+    overlay: <LoadingOverlay visible={sending} message="Enviando reporte…" />,
+  };
+}
+
 function FinishedReport({ report, onReopen }: { report: LocalReport; onReopen: () => void }) {
   const session = useSession();
   const technicianId = session.status === 'signed-in' ? session.session.user.id : '';
   const definition = formDefinitionFor(report.formCode);
   const [confirming, setConfirming] = useState(false);
+  const sender = useReportSender();
+
   const target = {
     clientId: report.clientId,
     branchId: report.branchId,
@@ -97,11 +144,30 @@ function FinishedReport({ report, onReopen }: { report: LocalReport; onReopen: (
         defaultValues={report.answers}
         readOnly
         header={
-          <LockedNotice
-            message="Este reporte ya está terminado. Para cambiarlo, reábrelo."
-            actionLabel="Reabrir"
-            onAction={() => setConfirming(true)}
-          />
+          report.status === 'sent' ? (
+            <Notice
+              message={`Este reporte ya se envió con el folio ${formatFolio(report.folio ?? 0)}.`}
+            />
+          ) : (
+            <View className="gap-4">
+              <LockedNotice
+                message={
+                  report.sendError
+                    ? `El servidor rechazó este reporte. ${report.sendError} Reábrelo para corregirlo.`
+                    : 'Este reporte ya está terminado. Para cambiarlo, reábrelo.'
+                }
+                actionLabel="Reabrir"
+                onAction={() => setConfirming(true)}
+              />
+              {report.sendError ? null : (
+                <Button
+                  icon="send-outline"
+                  label="Enviar"
+                  onPress={() => void sender.send(report)}
+                />
+              )}
+            </View>
+          )
         }
         lead={{
           title: 'Cliente y sucursal',
@@ -116,6 +182,7 @@ function FinishedReport({ report, onReopen }: { report: LocalReport; onReopen: (
           children: <SignaturesBlock value={report.signatures} />,
         }}
       />
+      {sender.overlay}
       {confirming ? (
         <ConfirmDialog
           title="¿Reabrir el reporte?"
@@ -140,15 +207,15 @@ export default function FillFormScreen() {
   const [initial, setInitial] = useState(() => (params.report ? readReport(params.report) : null));
   const title = form ? formTitle(form) : 'Formato';
 
-  if (initial?.status === 'pending') {
+  if (initial && initial.status !== 'draft') {
     return (
       <>
         <Stack.Screen options={{ title }} />
         <FinishedReport
           report={initial}
           onReopen={() => {
-            reopen(initial.id);
-            setInitial(readReport(initial.id));
+            const id = reopen(initial.id);
+            if (id) setInitial(readReport(id));
           }}
         />
       </>
@@ -177,6 +244,7 @@ function ReportForm({ params, initial }: { params: ServiceParams; initial: Local
   const [signatureErrors, setSignatureErrors] = useState(false);
   const [drawing, setDrawing] = useState(false);
   const [unlocking, setUnlocking] = useState(false);
+  const sender = useReportSender();
   const targetComplete = useServiceTargetComplete(technicianId, target);
   const complete = targetComplete && !editing;
   const draft = useReportDraft({
@@ -216,15 +284,15 @@ function ReportForm({ params, initial }: { params: ServiceParams; initial: Local
   }
 
   function finish(values: FormValues) {
-    if (!definition || !draft.reportId) return;
+    if (!definition || !draft.reportId || sender.busy.current) return;
     draft.flush();
     saveAnswers(draft.reportId, visibleValues(definition, values));
     if (!markPending(draft.reportId)) {
       setSignatureErrors(true);
       return;
     }
-    announce('Reporte terminado', 'Lo encuentras en Pendientes, listo para enviar.');
-    router.back();
+    const report = readReport(draft.reportId);
+    if (report) void sender.send(report);
   }
 
   const signatures = draft.signatures;
@@ -314,6 +382,7 @@ function ReportForm({ params, initial }: { params: ServiceParams; initial: Local
           description="Actualiza la app para poder llenarlo."
         />
       )}
+      {sender.overlay}
       {unlocking ? (
         <ConfirmDialog
           title="¿Cambiar el reporte firmado?"

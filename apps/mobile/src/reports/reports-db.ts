@@ -1,3 +1,4 @@
+import type { ReportStatus } from '@nimzo/shared';
 import { useSyncExternalStore } from 'react';
 import { randomUUID } from 'expo-crypto';
 import type { LocalBranch } from '@/clients/branches-db';
@@ -28,13 +29,15 @@ export type LocalReport = {
   servicePackageId: string | null;
   formCode: string;
   formVersion: number;
-  status: LocalReportStatus;
+  status: ReportStatus;
   answers: Record<string, unknown>;
   snapshot: ReportSnapshot | null;
   signatures: SignaturesValue;
   startedAt: string;
   updatedAt: string;
   signedAt: string | null;
+  folio: number | null;
+  sendError: string | null;
 };
 
 type ReportRow = {
@@ -46,7 +49,7 @@ type ReportRow = {
   service_package_id: string | null;
   form_code: string;
   form_version: number;
-  status: LocalReportStatus;
+  status: ReportStatus;
   answers: string;
   snapshot: string;
   supervisor_name: string | null;
@@ -55,6 +58,8 @@ type ReportRow = {
   started_at: string;
   updated_at: string;
   signed_at: string | null;
+  folio: number | null;
+  send_error: string | null;
 };
 
 type NewReport = {
@@ -87,6 +92,8 @@ function fromRow(row: ReportRow): LocalReport {
     startedAt: row.started_at,
     updatedAt: row.updated_at,
     signedAt: row.signed_at,
+    folio: row.folio,
+    sendError: row.send_error,
   };
 }
 
@@ -151,6 +158,11 @@ export function readBranchReports(technicianId: string, branchId: string) {
 
 function now() {
   return new Date().toISOString();
+}
+
+function deleteReportFiles(report: LocalReport) {
+  for (const uri of unusedSignatureFiles(report.signatures, null)) deletePhoto(uri);
+  for (const uri of photoFiles(report.answers)) deletePhoto(uri);
 }
 
 export function createReport({ technicianId, form, client, branch, system, packageId }: NewReport) {
@@ -250,27 +262,54 @@ export function markPending(id: string) {
 
 export function reopen(id: string) {
   const before = readReport(id);
+  const newId = randomUUID();
   const result = db.runSync(
-    `update reports set status = 'draft', supervisor_signature_uri = null,
-       technician_signature_uri = null, signed_at = null, updated_at = ?
+    `update reports set id = ?, status = 'draft', supervisor_signature_uri = null,
+       technician_signature_uri = null, signed_at = null, send_error = null, updated_at = ?
      where id = ? and status = 'pending'`,
+    newId,
     now(),
     id,
   );
-  if (result.changes === 0) return false;
+  if (result.changes === 0) return null;
   if (before) for (const uri of unusedSignatureFiles(before.signatures, null)) deletePhoto(uri);
   notifyReports();
-  return true;
+  return newId;
 }
 
 export function deleteDraft(id: string) {
   const before = readReport(id);
   const result = db.runSync("delete from reports where id = ? and status = 'draft'", id);
   if (result.changes === 0) return false;
-  if (before) {
-    for (const uri of unusedSignatureFiles(before.signatures, null)) deletePhoto(uri);
-    for (const uri of photoFiles(before.answers)) deletePhoto(uri);
-  }
+  if (before) deleteReportFiles(before);
+  notifyReports();
+  return true;
+}
+
+export function markSent(id: string, folio: number) {
+  const before = readReport(id);
+  const result = db.runSync(
+    `update reports set status = 'sent', folio = ?, send_error = null,
+       supervisor_signature_uri = null, technician_signature_uri = null, updated_at = ?
+     where id = ? and status = 'pending'`,
+    folio,
+    now(),
+    id,
+  );
+  if (result.changes === 0) return false;
+  if (before) deleteReportFiles(before);
+  notifyReports();
+  return true;
+}
+
+export function markRejected(id: string, cause: string) {
+  const result = db.runSync(
+    "update reports set send_error = ?, updated_at = ? where id = ? and status = 'pending'",
+    cause,
+    now(),
+    id,
+  );
+  if (result.changes === 0) return false;
   notifyReports();
   return true;
 }

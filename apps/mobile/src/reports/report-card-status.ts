@@ -1,14 +1,15 @@
-import type { LocalReportStatus } from './report-rules.ts';
+import type { ReportStatus } from '@nimzo/shared';
 
 export type ReportCardTone = 'todo' | 'ready';
 
 export type ReportCardStatus = { tone: ReportCardTone; label: string };
 
 type StatusInput = {
-  status: LocalReportStatus;
+  status: ReportStatus;
   hasTarget: boolean;
   missing: number;
   signed: boolean;
+  rejected?: boolean;
 };
 
 export function reportCardStatus({
@@ -16,8 +17,13 @@ export function reportCardStatus({
   hasTarget,
   missing,
   signed,
+  rejected,
 }: StatusInput): ReportCardStatus {
-  if (status === 'pending') return { tone: 'ready', label: 'Listo para enviar' };
+  if (status === 'pending') {
+    return rejected
+      ? { tone: 'todo', label: 'Rechazado por el servidor' }
+      : { tone: 'ready', label: 'Listo para enviar' };
+  }
   if (!hasTarget) return { tone: 'todo', label: 'Falta elegir cliente y sucursal' };
   if (missing > 0) {
     return { tone: 'todo', label: missing === 1 ? 'Falta 1 campo' : `Faltan ${missing} campos` };

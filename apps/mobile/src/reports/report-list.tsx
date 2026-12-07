@@ -56,6 +56,7 @@ function useCardStatus(report: LocalReport) {
       hasTarget: report.snapshot !== null,
       missing: definition ? missingRequired(definition, report.answers).length : 0,
       signed: isFullySigned(report.signatures),
+      rejected: report.sendError !== null,
     });
   }, [report]);
 }
