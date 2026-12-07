@@ -85,10 +85,8 @@ export default function ClientsScreen() {
 
   if (!technicianId) return null;
 
-  const searching = search.trim() !== '';
   const columns = columnsFor(gridWidth);
   const cardWidth = Math.floor((gridWidth - gap * (columns - 1)) / columns);
-  const activeCount = allClients.filter((client) => client.isActive).length;
 
   function handleSave(details: ClientDetails) {
     if (form?.mode === 'edit') {
@@ -201,13 +199,6 @@ export default function ClientsScreen() {
       />
     ) : (
       <View className="flex-1">
-        <View className="px-4 pb-3 pt-4">
-          <Text accessibilityLiveRegion="polite" className="px-1 font-sans text-base text-muted">
-            {searching
-              ? `${clients.length} de ${allClients.length} clientes`
-              : `${activeCount} ${activeCount === 1 ? 'cliente activo' : 'clientes activos'}`}
-          </Text>
-        </View>
         <FlatList
           data={gridWidth > 0 ? clientRows(clients, columns) : []}
           keyExtractor={(item) => item.key}
