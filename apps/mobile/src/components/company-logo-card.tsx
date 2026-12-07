@@ -14,7 +14,8 @@ import { colors } from '@/theme';
 
 type SignedLogo = { path: string; url: string | null } | null;
 
-const logoSize = { width: 160, height: 60 };
+const plateHeight = 176;
+const logoFrame = { width: '100%', maxWidth: 360, height: 120 } as const;
 
 function useLogoUrl(path: string | null) {
   const [signed, setSigned] = useState<SignedLogo>(null);
@@ -39,19 +40,18 @@ function useLogoUrl(path: string | null) {
   };
 }
 
-function LogoImage({ uri }: { uri: string }) {
+function Plate({ children }: { children: ReactNode }) {
   return (
-    <Image
-      source={uri}
-      contentFit="contain"
-      contentPosition="left"
-      style={logoSize}
-      accessibilityLabel="Logotipo de tu empresa"
-    />
+    <View
+      style={{ height: plateHeight }}
+      className="items-center justify-center rounded-xl border border-border bg-background px-6"
+    >
+      {children}
+    </View>
   );
 }
 
-function EmptySlot({ disabled, onPress }: { disabled: boolean; onPress: () => void }) {
+function EmptyPlate({ disabled, onPress }: { disabled: boolean; onPress: () => void }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -59,60 +59,12 @@ function EmptySlot({ disabled, onPress }: { disabled: boolean; onPress: () => vo
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={{ width: logoSize.width }}
-      className={`min-h-16 flex-row items-center justify-center gap-2 rounded-xl border-2 border-dashed border-primary bg-primary/5 px-3 active:bg-primary/15 ${disabled ? 'opacity-50' : ''}`}
+      style={{ height: plateHeight }}
+      className={`items-center justify-center gap-2 rounded-xl border-2 border-dashed border-primary bg-primary/5 active:bg-primary/15 ${disabled ? 'opacity-50' : ''}`}
     >
-      <Icon name="add" size={22} color={colors['primary-strong']} />
-      <Text className="font-sans-semibold text-base text-primary-strong">Logotipo</Text>
+      <Icon name="image-outline" size={36} color={colors['primary-strong']} />
+      <Text className="font-sans-semibold text-lg text-primary-strong">Cargar logotipo</Text>
     </Pressable>
-  );
-}
-
-function Letterhead({
-  logo,
-  name,
-  phone,
-}: {
-  logo: ReactNode;
-  name: string;
-  phone: string | null;
-}) {
-  return (
-    <View className="mx-4 flex-row flex-wrap items-center gap-x-5 gap-y-3 border-b border-foreground py-4">
-      <View style={{ minHeight: logoSize.height }} className="justify-center">
-        {logo}
-      </View>
-      <View className="min-w-32 flex-1">
-        <Text numberOfLines={1} className="font-sans-semibold text-base text-foreground">
-          {name}
-        </Text>
-        {phone ? <Text className="font-sans text-sm text-muted">{phone}</Text> : null}
-      </View>
-      <View className="items-end">
-        <Text className="font-sans text-sm text-muted">Reporte de servicio</Text>
-        <Text className="font-sans-bold text-base text-foreground">Folio 000123</Text>
-      </View>
-    </View>
-  );
-}
-
-function ReportPreview({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <View
-      accessible
-      accessibilityLabel={label}
-      className="overflow-hidden rounded-xl border border-border bg-background"
-    >
-      <View className="border-b border-border bg-surface px-4 py-2.5">
-        <Text className="font-sans text-sm text-muted">{label}</Text>
-      </View>
-      {children}
-      <View className="gap-2 px-4 pb-5 pt-4" importantForAccessibility="no-hide-descendants">
-        <View className="h-3.5 w-3/5 rounded bg-border" />
-        <View className="h-2 w-5/6 rounded bg-surface" />
-        <View className="h-2 w-2/3 rounded bg-surface" />
-      </View>
-    </View>
   );
 }
 
@@ -133,23 +85,13 @@ function RemoveAction({ disabled, onPress }: { disabled: boolean; onPress: () =>
 
 type CompanyLogoCardProps = {
   path: string | null;
-  name: string;
-  phone: string | null;
   online: boolean;
   canEdit: boolean;
   onSave: (logo: LogoFile | null) => Promise<string | null>;
   onSaved: (title: string) => void;
 };
 
-export function CompanyLogoCard({
-  path,
-  name,
-  phone,
-  online,
-  canEdit,
-  onSave,
-  onSaved,
-}: CompanyLogoCardProps) {
+export function CompanyLogoCard({ path, online, canEdit, onSave, onSaved }: CompanyLogoCardProps) {
   const { loading, url } = useLogoUrl(path);
   const [pending, setPending] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -197,31 +139,38 @@ export function CompanyLogoCard({
 
   const offline = Boolean(path) && !online && !url && !loading;
   const shown = pending ?? url;
-  const logo = shown ? (
-    <View>
-      <LogoImage uri={shown} />
+  const preview = shown ? (
+    <Plate>
+      <Image
+        source={shown}
+        contentFit="contain"
+        style={logoFrame}
+        accessibilityLabel="Logotipo de tu empresa"
+      />
       {pending ? (
         <View
           accessibilityRole="progressbar"
           accessibilityLabel="Guardando tu logotipo"
-          className="absolute -inset-1 flex-row items-center justify-center gap-2 rounded-lg bg-background/80"
+          className="absolute inset-0 flex-row items-center justify-center gap-2 rounded-xl bg-background/80"
         >
           <ActivityIndicator color={colors['primary-strong']} />
-          <Text className="font-sans-semibold text-sm text-primary-strong">Guardando…</Text>
+          <Text className="font-sans-semibold text-base text-primary-strong">Guardando…</Text>
         </View>
       ) : null}
-    </View>
+    </Plate>
   ) : loading || (busy && !path) ? (
-    <View style={logoSize} className="items-start justify-center">
-      <ActivityIndicator color={colors.muted} />
-    </View>
+    <Plate>
+      <ActivityIndicator color={colors.muted} accessibilityLabel="Cargando tu logotipo" />
+    </Plate>
   ) : offline ? (
-    <View style={logoSize} className="flex-row items-center gap-2">
-      <Icon name="cloud-offline-outline" size={22} color={colors.muted} />
-      <Text className="font-sans text-sm text-muted">Sin conexión</Text>
-    </View>
+    <Plate>
+      <View className="flex-row items-center gap-2">
+        <Icon name="cloud-offline-outline" size={24} color={colors.muted} />
+        <Text className="font-sans text-base text-muted">Sin conexión</Text>
+      </View>
+    </Plate>
   ) : (
-    <EmptySlot disabled={!canEdit || busy} onPress={pick} />
+    <EmptyPlate disabled={!canEdit || busy} onPress={pick} />
   );
 
   return (
@@ -249,11 +198,7 @@ export function CompanyLogoCard({
           )
         }
       />
-      <ReportPreview
-        label={path || pending ? 'Vista previa en tus reportes' : 'Vista previa en tus reportes'}
-      >
-        <Letterhead logo={logo} name={name} phone={phone} />
-      </ReportPreview>
+      {preview}
       {problem ? (
         <View className="flex-row items-start gap-2">
           <Icon name="alert-circle-outline" size={22} color={colors.destructive} />
