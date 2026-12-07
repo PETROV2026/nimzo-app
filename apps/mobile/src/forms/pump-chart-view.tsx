@@ -12,11 +12,11 @@ import {
   type PumpChartData,
   pumpChartData,
   pumpChartSeries,
-  pumpRunColumns,
   pumpVerdictText,
   type RunResult,
 } from '@nimzo/shared';
 import { NoteNode } from '@/forms/render-node';
+import { type PumpResultKey, pumpResultColumns } from '@/forms/pump-results-layout';
 import { landscapeFrame } from '@/lib/landscape-frame';
 import { colors } from '@/theme';
 
@@ -53,55 +53,66 @@ function LegendLine({ color, dashed }: { color: string; dashed?: boolean }) {
   );
 }
 
+function ResultCell({ run, column }: { run: RunResult; column: PumpResultKey }) {
+  switch (column) {
+    case 'label':
+      return <Text className="font-sans-semibold text-base text-foreground">{run.label}</Text>;
+    case 'flow':
+    case 'net':
+      return <Text className="font-sans text-base text-foreground">{format(run[column])}</Text>;
+    case 'adjustedFlow':
+    case 'adjusted':
+      return (
+        <Text className="font-sans-semibold text-base text-foreground">{format(run[column])}</Text>
+      );
+    case 'minimum':
+      return (
+        <Text className="font-sans-semibold text-base text-danger-strong">
+          {format(run.minimum)}
+        </Text>
+      );
+    case 'result':
+      return run.passed === undefined ? (
+        <Text className="font-sans text-sm text-muted">Sin datos de placa</Text>
+      ) : (
+        <View
+          className={`self-start rounded-full px-3 py-1 ${run.passed ? 'bg-success' : 'bg-danger-strong'}`}
+        >
+          <Text
+            className={`font-sans-semibold text-sm ${run.passed ? 'text-on-success' : 'text-on-danger'}`}
+          >
+            {run.passed ? 'Cumple' : 'No cumple'}
+          </Text>
+        </View>
+      );
+  }
+}
+
 function ResultsTable({ runs }: { runs: RunResult[] }) {
-  const columns = pumpRunColumns;
+  const [width, setWidth] = useState(0);
+  const columns = pumpResultColumns(width);
   return (
-    <View className="overflow-hidden rounded-xl border border-border">
+    <View
+      onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+      className="overflow-hidden rounded-xl border border-border"
+    >
       <View className="flex-row bg-surface">
         {columns.map((column) => (
           <Text
-            key={column}
-            className="flex-1 px-3 py-2 font-sans-semibold text-sm text-foreground"
+            key={column.key}
+            className="flex-1 px-3 py-3 font-sans-semibold text-sm text-foreground"
           >
-            {column}
+            {column.title}
           </Text>
         ))}
       </View>
       {runs.map((run) => (
-        <View key={run.id} className="flex-row items-center border-t border-border">
-          <Text className="flex-1 px-3 py-2 font-sans-medium text-sm text-foreground">
-            {run.label}
-          </Text>
-          <Text className="flex-1 px-3 py-2 font-sans text-sm text-foreground">
-            {format(run.flow)}
-          </Text>
-          <Text className="flex-1 px-3 py-2 font-sans-semibold text-sm text-foreground">
-            {format(run.adjustedFlow)}
-          </Text>
-          <Text className="flex-1 px-3 py-2 font-sans text-sm text-foreground">
-            {format(run.net)}
-          </Text>
-          <Text className="flex-1 px-3 py-2 font-sans-semibold text-sm text-foreground">
-            {format(run.adjusted)}
-          </Text>
-          <Text className="flex-1 px-3 py-2 font-sans-semibold text-sm text-danger-strong">
-            {format(run.minimum)}
-          </Text>
-          <View className="flex-1 px-3 py-2">
-            {run.passed === undefined ? (
-              <Text className="font-sans text-sm text-muted">Sin datos de placa</Text>
-            ) : (
-              <View
-                className={`self-start rounded-full px-2.5 py-0.5 ${run.passed ? 'bg-success' : 'bg-danger-strong'}`}
-              >
-                <Text
-                  className={`font-sans-semibold text-xs ${run.passed ? 'text-on-success' : 'text-on-danger'}`}
-                >
-                  {run.passed ? 'Cumple' : 'No cumple'}
-                </Text>
-              </View>
-            )}
-          </View>
+        <View key={run.id} className="min-h-14 flex-row items-center border-t border-border">
+          {columns.map((column) => (
+            <View key={column.key} className="flex-1 px-3 py-3">
+              <ResultCell run={run} column={column.key} />
+            </View>
+          ))}
         </View>
       ))}
     </View>

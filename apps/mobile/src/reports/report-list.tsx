@@ -1,14 +1,17 @@
-import { formTitle, matchesSearch } from '@nimzo/shared';
+import { formDefinitionFor, formTitle, matchesSearch, missingRequired } from '@nimzo/shared';
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { FlatList, Pressable, Text, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { FlatList, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { announce } from '@/components/announcement-toast';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { EmptyState } from '@/components/empty-state';
 import { HighlightedText } from '@/components/highlighted-text';
 import { Icon, type IconName } from '@/components/icon';
+import { FormIcon } from '@/components/service-forms/form-icon';
+import { type ReportCardStatus, reportCardStatus, reportRows } from '@/reports/report-card-status';
 import {
   canDeleteReport,
+  isFullySigned,
   type LocalReportStatus,
   type ReportSnapshot,
 } from '@/reports/report-rules';
@@ -45,54 +48,112 @@ function placeOf(snapshot: ReportSnapshot | null) {
     .join(', ');
 }
 
-type ReportRowProps = {
+function useCardStatus(report: LocalReport) {
+  return useMemo(() => {
+    const definition = report.status === 'draft' ? formDefinitionFor(report.formCode) : null;
+    return reportCardStatus({
+      status: report.status,
+      hasTarget: report.snapshot !== null,
+      missing: definition ? missingRequired(definition, report.answers).length : 0,
+      signed: isFullySigned(report.signatures),
+    });
+  }, [report]);
+}
+
+function StatusBadge({ status }: { status: ReportCardStatus }) {
+  const ready = status.tone === 'ready';
+  return (
+    <View
+      className={`flex-row items-center gap-1.5 self-start rounded-full px-3 py-1 ${ready ? 'bg-primary/10' : 'bg-accent/30'}`}
+    >
+      <Icon
+        name={ready ? 'checkmark-circle' : 'alert-circle-outline'}
+        size={18}
+        color={ready ? colors['primary-strong'] : colors['on-accent']}
+      />
+      <Text
+        className={`font-sans-semibold text-sm ${ready ? 'text-primary-strong' : 'text-on-accent'}`}
+      >
+        {status.label}
+      </Text>
+    </View>
+  );
+}
+
+type ReportCardProps = {
   report: LocalReport;
   form?: LocalServiceForm;
   search: string;
   onDelete: () => void;
 };
 
-function ReportRow({ report, form, search, onDelete }: ReportRowProps) {
+function ReportCard({ report, form, search, onDelete }: ReportCardProps) {
   const title = titleOf(form);
-  const place = placeOf(report.snapshot);
+  const status = useCardStatus(report);
+  const { snapshot } = report;
   return (
-    <View className="flex-row items-center gap-2 overflow-hidden rounded-2xl border border-border bg-background">
+    <View className="flex-1 flex-row items-center overflow-hidden rounded-2xl border border-border bg-background">
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={title}
+        accessibilityLabel={[title, snapshot?.client.name, snapshot?.branch.name, status.label]
+          .filter(Boolean)
+          .join(', ')}
         onPress={() =>
           router.push({
             pathname: '/forms/[code]',
             params: { code: report.formCode, report: report.id },
           })
         }
-        className="min-h-20 flex-1 flex-row items-center gap-4 p-4 active:bg-surface"
+        className="min-h-28 flex-1 flex-row items-center gap-4 py-4 pl-4 pr-2 active:bg-surface"
       >
-        <View className="flex-1 gap-1">
+        <FormIcon form={form} size={56} />
+        <View className="flex-1 gap-1.5">
+          {snapshot ? (
+            <View className="flex-row flex-wrap items-center gap-x-2">
+              <HighlightedText
+                text={snapshot.client.name}
+                term={search}
+                numberOfLines={1}
+                className="shrink font-sans-semibold text-base text-primary-strong"
+              />
+              <View className="h-4 w-px bg-border-strong" />
+              <HighlightedText
+                text={snapshot.branch.name}
+                term={search}
+                numberOfLines={1}
+                className="shrink font-sans text-base text-primary-strong"
+              />
+            </View>
+          ) : null}
           <HighlightedText
             text={title}
             term={search}
-            className="font-sans-bold text-lg text-foreground"
+            numberOfLines={2}
+            className="font-sans-bold text-lg leading-6 text-foreground"
           />
-          {place ? (
+          {snapshot?.system?.name ? (
             <HighlightedText
-              text={place}
+              text={`Sistema: ${snapshot.system.name}`}
               term={search}
-              className="font-sans text-base text-muted"
+              numberOfLines={1}
+              className="font-sans text-sm text-muted"
             />
           ) : null}
-          <Text className="font-sans text-sm text-muted">
-            Modificado el {dateTime.format(new Date(report.updatedAt))}
-          </Text>
+          <View className="mt-1 flex-row flex-wrap items-center gap-x-3 gap-y-1.5">
+            <StatusBadge status={status} />
+            <Text className="font-sans text-sm text-muted">
+              Modificado el {dateTime.format(new Date(report.updatedAt))}
+            </Text>
+          </View>
         </View>
-        <Icon name="arrow-forward" size={24} color={colors.foreground} />
+        <Icon name="chevron-forward" size={24} color={colors.muted} />
       </Pressable>
       {canDeleteReport(report.status) ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Eliminar ${title}`}
           onPress={onDelete}
-          className="mr-3 size-14 items-center justify-center rounded-lg active:bg-destructive/10"
+          className="mr-2 size-14 items-center justify-center rounded-lg active:bg-destructive/10"
         >
           <Icon name="trash-outline" size={24} color={colors.destructive} />
         </Pressable>
@@ -114,9 +175,12 @@ export function ReportList({
   const forms = useServiceForms();
   const byCode = new Map(forms.map((form) => [form.code, form]));
   const [deleting, setDeleting] = useState<LocalReport | null>(null);
+  const { width } = useWindowDimensions();
+  const columns = width >= 1000 ? 2 : 1;
   const shown = reports.filter((report) =>
     matchesSearch(`${titleOf(byCode.get(report.formCode))}\n${placeOf(report.snapshot)}`, search),
   );
+  const rows = reportRows(shown, columns);
 
   function remove(report: LocalReport) {
     setDeleting(null);
@@ -126,16 +190,22 @@ export function ReportList({
   return (
     <>
       <FlatList
-        data={shown}
-        keyExtractor={(report) => report.id}
+        data={rows}
+        keyExtractor={(row) => row.map((report) => report.id).join(':')}
         keyboardShouldPersistTaps="handled"
         renderItem={({ item }) => (
-          <ReportRow
-            report={item}
-            form={byCode.get(item.formCode)}
-            search={search}
-            onDelete={() => setDeleting(item)}
-          />
+          <View className="flex-row gap-3">
+            {item.map((report) => (
+              <ReportCard
+                key={report.id}
+                report={report}
+                form={byCode.get(report.formCode)}
+                search={search}
+                onDelete={() => setDeleting(report)}
+              />
+            ))}
+            {item.length < columns ? <View className="flex-1" /> : null}
+          </View>
         )}
         ListEmptyComponent={
           reports.length === 0 ? (
