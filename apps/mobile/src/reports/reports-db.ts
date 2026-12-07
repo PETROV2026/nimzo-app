@@ -11,7 +11,6 @@ import { deletePhoto } from '@/lib/save-photo';
 import {
   buildSnapshot,
   isFullySigned,
-  type LocalReportStatus,
   parseAnswers,
   parseSnapshot,
   photoFiles,
@@ -97,7 +96,7 @@ function fromRow(row: ReportRow): LocalReport {
   };
 }
 
-function statusStore(status: LocalReportStatus) {
+function statusStore(status: ReportStatus) {
   return createTableStore((technicianId) =>
     db
       .getAllSync<ReportRow>(
@@ -109,12 +108,13 @@ function statusStore(status: LocalReportStatus) {
   );
 }
 
-const stores: Record<LocalReportStatus, ReturnType<typeof statusStore>> = {
+const stores: Record<ReportStatus, ReturnType<typeof statusStore>> = {
   draft: statusStore('draft'),
   pending: statusStore('pending'),
+  sent: statusStore('sent'),
 };
 
-type StatusCount = { status: LocalReportStatus; count: number };
+type StatusCount = { status: ReportStatus; count: number };
 
 const countStore = createTableStore((technicianId) =>
   db.getAllSync<StatusCount>(
@@ -124,21 +124,19 @@ const countStore = createTableStore((technicianId) =>
 );
 
 export function notifyReports() {
-  stores.draft.notify();
-  stores.pending.notify();
+  for (const store of Object.values(stores)) store.notify();
   countStore.notify();
 }
 
-export function useReports(technicianId: string, status: LocalReportStatus) {
+export function useReports(technicianId: string, status: ReportStatus) {
   const store = stores[status];
   return useSyncExternalStore(store.subscribe, () => store.snapshot(technicianId));
 }
 
 export function useReportCounts(technicianId: string) {
   const rows = useSyncExternalStore(countStore.subscribe, () => countStore.snapshot(technicianId));
-  const count = (status: LocalReportStatus) =>
-    rows.find((row) => row.status === status)?.count ?? 0;
-  return { draft: count('draft'), pending: count('pending') };
+  const count = (status: ReportStatus) => rows.find((row) => row.status === status)?.count ?? 0;
+  return { draft: count('draft'), pending: count('pending'), sent: count('sent') };
 }
 
 export function readReport(id: string) {

@@ -19,6 +19,7 @@ export function reportCardStatus({
   signed,
   rejected,
 }: StatusInput): ReportCardStatus {
+  if (status === 'sent') return { tone: 'ready', label: 'Enviado' };
   if (status === 'pending') {
     return rejected
       ? { tone: 'todo', label: 'Rechazado por el servidor' }

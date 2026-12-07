@@ -56,3 +56,10 @@ test('a pending report the server rejected asks for attention', () => {
     { tone: 'todo', label: 'Rechazado por el servidor' },
   );
 });
+
+test('a sent report says it was sent', () => {
+  assert.deepEqual(
+    reportCardStatus({ status: 'sent', hasTarget: true, missing: 0, signed: false }),
+    { tone: 'ready', label: 'Enviado' },
+  );
+});
