@@ -1,17 +1,9 @@
 import { useState, type ReactNode } from 'react';
-import {
-  KeyboardAvoidingView,
-  Modal,
-  Pressable,
-  ScrollView,
-  Text,
-  useWindowDimensions,
-  View,
-} from 'react-native';
+import { Modal, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { Button } from '@/components/button';
 import { DialogHeader } from '@/components/dialog-header';
 import { Icon, type IconName } from '@/components/icon';
-import { useKeyboardVisible } from '@/lib/use-keyboard-visible';
+import { KeyboardSafeScroll } from '@/components/keyboard-safe-scroll';
 import { colors } from '@/theme';
 
 type SecondaryAction = {
@@ -66,7 +58,6 @@ export function FormDialog({
 }: FormDialogProps) {
   const { height } = useWindowDimensions();
   const compact = height < 800;
-  const keyboardVisible = useKeyboardVisible();
   const [discarding, setDiscarding] = useState<(() => void) | null>(null);
 
   function leave(then: () => void) {
@@ -80,20 +71,12 @@ export function FormDialog({
 
   return (
     <Modal transparent animationType="fade" onRequestClose={() => leave(onClose)}>
-      <KeyboardAvoidingView behavior="padding" className="flex-1 bg-foreground/40">
-        <ScrollView
-          className="flex-1"
-          contentContainerClassName={`grow items-center p-8 ${keyboardVisible ? 'justify-start' : 'justify-center'}`}
-          keyboardShouldPersistTaps="handled"
+      <View className="flex-1 bg-foreground/40">
+        <KeyboardSafeScroll
+          className="items-center px-8"
+          edge={32}
+          onBackdropPress={closeOnBackdrop ? () => leave(onClose) : undefined}
         >
-          {closeOnBackdrop ? (
-            <Pressable
-              accessible={false}
-              importantForAccessibility="no"
-              onPress={() => leave(onClose)}
-              className="absolute inset-0"
-            />
-          ) : null}
           <View
             className={`w-full rounded-3xl bg-background ${wide ? 'max-w-[760px]' : 'max-w-[640px]'} ${compact ? 'gap-5 p-6' : 'gap-7 p-8'}`}
           >
@@ -193,8 +176,8 @@ export function FormDialog({
               </View>
             )}
           </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+        </KeyboardSafeScroll>
+      </View>
     </Modal>
   );
 }

@@ -1,57 +1,66 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { Keyboard, ScrollView, type ScrollViewInstance, View } from 'react-native';
-import { centeredTop, revealOffset } from '@/lib/keyboard-scroll';
+import { type ReactNode, useRef, useState } from 'react';
+import {
+  Pressable,
+  ScrollView,
+  type ScrollViewInstance,
+  View,
+  type ViewInstance,
+} from 'react-native';
+import { centeredTop } from '@/lib/keyboard-scroll';
+import { useKeyboardReveal } from '@/lib/use-keyboard-reveal';
 
-const edge = 48;
-const margin = 16;
+type KeyboardSafeScrollProps = {
+  children: ReactNode;
+  className?: string;
+  edge?: number;
+  onBackdropPress?: () => void;
+};
 
-type KeyboardSafeScrollProps = { children: ReactNode; className?: string };
-
-export function KeyboardSafeScroll({ children, className }: KeyboardSafeScrollProps) {
+export function KeyboardSafeScroll({
+  children,
+  className,
+  edge = 48,
+  onBackdropPress,
+}: KeyboardSafeScrollProps) {
   const scroll = useRef<ScrollViewInstance>(null);
-  const scrollY = useRef(0);
+  const contentRef = useRef<ViewInstance>(null);
   const [viewport, setViewport] = useState(0);
   const [content, setContent] = useState(0);
-  const [keyboard, setKeyboard] = useState(0);
   const measured = viewport > 0 && content > 0;
   const top = centeredTop(viewport, content, edge);
-
-  useEffect(() => {
-    const show = Keyboard.addListener('keyboardDidShow', (event) =>
-      setKeyboard(event.endCoordinates.height),
-    );
-    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboard(0));
-    return () => {
-      show.remove();
-      hide.remove();
-    };
-  }, []);
-
-  useEffect(() => {
-    if (keyboard === 0 || !measured) return;
-    const offset = revealOffset({
-      contentBottom: top + content,
-      viewport,
-      keyboard,
-      scrollY: scrollY.current,
-      margin,
-    });
-    if (offset !== null) scroll.current?.scrollTo({ y: offset, animated: true });
-  }, [keyboard, measured, top, content, viewport]);
+  const { keyboard, scrollProps } = useKeyboardReveal(scroll, contentRef, {
+    contentTop: top,
+    contentHeight: content,
+  });
 
   return (
     <ScrollView
       ref={scroll}
       className="flex-1"
       keyboardShouldPersistTaps="handled"
-      scrollEventThrottle={16}
-      onScroll={(event) => {
-        scrollY.current = event.nativeEvent.contentOffset.y;
+      scrollEventThrottle={scrollProps.scrollEventThrottle}
+      onScroll={scrollProps.onScroll}
+      onLayout={(event) => {
+        scrollProps.onLayout(event);
+        setViewport(event.nativeEvent.layout.height);
       }}
-      onLayout={(event) => setViewport(event.nativeEvent.layout.height)}
-      contentContainerStyle={{ paddingTop: top, paddingBottom: edge + keyboard }}
+      contentContainerStyle={{
+        paddingTop: top,
+        paddingBottom: edge + keyboard,
+        minHeight: viewport + keyboard,
+      }}
     >
+      {onBackdropPress ? (
+        <Pressable
+          accessible={false}
+          importantForAccessibility="no"
+          onPress={onBackdropPress}
+          className="absolute inset-0"
+        />
+      ) : null}
       <View
+        ref={contentRef}
+        collapsable={false}
         onLayout={(event) => setContent(event.nativeEvent.layout.height)}
         style={{ opacity: measured ? 1 : 0 }}
         className={className}

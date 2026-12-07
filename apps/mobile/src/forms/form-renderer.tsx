@@ -72,6 +72,7 @@ import {
   reviewFocus,
 } from '@/forms/section-pages';
 import { createViewState, entryIndexOf, itemsOpenKey } from '@/forms/view-state';
+import { useKeyboardReveal } from '@/lib/use-keyboard-reveal';
 import { useKeyboardVisible } from '@/lib/use-keyboard-visible';
 import { colors } from '@/theme';
 
@@ -396,6 +397,7 @@ function FormPages({
   const keyboardVisible = useKeyboardVisible();
   const scrollRef = useRef<ScrollViewInstance>(null);
   const contentRef = useRef<ViewInstance>(null);
+  const { keyboard, scrollProps } = useKeyboardReveal(scrollRef, contentRef);
   const [missing, setMissing] = useState<number | null>(null);
   const landscape = width > height;
   const targets = useNavTargets(
@@ -517,6 +519,8 @@ function FormPages({
           className="flex-1"
           scrollEnabled={scrollEnabled}
           keyboardShouldPersistTaps="handled"
+          {...scrollProps}
+          contentContainerStyle={{ paddingBottom: keyboard }}
         >
           <View ref={contentRef} collapsable={false} className="gap-5 p-5 pb-10">
             {header}

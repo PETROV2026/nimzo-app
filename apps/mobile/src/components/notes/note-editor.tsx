@@ -1,6 +1,14 @@
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import {
+  Pressable,
+  ScrollView,
+  type ScrollViewInstance,
+  Text,
+  TextInput,
+  View,
+  type ViewInstance,
+} from 'react-native';
 import { Icon, type IconName } from '@/components/icon';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { ClientPicker } from '@/components/notes/client-picker';
@@ -17,6 +25,7 @@ import {
   type Note,
 } from '@/notes/notes-db';
 import { cancelReminder, refreshReminder, reminderKey, scheduleReminder } from '@/notes/reminders';
+import { useKeyboardReveal } from '@/lib/use-keyboard-reveal';
 import { colors } from '@/theme';
 
 const autosaveMs = 400;
@@ -32,6 +41,9 @@ export function NoteEditor({ noteId, technicianId, onClose }: NoteEditorProps) {
   const [savedAt, setSavedAt] = useState<string | null>(() => note?.updatedAt ?? null);
   const [pending, setPending] = useState(false);
   const [focusItemId, setFocusItemId] = useState<string | null>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const contentRef = useRef<ViewInstance>(null);
+  const { keyboard, scrollProps } = useKeyboardReveal(scrollRef, contentRef, { contentTop: 24 });
   const [pickingClient, setPickingClient] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [reminderError, setReminderError] = useState<string | null>(null);
@@ -199,11 +211,14 @@ export function NoteEditor({ noteId, technicianId, onClose }: NoteEditorProps) {
       <View className="flex-1 flex-row">
         {note.color === 'none' ? null : <View className={`w-1.5 ${noteColorClass(note.color)}`} />}
         <ScrollView
+          ref={scrollRef}
           className="flex-1"
           contentContainerClassName="items-center px-6 py-6"
           keyboardShouldPersistTaps="handled"
+          {...scrollProps}
+          contentContainerStyle={{ paddingBottom: 24 + keyboard }}
         >
-          <View className="w-full max-w-[760px] gap-6">
+          <View ref={contentRef} collapsable={false} className="w-full max-w-[760px] gap-6">
             {status ? (
               <Text accessibilityLiveRegion="polite" className="font-sans text-sm text-muted">
                 {status}
