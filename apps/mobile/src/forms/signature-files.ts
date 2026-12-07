@@ -29,10 +29,10 @@ type ReportSignatures = {
   technicianSignature: string;
 };
 
-async function uploadReportFile(path: string, uri: string) {
+export async function uploadReportFile(path: string, uri: string) {
   const bucket = supabase.storage.from(reportFilesBucket);
   const { error } = await bucket.upload(path, await new File(uri).bytes(), {
-    contentType: 'image/png',
+    contentType: uri.endsWith('.png') ? 'image/png' : 'image/jpeg',
   });
   if (!error) return;
   const { data: alreadyUploaded } = await bucket.exists(path);

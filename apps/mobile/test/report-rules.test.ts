@@ -12,10 +12,13 @@ import {
   parseAnswers,
   parseSnapshot,
   photoFiles,
+  reportInsert,
   resolveTarget,
   selectionProblem,
+  sendOutcome,
   unusedSignatureFiles,
   unusedPhotoFiles,
+  withBucketPaths,
 } from '../src/reports/report-rules.ts';
 
 const client = {
@@ -226,4 +229,83 @@ test('a changed answer is saved', () => {
 
 test('a report without saved answers is saved', () => {
   assert.equal(needsSave(null, {}), true);
+});
+
+const toSend = {
+  id: 'r1',
+  technicianId: 't1',
+  clientId: 'c1',
+  branchId: 'b1',
+  systemId: null,
+  servicePackageId: null,
+  formCode: 'F-SER-014',
+  formVersion: 2,
+  answers: { evidence: [{ uri: 'file:///data/photos/a.jpg', source: 'camera' }] },
+  snapshot: buildSnapshot(client, branch, null),
+  signatures: {
+    supervisorName: ' Luis ',
+    supervisorSignature: 'file:///data/signatures/s.png',
+    technicianSignature: 'file:///data/signatures/t.png',
+  },
+  startedAt: '2026-12-01T10:00:00Z',
+  signedAt: '2026-12-01T11:00:00Z',
+};
+
+const uploaded = {
+  serviceFormId: 14,
+  supervisorSignaturePath: 't1/r1/s.png',
+  technicianSignaturePath: 't1/r1/t.png',
+};
+
+test('photos change their device path for their path in the bucket', () => {
+  assert.deepEqual(
+    withBucketPaths(
+      {
+        evidence: [{ uri: 'file:///data/photos/a.jpg', source: 'camera' }],
+        items: [{ key: 'P-1', evidence: [{ uri: 'file:///data/photos/b.jpg' }] }],
+        place: 'Planta',
+      },
+      't1/r1',
+    ),
+    {
+      evidence: [{ source: 'camera', path: 't1/r1/a.jpg' }],
+      items: [{ key: 'P-1', evidence: [{ path: 't1/r1/b.jpg' }] }],
+      place: 'Planta',
+    },
+  );
+});
+
+test('the row for the cloud has the bucket paths and no folio', () => {
+  assert.deepEqual(reportInsert(toSend, uploaded), {
+    id: 'r1',
+    technician_id: 't1',
+    client_id: 'c1',
+    branch_id: 'b1',
+    system_id: null,
+    service_package_id: null,
+    service_form_id: 14,
+    form_code: 'F-SER-014',
+    form_version: 2,
+    answers: { evidence: [{ source: 'camera', path: 't1/r1/a.jpg' }] },
+    snapshot: buildSnapshot(client, branch, null),
+    supervisor_name: 'Luis',
+    supervisor_signature_path: 't1/r1/s.png',
+    technician_signature_path: 't1/r1/t.png',
+    started_at: '2026-12-01T10:00:00Z',
+    signed_at: '2026-12-01T11:00:00Z',
+  });
+});
+
+test('a report without signature date is not sent', () => {
+  assert.equal(reportInsert({ ...toSend, signedAt: null }, uploaded), null);
+});
+
+test('a duplicate id means the report already arrived', () => {
+  assert.equal(sendOutcome({ code: '23505', message: 'duplicate key' }), 'sent');
+});
+
+test('a server rejection is kept, a network failure is retried', () => {
+  assert.equal(sendOutcome({ code: '23514', message: 'check failed' }), 'rejected');
+  assert.equal(sendOutcome({ code: '', message: 'Network request failed' }), 'retry');
+  assert.equal(sendOutcome(new Error('timeout')), 'retry');
 });

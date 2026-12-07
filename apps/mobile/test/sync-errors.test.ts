@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { isServerError, SyncTimeoutError, syncErrorToReport } from '../src/lib/sync-errors.ts';
+import {
+  isRejection,
+  isServerError,
+  SyncTimeoutError,
+  syncErrorToReport,
+} from '../src/lib/sync-errors.ts';
 
 describe('isServerError', () => {
   test('postgres and postgrest codes are server errors worth reporting', () => {
@@ -44,5 +49,18 @@ describe('syncErrorToReport', () => {
   test('an unexpected error is reported as it is', () => {
     const error = new Error('Something broke');
     assert.equal(syncErrorToReport(error, 'Clients sync'), error);
+  });
+});
+
+describe('isRejection', () => {
+  test('constraint, permission and trigger errors are rejections', () => {
+    assert.equal(isRejection({ code: '23505' }), true);
+    assert.equal(isRejection({ code: '23514' }), true);
+    assert.equal(isRejection({ code: '42501' }), true);
+    assert.equal(isRejection({ code: 'P0001' }), true);
+  });
+
+  test('an expired session is not a rejection', () => {
+    assert.equal(isRejection({ code: 'PGRST301' }), false);
   });
 });

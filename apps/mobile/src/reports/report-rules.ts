@@ -1,9 +1,11 @@
-import type { ReportStatus } from '@nimzo/shared';
+import type { ReportStatus, TablesInsert } from '@nimzo/shared';
 import type { BranchDetails } from '@/clients/branches-db';
 import type { ClientDetails } from '@/clients/clients-db';
 import type { SystemDetails } from '@/clients/systems-db';
 import type { SignaturesValue } from '@/forms/signatures-block';
 import { type FormValues, sameAnswers } from '../../../../packages/shared/src/form-values.ts';
+import type { LocalReport } from '@/reports/reports-db';
+import { isRejection, isServerError } from '../lib/sync-errors.ts';
 
 export type LocalReportStatus = Exclude<ReportStatus, 'sent'>;
 
@@ -50,7 +52,7 @@ export function canChangeStatus(from: LocalReportStatus, to: LocalReportStatus) 
   return allowedChange[from] === to;
 }
 
-export function canDeleteReport(status: LocalReportStatus) {
+export function canDeleteReport(status: ReportStatus) {
   return status === 'draft';
 }
 
@@ -77,7 +79,7 @@ export function isSealed(signatures: SignaturesValue) {
   return signatures.supervisorSignature !== null;
 }
 
-export function canFinish(report: { status: LocalReportStatus; signedAt: string | null }) {
+export function canFinish(report: { status: ReportStatus; signedAt: string | null }) {
   return report.status === 'draft' && report.signedAt !== null;
 }
 
@@ -142,4 +144,73 @@ export function resolveTarget<
 
 export function needsSave(saved: FormValues | null, next: FormValues) {
   return saved === null || !sameAnswers(saved, next);
+}
+
+type ReportInsert = TablesInsert<'reports'>;
+
+type ReportToSend = Pick<
+  LocalReport,
+  | 'id'
+  | 'technicianId'
+  | 'clientId'
+  | 'branchId'
+  | 'systemId'
+  | 'servicePackageId'
+  | 'formCode'
+  | 'formVersion'
+  | 'answers'
+  | 'snapshot'
+  | 'signatures'
+  | 'startedAt'
+  | 'signedAt'
+>;
+
+type UploadedFiles = {
+  serviceFormId: number;
+  supervisorSignaturePath: string;
+  technicianSignaturePath: string;
+};
+
+export function reportFolder({ technicianId, id }: { technicianId: string; id: string }) {
+  return `${technicianId}/${id}`;
+}
+
+export function withBucketPaths(value: unknown, folder: string): unknown {
+  if (Array.isArray(value)) return value.map((item) => withBucketPaths(item, folder));
+  if (typeof value !== 'object' || value === null) return value;
+  const { uri, ...rest } = value as { uri?: unknown };
+  if (typeof uri === 'string') {
+    return uri.startsWith('file://') ? { ...rest, path: `${folder}/${fileName(uri)}` } : value;
+  }
+  return Object.fromEntries(
+    Object.entries(value).map(([key, item]) => [key, withBucketPaths(item, folder)]),
+  );
+}
+
+export function reportInsert(report: ReportToSend, files: UploadedFiles): ReportInsert | null {
+  if (!report.snapshot || !report.signedAt) return null;
+  return {
+    id: report.id,
+    technician_id: report.technicianId,
+    client_id: report.clientId,
+    branch_id: report.branchId,
+    system_id: report.systemId,
+    service_package_id: report.servicePackageId,
+    service_form_id: files.serviceFormId,
+    form_code: report.formCode,
+    form_version: report.formVersion,
+    answers: withBucketPaths(report.answers, reportFolder(report)) as ReportInsert['answers'],
+    snapshot: report.snapshot as ReportInsert['snapshot'],
+    supervisor_name: report.signatures.supervisorName.trim(),
+    supervisor_signature_path: files.supervisorSignaturePath,
+    technician_signature_path: files.technicianSignaturePath,
+    started_at: report.startedAt,
+    signed_at: report.signedAt,
+  };
+}
+
+export function sendOutcome(error: unknown): 'sent' | 'rejected' | 'retry' {
+  if (!isServerError(error)) return 'retry';
+  if (error.code === '23505') return 'sent';
+  return isRejection(error) ? 'rejected' : 'retry';
 }
