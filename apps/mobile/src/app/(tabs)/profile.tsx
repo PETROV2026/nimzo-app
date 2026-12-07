@@ -176,8 +176,6 @@ export default function ProfileScreen() {
       </View>
       <CompanyLogoCard
         path={profile?.logoPath ?? null}
-        name={name}
-        phone={profile?.phone ?? null}
         online={online}
         canEdit={canEdit}
         onSave={saveLogo}

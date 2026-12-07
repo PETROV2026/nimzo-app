@@ -9,7 +9,7 @@ import { alpha, styled } from '@mui/material/styles';
 import Typography from '@mui/material/Typography';
 import { companyLogoBucket, type Profile } from '@nimzo/shared';
 import { useUpdate } from '@refinedev/core';
-import { type DragEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { type DragEvent, useEffect, useRef, useState } from 'react';
 
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Postbox } from '@/components/postbox';
@@ -21,7 +21,7 @@ import {
 } from '@/lib/company-logos';
 import { useSignedUrls } from '@/lib/use-signed-urls';
 
-const logoSize = { width: 180, height: 64 };
+const logoSize = { width: '100%', maxWidth: 320, height: 112 } as const;
 
 const DropZone = styled(Box, { shouldForwardProp: (prop) => prop !== 'over' })<{
   over: boolean;
@@ -43,71 +43,38 @@ const DropZone = styled(Box, { shouldForwardProp: (prop) => prop !== 'over' })<{
   },
 }));
 
-const Sheet = styled(Box, { shouldForwardProp: (prop) => prop !== 'over' })<{ over: boolean }>(
+const Plate = styled(Box, { shouldForwardProp: (prop) => prop !== 'over' })<{ over: boolean }>(
   ({ theme, over }) => ({
-    overflow: 'hidden',
-    border: `1px solid ${over ? theme.palette.primary.main : theme.palette.divider}`,
+    position: 'relative',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    height: 160,
+    padding: theme.spacing(3),
+    border: `${over ? 2 : 1}px solid ${over ? theme.palette.primary.main : theme.palette.divider}`,
     borderRadius: theme.shape.borderRadius,
     backgroundColor: theme.palette.background.paper,
     transition: theme.transitions.create('border-color'),
   }),
 );
 
-const GhostLine = styled(Box)(({ theme }) => ({
-  height: 8,
-  borderRadius: 4,
-  backgroundColor: theme.palette.action.hover,
+const PlateNote = styled(Box)(({ theme }) => ({
+  position: 'absolute',
+  inset: 0,
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: theme.spacing(1),
+  borderRadius: theme.shape.borderRadius,
+  backgroundColor: alpha(theme.palette.background.paper, 0.85),
+  color: theme.palette.primary.main,
+  ...theme.typography.body2,
+  fontWeight: 600,
 }));
 
-function Letterhead({
-  logo,
-  name,
-  phone,
-}: {
-  logo: ReactNode;
-  name: string;
-  phone: string | null;
-}) {
-  return (
-    <Box
-      sx={{
-        display: 'flex',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        gap: 2.5,
-        mx: 1.5,
-        py: 1.75,
-        px: 1,
-        borderBottom: 1,
-        borderColor: 'text.primary',
-      }}
-    >
-      <Box sx={{ ...logoSize, display: 'flex', alignItems: 'center', position: 'relative' }}>
-        {logo}
-      </Box>
-      <Box sx={{ flex: 1, minWidth: 120 }}>
-        <Typography sx={{ fontWeight: 600 }} noWrap>
-          {name}
-        </Typography>
-        {phone && (
-          <Typography variant="body2" color="text.secondary">
-            {phone}
-          </Typography>
-        )}
-      </Box>
-      <Box sx={{ textAlign: 'right' }}>
-        <Typography variant="body2" color="text.secondary">
-          Reporte de servicio
-        </Typography>
-        <Typography sx={{ fontWeight: 700 }}>Folio 000123</Typography>
-      </Box>
-    </Box>
-  );
-}
+type LogoBoxProps = { userId: string; path: string | null };
 
-type LogoBoxProps = { userId: string; path: string | null; name: string; phone: string | null };
-
-export function LogoBox({ userId, path, name, phone }: LogoBoxProps) {
+export function LogoBox({ userId, path }: LogoBoxProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const { mutateAsync: updateProfile } = useUpdate<Profile>();
   const { loading, urls } = useSignedUrls(companyLogoBucket, path ? [path] : []);
@@ -202,73 +169,31 @@ export function LogoBox({ userId, path, name, phone }: LogoBoxProps) {
       />
       {hasLogo ? (
         <Box sx={{ display: 'grid', gap: 1.5 }}>
-          <Sheet over={over} {...dropProps}>
-            <Typography
-              variant="body2"
-              color="text.secondary"
-              sx={{
-                px: 2,
-                py: 1,
-                bgcolor: 'action.hover',
-                borderBottom: 1,
-                borderColor: 'divider',
-              }}
-            >
-              {over
-                ? 'Suelta la imagen para reemplazar el logotipo'
-                : 'Vista previa en sus reportes'}
-            </Typography>
-            <Letterhead
-              name={name}
-              phone={phone}
-              logo={
-                loading && !pending ? (
-                  <Skeleton variant="rectangular" {...logoSize} />
-                ) : (
-                  <>
-                    {shown ? (
-                      <Box
-                        component="img"
-                        src={shown}
-                        alt="Logotipo de la empresa"
-                        sx={{ ...logoSize, objectFit: 'contain', objectPosition: 'left center' }}
-                      />
-                    ) : (
-                      <Typography variant="body2" color="text.secondary">
-                        No fue posible mostrar el logotipo
-                      </Typography>
-                    )}
-                    {pending && (
-                      <Box
-                        role="status"
-                        sx={{
-                          position: 'absolute',
-                          inset: -4,
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          gap: 1,
-                          borderRadius: 1,
-                          bgcolor: (theme) => alpha(theme.palette.background.paper, 0.8),
-                          color: 'primary.main',
-                          fontWeight: 600,
-                          fontSize: 13,
-                        }}
-                      >
-                        <CircularProgress size={16} color="inherit" />
-                        Guardando…
-                      </Box>
-                    )}
-                  </>
-                )
-              }
-            />
-            <Box sx={{ display: 'grid', gap: 1, px: 2, pt: 1.75, pb: 2.25 }} aria-hidden>
-              <GhostLine sx={{ width: '58%', height: 12 }} />
-              <GhostLine sx={{ width: '86%' }} />
-              <GhostLine sx={{ width: '72%' }} />
-            </Box>
-          </Sheet>
+          <Plate over={over} {...dropProps}>
+            {loading && !pending ? (
+              <Skeleton variant="rectangular" sx={logoSize} />
+            ) : shown ? (
+              <Box
+                component="img"
+                src={shown}
+                alt="Logotipo de la empresa"
+                sx={{ ...logoSize, objectFit: 'contain' }}
+              />
+            ) : (
+              <Typography variant="body2" color="text.secondary">
+                No fue posible mostrar el logotipo
+              </Typography>
+            )}
+            {pending && (
+              <PlateNote role="status">
+                <CircularProgress size={16} color="inherit" />
+                Guardando…
+              </PlateNote>
+            )}
+            {over && !pending && (
+              <PlateNote>Suelta la imagen para reemplazar el logotipo</PlateNote>
+            )}
+          </Plate>
           <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.5 }}>
             <Button
               variant="outlined"
