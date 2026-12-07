@@ -296,14 +296,7 @@ export function UserEdit() {
                   name={user.full_name || user.email || ''}
                 />
               )}
-              {user?.role === 'technician' && (
-                <LogoBox
-                  userId={user.id}
-                  path={user.logo_path}
-                  name={user.full_name || user.email || 'Técnico'}
-                  phone={user.phone ?? null}
-                />
-              )}
+              {user?.role === 'technician' && <LogoBox userId={user.id} path={user.logo_path} />}
 
               <Postbox title="Rol">
                 {loading || !user ? (

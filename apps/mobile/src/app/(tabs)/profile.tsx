@@ -35,7 +35,7 @@ const appVersion = Constants.expoConfig?.version;
 export default function ProfileScreen() {
   const session = useSession();
   const online = useOnline();
-  const { width, height } = useWindowDimensions();
+  const { width } = useWindowDimensions();
   const notifications = useNotificationAccess();
   const [editing, setEditing] = useState(false);
   const [signing, setSigning] = useState(false);
@@ -54,7 +54,7 @@ export default function ProfileScreen() {
 
   const { profile, signOut, saveSignature, saveLogo } = session;
   const roomy = width >= roomyWidth;
-  const contactLayout = !roomy ? 'stacked' : width > height ? 'row' : 'grid';
+  const contactRow = roomy;
   const canEdit = online && profile !== null;
   const email = session.session.user.email ?? null;
   const name = profile?.fullName || email || '';
@@ -176,8 +176,6 @@ export default function ProfileScreen() {
       </View>
       <CompanyLogoCard
         path={profile?.logoPath ?? null}
-        name={name}
-        phone={profile?.phone ?? null}
         online={online}
         canEdit={canEdit}
         onSave={saveLogo}
@@ -198,28 +196,9 @@ export default function ProfileScreen() {
           }
         />
         {profile ? (
-          <View
-            className={
-              contactLayout === 'row'
-                ? 'flex-row gap-6'
-                : contactLayout === 'grid'
-                  ? 'flex-row flex-wrap gap-x-6 gap-y-5'
-                  : 'gap-4'
-            }
-          >
-            {contactFields.map((field, index) => (
-              <View
-                key={field.label}
-                className={
-                  contactLayout === 'row'
-                    ? 'flex-1'
-                    : contactLayout === 'grid'
-                      ? index === 0
-                        ? 'w-full'
-                        : 'min-w-0 flex-1 basis-[40%]'
-                      : ''
-                }
-              >
+          <View className={contactRow ? 'flex-row gap-6' : 'gap-4'}>
+            {contactFields.map((field) => (
+              <View key={field.label} className={contactRow ? 'min-w-0 flex-1' : ''}>
                 <InfoRow {...field} onAdd={edit} />
               </View>
             ))}
