@@ -63,7 +63,7 @@ export async function sendReport(report: LocalReport): Promise<SendResult> {
     const row = reportInsert(report, { serviceFormId: formId, ...signaturePaths });
     if (!row) throw new Error('Pending report without snapshot or signature date');
     const folio = await insertReport(row);
-    markSent(report.id, folio, row.answers);
+    markSent(report.id, folio);
     return { status: 'sent', folio };
   } catch (error) {
     const problem = syncErrorToReport(error, 'Report send');

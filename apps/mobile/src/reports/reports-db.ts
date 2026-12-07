@@ -284,14 +284,13 @@ export function deleteDraft(id: string) {
   return true;
 }
 
-export function markSent(id: string, folio: number, answers: unknown) {
+export function markSent(id: string, folio: number) {
   const before = readReport(id);
   const result = db.runSync(
-    `update reports set status = 'sent', folio = ?, answers = ?, send_error = null,
+    `update reports set status = 'sent', folio = ?, send_error = null,
        supervisor_signature_uri = null, technician_signature_uri = null, updated_at = ?
      where id = ? and status = 'pending'`,
     folio,
-    JSON.stringify(answers),
     now(),
     id,
   );
