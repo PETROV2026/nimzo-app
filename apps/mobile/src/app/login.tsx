@@ -4,9 +4,7 @@ import { Image } from 'expo-image';
 import { useRef, useState } from 'react';
 import {
   Keyboard,
-  KeyboardAvoidingView,
   Pressable,
-  ScrollView,
   Text,
   type TextInputInstance,
   useWindowDimensions,
@@ -21,6 +19,7 @@ import { TextField } from '@/components/text-field';
 import { readLastEmail } from '@/lib/last-email';
 import { useOnline } from '@/lib/use-online';
 import { colors } from '@/theme/colors';
+import { KeyboardSafeScroll } from '@/components/keyboard-safe-scroll';
 import { LoadingOverlay } from '@/components/loading-overlay';
 
 type FieldErrors = Partial<Record<'email' | 'password', string>>;
@@ -189,7 +188,7 @@ export default function LoginScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-background">
-      <KeyboardAvoidingView className="flex-1" behavior="padding">
+      <View className="flex-1">
         {twoColumns ? (
           <View className="flex-1 flex-row">
             <View className="flex-1 items-center justify-center gap-6 bg-canvas px-12">
@@ -204,19 +203,10 @@ export default function LoginScreen() {
               </Text>
               <View className="absolute bottom-8">{version}</View>
             </View>
-            <ScrollView
-              className="flex-1"
-              contentContainerClassName="grow items-center justify-center px-12 py-12"
-              keyboardShouldPersistTaps="handled"
-            >
-              {form}
-            </ScrollView>
+            <KeyboardSafeScroll className="items-center px-12">{form}</KeyboardSafeScroll>
           </View>
         ) : (
-          <ScrollView
-            contentContainerClassName="grow items-center justify-center gap-10 px-8 py-12"
-            keyboardShouldPersistTaps="handled"
-          >
+          <KeyboardSafeScroll className="items-center gap-10 px-8">
             <Image
               source={logo}
               style={{ width: 240, height: 93 }}
@@ -225,9 +215,9 @@ export default function LoginScreen() {
             />
             {form}
             {version}
-          </ScrollView>
+          </KeyboardSafeScroll>
         )}
-      </KeyboardAvoidingView>
+      </View>
       <LoadingOverlay visible={loading} message="Iniciando sesión…" />
     </SafeAreaView>
   );
