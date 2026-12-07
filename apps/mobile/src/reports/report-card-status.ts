@@ -1,11 +1,11 @@
-import type { LocalReportStatus } from './report-rules.ts';
+import type { ReportStatus } from '@nimzo/shared';
 
 export type ReportCardTone = 'todo' | 'ready';
 
 export type ReportCardStatus = { tone: ReportCardTone; label: string };
 
 type StatusInput = {
-  status: LocalReportStatus;
+  status: ReportStatus;
   hasTarget: boolean;
   missing: number;
   signed: boolean;

@@ -4,7 +4,13 @@ import { uploadReportFile, uploadReportSignatures } from '@/forms/signature-file
 import { reportError } from '@/lib/monitoring';
 import { supabase } from '@/lib/supabase';
 import { isServerError, syncErrorToReport, withTimeout } from '@/lib/sync-errors';
-import { photoFiles, reportFolder, reportInsert, sendOutcome } from '@/reports/report-rules';
+import {
+  photoFiles,
+  reportFolder,
+  type ReportInsert,
+  reportInsert,
+  sendOutcome,
+} from '@/reports/report-rules';
 import { type LocalReport, markRejected, markSent } from '@/reports/reports-db';
 
 export type SendResult =
@@ -30,7 +36,7 @@ function uploadPhotos(report: LocalReport) {
   );
 }
 
-async function insertReport(row: NonNullable<ReturnType<typeof reportInsert>>) {
+async function insertReport(row: ReportInsert) {
   const { data, error } = await withTimeout((signal) =>
     supabase.from('reports').insert(row).select('folio').abortSignal(signal).single(),
   );

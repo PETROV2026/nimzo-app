@@ -16,6 +16,7 @@ import { ConfirmDialog } from '@/components/confirm-dialog';
 import { EmptyState } from '@/components/empty-state';
 import { Icon } from '@/components/icon';
 import { Notice } from '@/components/notice';
+import { LoadingOverlay } from '@/components/loading-overlay';
 import {
   EditServiceButton,
   ServicePicker,
@@ -36,7 +37,7 @@ import {
   reopen,
   saveAnswers,
 } from '@/reports/reports-db';
-import { sendReport } from '@/reports/send-report';
+import { sendReport, type SendResult } from '@/reports/send-report';
 import { useReportDraft } from '@/reports/use-report-draft';
 import type { ServiceSelection } from '@/service-forms/new-service';
 import { useServiceForms } from '@/service-forms/service-forms-db';
@@ -72,37 +73,45 @@ function LockedNotice({ message, actionLabel, onAction }: LockedNoticeProps) {
   );
 }
 
-type FinishedReportProps = { report: LocalReport; onReopen: () => void; onRejected: () => void };
+const sendMessages: Record<Exclude<SendResult['status'], 'sent'>, [string, string]> = {
+  rejected: ['El servidor rechazó el reporte', 'Ábrelo en Pendientes para ver la causa.'],
+  demo: ['Reporte de prueba', 'Los reportes de prueba no se envían.'],
+  retry: ['No se pudo enviar', 'El reporte se queda en Pendientes. Vuelve a intentarlo.'],
+};
 
-function FinishedReport({ report, onReopen, onRejected }: FinishedReportProps) {
+function useReportSender() {
+  const online = useOnline();
+  const [sending, setSending] = useState(false);
+
+  async function send(report: LocalReport) {
+    if (sending) return;
+    if (online) {
+      setSending(true);
+      const result = await sendReport(report).finally(() => setSending(false));
+      if (result.status === 'sent') {
+        announce(`Reporte enviado, folio ${formatFolio(result.folio)}`);
+      } else {
+        announce(...sendMessages[result.status]);
+      }
+    } else {
+      announce('Sin conexión', 'El reporte se queda en Pendientes hasta que haya internet.');
+    }
+    router.back();
+  }
+
+  return {
+    send,
+    overlay: <LoadingOverlay visible={sending} message="Enviando reporte…" />,
+  };
+}
+
+function FinishedReport({ report, onReopen }: { report: LocalReport; onReopen: () => void }) {
   const session = useSession();
   const technicianId = session.status === 'signed-in' ? session.session.user.id : '';
   const definition = formDefinitionFor(report.formCode);
   const [confirming, setConfirming] = useState(false);
-  const online = useOnline();
-  const [sending, setSending] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+  const sender = useReportSender();
 
-  async function send() {
-    if (!online) {
-      setNotice('Sin conexión. El reporte se queda en Pendientes hasta que haya internet.');
-      return;
-    }
-    setNotice(null);
-    setSending(true);
-    const result = await sendReport(report);
-    setSending(false);
-    if (result.status === 'sent') {
-      announce(`Reporte enviado, folio ${formatFolio(result.folio)}`);
-      router.back();
-    } else if (result.status === 'rejected') {
-      onRejected();
-    } else if (result.status === 'demo') {
-      setNotice('Los reportes de prueba no se envían.');
-    } else {
-      setNotice('No se pudo enviar. El reporte se queda en Pendientes. Vuelve a intentarlo.');
-    }
-  }
   const target = {
     clientId: report.clientId,
     branchId: report.branchId,
@@ -136,9 +145,8 @@ function FinishedReport({ report, onReopen, onRejected }: FinishedReportProps) {
               actionLabel="Reabrir"
               onAction={() => setConfirming(true)}
             />
-            {notice ? <Notice message={notice} /> : null}
             {report.sendError ? null : (
-              <Button icon="send-outline" label="Enviar" loading={sending} onPress={send} />
+              <Button icon="send-outline" label="Enviar" onPress={() => void sender.send(report)} />
             )}
           </View>
         }
@@ -155,6 +163,7 @@ function FinishedReport({ report, onReopen, onRejected }: FinishedReportProps) {
           children: <SignaturesBlock value={report.signatures} />,
         }}
       />
+      {sender.overlay}
       {confirming ? (
         <ConfirmDialog
           title="¿Reabrir el reporte?"
@@ -189,7 +198,6 @@ export default function FillFormScreen() {
             reopen(initial.id);
             setInitial(readReport(initial.id));
           }}
-          onRejected={() => setInitial(readReport(initial.id))}
         />
       </>
     );
@@ -217,8 +225,7 @@ function ReportForm({ params, initial }: { params: ServiceParams; initial: Local
   const [signatureErrors, setSignatureErrors] = useState(false);
   const [drawing, setDrawing] = useState(false);
   const [unlocking, setUnlocking] = useState(false);
-  const online = useOnline();
-  const [sending, setSending] = useState(false);
+  const sender = useReportSender();
   const targetComplete = useServiceTargetComplete(technicianId, target);
   const complete = targetComplete && !editing;
   const draft = useReportDraft({
@@ -257,8 +264,8 @@ function ReportForm({ params, initial }: { params: ServiceParams; initial: Local
     draft.saveValues(values);
   }
 
-  async function finish(values: FormValues) {
-    if (!definition || !draft.reportId || sending) return;
+  function finish(values: FormValues) {
+    if (!definition || !draft.reportId) return;
     draft.flush();
     saveAnswers(draft.reportId, visibleValues(definition, values));
     if (!markPending(draft.reportId)) {
@@ -266,23 +273,7 @@ function ReportForm({ params, initial }: { params: ServiceParams; initial: Local
       return;
     }
     const report = readReport(draft.reportId);
-    if (!online || !report) {
-      announce('Sin conexión', 'El reporte se queda en Pendientes hasta que haya internet.');
-      router.back();
-      return;
-    }
-    setSending(true);
-    const result = await sendReport(report);
-    if (result.status === 'sent') {
-      announce(`Reporte enviado, folio ${formatFolio(result.folio)}`);
-    } else if (result.status === 'rejected') {
-      announce('El servidor rechazó el reporte', 'Ábrelo en Pendientes para ver la causa.');
-    } else if (result.status === 'demo') {
-      announce('Reporte terminado', 'Los reportes de prueba no se envían.');
-    } else {
-      announce('No se pudo enviar', 'El reporte se queda en Pendientes. Vuelve a intentarlo.');
-    }
-    router.back();
+    if (report) void sender.send(report);
   }
 
   const signatures = draft.signatures;
@@ -372,6 +363,7 @@ function ReportForm({ params, initial }: { params: ServiceParams; initial: Local
           description="Actualiza la app para poder llenarlo."
         />
       )}
+      {sender.overlay}
       {unlocking ? (
         <ConfirmDialog
           title="¿Cambiar el reporte firmado?"

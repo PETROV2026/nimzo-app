@@ -263,6 +263,9 @@ test('photos change their device path for their path in the bucket', () => {
       {
         evidence: [{ uri: 'file:///data/photos/a.jpg', source: 'camera' }],
         items: [{ key: 'P-1', evidence: [{ uri: 'file:///data/photos/b.jpg' }] }],
+        question_observations: [
+          { question: 'pump_ok', photos: [{ uri: 'file:///data/photos/c.jpg' }] },
+        ],
         place: 'Planta',
       },
       't1/r1',
@@ -270,6 +273,7 @@ test('photos change their device path for their path in the bucket', () => {
     {
       evidence: [{ source: 'camera', path: 't1/r1/a.jpg' }],
       items: [{ key: 'P-1', evidence: [{ path: 't1/r1/b.jpg' }] }],
+      question_observations: [{ question: 'pump_ok', photos: [{ path: 't1/r1/c.jpg' }] }],
       place: 'Planta',
     },
   );
