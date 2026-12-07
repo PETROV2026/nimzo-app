@@ -10,6 +10,7 @@ import { reportError } from '@/lib/monitoring';
 import { supabase } from '@/lib/supabase';
 import { isRejection, syncErrorToReport, withTimeout } from '@/lib/sync-errors';
 import { useOnline } from '@/lib/use-online';
+import type { ReportTarget } from '@/reports/report-rules';
 
 export type UploadCounts = { clients: number; branches: number; systems: number };
 
@@ -187,8 +188,14 @@ export function retryRejected(technicianId: string) {
   return syncClients(technicianId);
 }
 
-export function hasPendingUploads(technicianId: string) {
-  return entries.some(({ local }) => local.pending(technicianId).length > 0);
+export function targetSyncState({ clientId, branchId, systemId }: ReportTarget) {
+  const states = [
+    clientsTable.syncState(clientId),
+    branchesTable.syncState(branchId),
+    systemId ? systemsTable.syncState(systemId) : 'synced',
+  ];
+  if (states.includes('rejected')) return 'rejected';
+  return states.every((state) => state === 'synced') ? 'synced' : 'pending';
 }
 
 export function useClientsSyncStatus() {

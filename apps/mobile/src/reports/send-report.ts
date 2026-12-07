@@ -1,5 +1,6 @@
+import { describeDatabaseError } from '@nimzo/shared';
 import { File } from 'expo-file-system';
-import { hasPendingUploads, syncClients } from '@/clients/clients-sync';
+import { syncClients, targetSyncState } from '@/clients/clients-sync';
 import { uploadReportFile, uploadReportSignatures } from '@/forms/signature-files';
 import { reportError } from '@/lib/monitoring';
 import { supabase } from '@/lib/supabase';
@@ -16,15 +17,16 @@ import { type LocalReport, markRejected, markSent } from '@/reports/reports-db';
 export type SendResult =
   | { status: 'sent'; folio: number }
   | { status: 'rejected'; cause: string }
+  | { status: 'unsynced' }
   | { status: 'retry' }
   | { status: 'demo' };
 
 async function serviceFormId(code: string) {
   const { data, error } = await withTimeout((signal) =>
-    supabase.from('service_forms').select('id').eq('code', code).abortSignal(signal).single(),
+    supabase.from('service_forms').select('id').eq('code', code).abortSignal(signal).maybeSingle(),
   );
   if (error) throw error;
-  return data.id;
+  return data?.id ?? null;
 }
 
 function uploadPhotos(report: LocalReport) {
@@ -49,17 +51,29 @@ async function insertReport(row: ReportInsert) {
   return existing.data.folio;
 }
 
+function reject(id: string, cause: string): SendResult {
+  markRejected(id, cause);
+  return { status: 'rejected', cause };
+}
+
 export async function sendReport(report: LocalReport): Promise<SendResult> {
   if (report.id.startsWith('demo-')) return { status: 'demo' };
+  const { supervisorSignature, technicianSignature } = report.signatures;
+  if (!supervisorSignature || !technicianSignature) {
+    return reject(report.id, 'Faltan las firmas.');
+  }
+  const files = [supervisorSignature, technicianSignature, ...photoFiles(report.answers)];
+  if (files.some((uri) => !new File(uri).exists)) {
+    return reject(report.id, 'Falta una foto o una firma en este dispositivo.');
+  }
   try {
-    if (hasPendingUploads(report.technicianId)) await syncClients(report.technicianId);
-    if (hasPendingUploads(report.technicianId)) return { status: 'retry' };
-    const { supervisorSignature, technicianSignature } = report.signatures;
-    if (!supervisorSignature || !technicianSignature) {
-      throw new Error('Pending report without signatures');
-    }
-    const [formId, signaturePaths] = await Promise.all([
-      serviceFormId(report.formCode),
+    if (targetSyncState(report) === 'pending') await syncClients(report.technicianId);
+    const target = targetSyncState(report);
+    if (target === 'rejected') return { status: 'unsynced' };
+    if (target === 'pending') return { status: 'retry' };
+    const formId = await serviceFormId(report.formCode);
+    if (formId === null) return reject(report.id, 'Este formato ya no está disponible.');
+    const [signaturePaths] = await Promise.all([
       uploadReportSignatures(report.technicianId, report.id, {
         supervisorSignature,
         technicianSignature,
@@ -67,7 +81,7 @@ export async function sendReport(report: LocalReport): Promise<SendResult> {
       uploadPhotos(report),
     ]);
     const row = reportInsert(report, { serviceFormId: formId, ...signaturePaths });
-    if (!row) throw new Error('Pending report without snapshot or signature date');
+    if (!row) return reject(report.id, 'Al reporte le faltan datos.');
     const folio = await insertReport(row);
     markSent(report.id, folio);
     return { status: 'sent', folio };
@@ -75,8 +89,7 @@ export async function sendReport(report: LocalReport): Promise<SendResult> {
     const problem = syncErrorToReport(error, 'Report send');
     if (problem) reportError(problem);
     if (isServerError(error) && sendOutcome(error) === 'rejected') {
-      markRejected(report.id, error.message);
-      return { status: 'rejected', cause: error.message };
+      return reject(report.id, describeDatabaseError(error));
     }
     return { status: 'retry' };
   }

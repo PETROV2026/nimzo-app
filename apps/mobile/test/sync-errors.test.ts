@@ -6,6 +6,7 @@ import {
   isServerError,
   SyncTimeoutError,
   syncErrorToReport,
+  withTimeout,
 } from '../src/lib/sync-errors.ts';
 
 describe('isServerError', () => {
@@ -62,5 +63,18 @@ describe('isRejection', () => {
 
   test('an expired session is not a rejection', () => {
     assert.equal(isRejection({ code: 'PGRST301' }), false);
+  });
+});
+
+describe('withTimeout', () => {
+  test('a request that never answers times out', async () => {
+    await assert.rejects(
+      withTimeout(() => new Promise(() => {}), 10),
+      SyncTimeoutError,
+    );
+  });
+
+  test('a request that answers in time returns its result', async () => {
+    assert.equal(await withTimeout(async () => 'ok', 1000), 'ok');
   });
 });

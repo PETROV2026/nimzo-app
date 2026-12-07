@@ -262,17 +262,19 @@ export function markPending(id: string) {
 
 export function reopen(id: string) {
   const before = readReport(id);
+  const newId = randomUUID();
   const result = db.runSync(
-    `update reports set status = 'draft', supervisor_signature_uri = null,
+    `update reports set id = ?, status = 'draft', supervisor_signature_uri = null,
        technician_signature_uri = null, signed_at = null, send_error = null, updated_at = ?
      where id = ? and status = 'pending'`,
+    newId,
     now(),
     id,
   );
-  if (result.changes === 0) return false;
+  if (result.changes === 0) return null;
   if (before) for (const uri of unusedSignatureFiles(before.signatures, null)) deletePhoto(uri);
   notifyReports();
-  return true;
+  return newId;
 }
 
 export function deleteDraft(id: string) {

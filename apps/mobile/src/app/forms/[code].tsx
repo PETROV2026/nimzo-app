@@ -6,8 +6,8 @@ import {
   hasAnswer,
   visibleValues,
 } from '@nimzo/shared';
-import { router, Stack, useLocalSearchParams, usePreventRemove } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { router, Stack, useLocalSearchParams, useNavigation, usePreventRemove } from 'expo-router';
+import { useMemo, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useSession } from '@/auth/session-provider';
 import { announce } from '@/components/announcement-toast';
@@ -75,16 +75,23 @@ function LockedNotice({ message, actionLabel, onAction }: LockedNoticeProps) {
 
 const sendMessages: Record<Exclude<SendResult['status'], 'sent'>, [string, string]> = {
   rejected: ['El servidor rechazó el reporte', 'Ábrelo en Pendientes para ver la causa.'],
+  unsynced: [
+    'No se pudo sincronizar el cliente',
+    'Revisa el cliente, la sucursal o el sistema de este reporte en Clientes.',
+  ],
   demo: ['Reporte de prueba', 'Los reportes de prueba no se envían.'],
   retry: ['No se pudo enviar', 'El reporte se queda en Pendientes. Vuelve a intentarlo.'],
 };
 
 function useReportSender() {
   const online = useOnline();
+  const navigation = useNavigation();
+  const busy = useRef(false);
   const [sending, setSending] = useState(false);
 
   async function send(report: LocalReport) {
-    if (sending) return;
+    if (busy.current) return;
+    busy.current = true;
     if (online) {
       setSending(true);
       const result = await sendReport(report).finally(() => setSending(false));
@@ -96,11 +103,13 @@ function useReportSender() {
     } else {
       announce('Sin conexión', 'El reporte se queda en Pendientes hasta que haya internet.');
     }
-    router.back();
+    if (navigation.isFocused()) router.back();
+    else busy.current = false;
   }
 
   return {
     send,
+    busy,
     overlay: <LoadingOverlay visible={sending} message="Enviando reporte…" />,
   };
 }
@@ -135,20 +144,30 @@ function FinishedReport({ report, onReopen }: { report: LocalReport; onReopen: (
         defaultValues={report.answers}
         readOnly
         header={
-          <View className="gap-4">
-            <LockedNotice
-              message={
-                report.sendError
-                  ? `El servidor rechazó este reporte: ${report.sendError}. Reábrelo para corregirlo.`
-                  : 'Este reporte ya está terminado. Para cambiarlo, reábrelo.'
-              }
-              actionLabel="Reabrir"
-              onAction={() => setConfirming(true)}
+          report.status === 'sent' ? (
+            <Notice
+              message={`Este reporte ya se envió con el folio ${formatFolio(report.folio ?? 0)}.`}
             />
-            {report.sendError ? null : (
-              <Button icon="send-outline" label="Enviar" onPress={() => void sender.send(report)} />
-            )}
-          </View>
+          ) : (
+            <View className="gap-4">
+              <LockedNotice
+                message={
+                  report.sendError
+                    ? `El servidor rechazó este reporte. ${report.sendError} Reábrelo para corregirlo.`
+                    : 'Este reporte ya está terminado. Para cambiarlo, reábrelo.'
+                }
+                actionLabel="Reabrir"
+                onAction={() => setConfirming(true)}
+              />
+              {report.sendError ? null : (
+                <Button
+                  icon="send-outline"
+                  label="Enviar"
+                  onPress={() => void sender.send(report)}
+                />
+              )}
+            </View>
+          )
         }
         lead={{
           title: 'Cliente y sucursal',
@@ -188,15 +207,15 @@ export default function FillFormScreen() {
   const [initial, setInitial] = useState(() => (params.report ? readReport(params.report) : null));
   const title = form ? formTitle(form) : 'Formato';
 
-  if (initial?.status === 'pending') {
+  if (initial && initial.status !== 'draft') {
     return (
       <>
         <Stack.Screen options={{ title }} />
         <FinishedReport
           report={initial}
           onReopen={() => {
-            reopen(initial.id);
-            setInitial(readReport(initial.id));
+            const id = reopen(initial.id);
+            if (id) setInitial(readReport(id));
           }}
         />
       </>
@@ -265,7 +284,7 @@ function ReportForm({ params, initial }: { params: ServiceParams; initial: Local
   }
 
   function finish(values: FormValues) {
-    if (!definition || !draft.reportId) return;
+    if (!definition || !draft.reportId || sender.busy.current) return;
     draft.flush();
     saveAnswers(draft.reportId, visibleValues(definition, values));
     if (!markPending(draft.reportId)) {
