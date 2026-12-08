@@ -6,7 +6,7 @@ import {
   type ReportStatus,
 } from '@nimzo/shared';
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { type ReactElement, useMemo, useState } from 'react';
 import { FlatList, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { announce } from '@/components/announcement-toast';
 import { ConfirmDialog } from '@/components/confirm-dialog';
@@ -240,17 +240,31 @@ function ReportCard({ report, form, search, onDelete, onShare }: ReportCardProps
   );
 }
 
-export function ReportList({
+type ReportListProps = {
+  reports: LocalReport[];
+  empty: ReactElement;
+  search?: string;
+  header?: ReactElement;
+};
+
+export function StatusReportList({
   technicianId,
   status,
-  search = '',
+  search,
 }: {
   technicianId: string;
   status: ReportStatus;
-  search?: string;
+  search: string;
 }) {
   const reports = useReports(technicianId, status);
+  return (
+    <ReportList reports={reports} empty={<EmptyState {...emptyStates[status]} />} search={search} />
+  );
+}
+
+export function ReportList({ reports, empty, search = '', header }: ReportListProps) {
   const forms = useServiceForms();
+
   const byCode = new Map(forms.map((form) => [form.code, form]));
   const [deleting, setDeleting] = useState<LocalReport | null>(null);
   const [sharing, setSharing] = useState(false);
@@ -313,9 +327,10 @@ export function ReportList({
             {item.length < columns ? <View className="flex-1" /> : null}
           </View>
         )}
+        ListHeaderComponent={header}
         ListEmptyComponent={
           reports.length === 0 ? (
-            <EmptyState {...emptyStates[status]} />
+            empty
           ) : (
             <Text className="py-10 text-center font-sans text-base text-muted">
               Ningún reporte coincide con «{search.trim()}». Revisa cómo lo escribiste.

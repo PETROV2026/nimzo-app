@@ -7,31 +7,46 @@ import { branchPlace } from '@/clients/use-clients';
 import { Icon, type IconName } from '@/components/icon';
 import { InactiveBadge } from '@/components/inactive-badge';
 import { TextAction } from '@/components/text-action';
+import { ReportList } from '@/reports/report-list';
+import { useBranchReports } from '@/reports/reports-db';
 import { colors } from '@/theme';
 import { syncLabel } from '@/clients/clients-sync';
 
-type BranchTab = 'pending' | 'sent' | 'systems';
+export type BranchTab = 'pending' | 'sent' | 'systems';
+type ReportTab = Exclude<BranchTab, 'systems'>;
+type TabItem = { key: BranchTab; label: string; icon: IconName; count: number };
+type TabEmptyProps = { icon: IconName; title: string; description: string };
+
+const card = 'overflow-hidden rounded-2xl border border-border bg-background';
+
+const reportEmpty: Record<ReportTab, TabEmptyProps> = {
+  sent: {
+    icon: 'paper-plane-outline',
+    title: 'Aún no has enviado reportes de esta sucursal.',
+    description: 'Cuando envíes uno, aparecerá aquí con su folio y la fecha de envío.',
+  },
+  pending: {
+    icon: 'time-outline',
+    title: 'No hay reportes pendientes en esta sucursal.',
+    description: 'Aquí aparecerán los reportes que estás llenando y los que falta firmar o enviar.',
+  },
+};
 
 type BranchDetailProps = {
   branch: LocalBranch;
   clientName: string;
   backLabel: string;
+  technicianId: string;
   systems: LocalSystem[];
+  tab: BranchTab;
+  onTabChange: (tab: BranchTab) => void;
   onBack: () => void;
   onEdit: () => void;
   onAddSystem: () => void;
   onEditSystem: (system: LocalSystem) => void;
 };
 
-function TabEmpty({
-  icon,
-  title,
-  description,
-}: {
-  icon: IconName;
-  title: string;
-  description: string;
-}) {
+function TabEmpty({ icon, title, description }: TabEmptyProps) {
   return (
     <View className="items-center gap-3 px-6 py-12">
       <Icon name={icon} size={48} color={colors['border-strong']} />
@@ -140,28 +155,78 @@ function BranchSystems({
   );
 }
 
+function BranchTabs({
+  tabs,
+  value,
+  onChange,
+}: {
+  tabs: TabItem[];
+  value: BranchTab;
+  onChange: (tab: BranchTab) => void;
+}) {
+  return (
+    <View accessibilityRole="tablist" className={`flex-row ${card}`}>
+      {tabs.map((item) => {
+        const selected = item.key === value;
+        return (
+          <Pressable
+            key={item.key}
+            onPress={() => onChange(item.key)}
+            accessibilityRole="tab"
+            accessibilityLabel={item.count ? `${item.label}, ${item.count}` : item.label}
+            accessibilityState={{ selected }}
+            className="min-h-16 flex-1 items-center justify-center active:bg-surface"
+          >
+            <View className="flex-row items-center gap-2.5 px-3">
+              <Icon
+                name={item.icon}
+                size={22}
+                color={selected ? colors.foreground : colors.muted}
+              />
+              <Text
+                className={`text-lg ${selected ? 'font-sans-semibold text-foreground' : 'font-sans-medium text-muted'}`}
+              >
+                {item.label}
+              </Text>
+              {item.count ? (
+                <Text className="font-sans-medium text-base text-muted">{item.count}</Text>
+              ) : null}
+            </View>
+            {selected ? (
+              <View className="absolute bottom-0 left-6 right-6 h-1 rounded-t-full bg-danger" />
+            ) : null}
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 export function BranchDetail({
   branch,
   clientName,
   backLabel,
+  technicianId,
   systems,
+  tab,
+  onTabChange,
   onBack,
   onEdit,
   onAddSystem,
   onEditSystem,
 }: BranchDetailProps) {
-  const [tab, setTab] = useState<BranchTab>('sent');
+  const reports = useBranchReports(technicianId, branch.id);
   const activeSystems = systems.filter((system) => system.isActive).length;
   const location = [branch.address, branchPlace(branch)].filter(Boolean).join(', ');
   const status = [syncLabel(branch)].filter(Boolean);
-  const tabs: { key: BranchTab; label: string; icon: IconName; count?: number }[] = [
-    { key: 'sent', label: 'Enviados', icon: 'paper-plane-outline' },
-    { key: 'pending', label: 'Pendientes', icon: 'time-outline' },
+  const tabs: TabItem[] = [
+    { key: 'sent', label: 'Enviados', icon: 'paper-plane-outline', count: reports.sent.length },
+    { key: 'pending', label: 'Pendientes', icon: 'time-outline', count: reports.pending.length },
     { key: 'systems', label: 'Sistemas', icon: 'construct-outline', count: activeSystems },
   ];
 
-  return (
-    <ScrollView className="flex-1 bg-canvas" contentContainerClassName="gap-6 p-6 pb-10">
+  const header = (
+    <View className="gap-6 pt-4">
       <Pressable
         onPress={onBack}
         accessibilityRole="button"
@@ -207,65 +272,35 @@ export function BranchDetail({
         </Text>
       )}
 
-      <View className="overflow-hidden rounded-2xl border border-border bg-background">
-        <View accessibilityRole="tablist" className="flex-row border-b border-border">
-          {tabs.map((item) => {
-            const selected = item.key === tab;
-            return (
-              <Pressable
-                key={item.key}
-                onPress={() => setTab(item.key)}
-                accessibilityRole="tab"
-                accessibilityLabel={item.count ? `${item.label}, ${item.count}` : item.label}
-                accessibilityState={{ selected }}
-                className="min-h-16 flex-1 items-center justify-center active:bg-surface"
-              >
-                <View className="flex-row items-center gap-2.5 px-3">
-                  <Icon
-                    name={item.icon}
-                    size={22}
-                    color={selected ? colors.foreground : colors.muted}
-                  />
-                  <Text
-                    className={`text-lg ${selected ? 'font-sans-semibold text-foreground' : 'font-sans-medium text-muted'}`}
-                  >
-                    {item.label}
-                  </Text>
-                  {item.count ? (
-                    <Text className="font-sans-medium text-base text-muted">{item.count}</Text>
-                  ) : null}
-                </View>
-                {selected ? (
-                  <View className="absolute bottom-0 left-6 right-6 h-1 rounded-t-full bg-danger" />
-                ) : null}
-              </Pressable>
-            );
-          })}
-        </View>
+      <BranchTabs tabs={tabs} value={tab} onChange={onTabChange} />
+    </View>
+  );
 
-        {tab === 'sent' ? (
-          <TabEmpty
-            icon="paper-plane-outline"
-            title="Aún no has enviado reportes de esta sucursal."
-            description="Cuando envíes uno, aparecerá aquí con su folio y la fecha de envío."
-          />
-        ) : null}
-        {tab === 'pending' ? (
-          <TabEmpty
-            icon="time-outline"
-            title="No hay reportes pendientes en esta sucursal."
-            description="Aquí aparecerán los reportes que estás llenando y los que falta firmar o enviar."
-          />
-        ) : null}
-        {tab === 'systems' ? (
+  if (tab === 'systems') {
+    return (
+      <ScrollView className="flex-1 bg-canvas" contentContainerClassName="gap-3 px-6 pb-10 pt-2">
+        {header}
+        <View className={card}>
           <BranchSystems
             systems={systems}
             canAdd={branch.isActive}
             onAdd={onAddSystem}
             onEdit={onEditSystem}
           />
-        ) : null}
-      </View>
-    </ScrollView>
+        </View>
+      </ScrollView>
+    );
+  }
+
+  return (
+    <ReportList
+      reports={reports[tab]}
+      header={header}
+      empty={
+        <View className={card}>
+          <TabEmpty {...reportEmpty[tab]} />
+        </View>
+      }
+    />
   );
 }

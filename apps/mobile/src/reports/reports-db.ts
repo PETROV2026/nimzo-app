@@ -146,6 +146,19 @@ export function useReportCounts(technicianId: string) {
   return { draft: count('draft'), pending: count('pending'), sent: count('sent') };
 }
 
+const newestFirst = (a: LocalReport, b: LocalReport) => b.updatedAt.localeCompare(a.updatedAt);
+
+export function useBranchReports(technicianId: string, branchId: string) {
+  const drafts = useReports(technicianId, 'draft');
+  const pending = useReports(technicianId, 'pending');
+  const sent = useReports(technicianId, 'sent');
+  const ofBranch = (report: LocalReport) => report.branchId === branchId;
+  return {
+    pending: [...drafts, ...pending].filter(ofBranch).sort(newestFirst),
+    sent: sent.filter(ofBranch),
+  };
+}
+
 export function readReport(id: string) {
   const row = db.getFirstSync<ReportRow>('select * from reports where id = ?', id);
   return row ? fromRow(row) : null;

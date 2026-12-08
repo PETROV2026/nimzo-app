@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { FlatList, Modal, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useIsFocused } from 'expo-router';
 import { useSession } from '@/auth/session-provider';
 import {
   createClient,
@@ -27,7 +28,7 @@ import { clientRows } from '@/clients/client-rows';
 import { groupByClient, useBranches, useClients, useSystems } from '@/clients/use-clients';
 import { AddButton } from '@/components/add-button';
 import { Button } from '@/components/button';
-import { BranchDetail } from '@/components/clients/branch-detail';
+import { BranchDetail, type BranchTab } from '@/components/clients/branch-detail';
 import { BranchFormDialog } from '@/components/clients/branch-form-dialog';
 import { ClientDetail } from '@/components/clients/client-detail';
 import { ClientFormDialog } from '@/components/clients/client-form-dialog';
@@ -64,6 +65,8 @@ export default function ClientsScreen() {
   const [systemForm, setSystemForm] = useState<SystemFormState>(null);
   const [deactivatingSystem, setDeactivatingSystem] = useState<LocalSystem | null>(null);
   const { toast, showToast } = useToast();
+  const [branchTab, setBranchTab] = useState<BranchTab>('sent');
+  const isFocused = useIsFocused();
   const allClients = useClients(technicianId);
   const clients = useClients(technicianId, search);
   const allBranches = useBranches(technicianId);
@@ -181,6 +184,11 @@ export default function ClientsScreen() {
     else setSelectedId(null);
   }
 
+  function openBranchDetail(branch: LocalBranch) {
+    setBranchTab('sent');
+    setOpenBranchId(branch.id);
+  }
+
   const list =
     allClients.length === 0 ? (
       <EmptyState
@@ -233,7 +241,7 @@ export default function ClientsScreen() {
                       branchesWithPendingSystems.has(branch.id),
                     )}
                     onOpenClient={() => setSelectedId(client.id)}
-                    onOpenBranch={(branch) => setOpenBranchId(branch.id)}
+                    onOpenBranch={openBranchDetail}
                     onAddBranch={() => setBranchForm({ client })}
                   />
                 ))}
@@ -251,6 +259,9 @@ export default function ClientsScreen() {
         branch={openBranch}
         clientName={openBranchClient.name}
         backLabel={selected ? selected.name : 'Clientes'}
+        technicianId={technicianId}
+        tab={branchTab}
+        onTabChange={setBranchTab}
         systems={openBranchSystems}
         onBack={() => setOpenBranchId(null)}
         onEdit={() => setBranchForm({ client: openBranchClient, branch: openBranch })}
@@ -266,7 +277,7 @@ export default function ClientsScreen() {
         onEdit={() => setForm({ mode: 'edit', client: selected })}
         onToggleActive={handleToggleActive}
         onAddBranch={() => setBranchForm({ client: selected })}
-        onOpenBranch={(branch) => setOpenBranchId(branch.id)}
+        onOpenBranch={openBranchDetail}
       />
     ) : null;
 
@@ -353,6 +364,7 @@ export default function ClientsScreen() {
       ) : null}
       {detail ? (
         <Modal
+          visible={isFocused}
           animationType="slide"
           statusBarTranslucent
           navigationBarTranslucent
