@@ -1,18 +1,6 @@
-import { formatFolio } from '../../../../packages/shared/src/report.ts';
 import { photoFiles, withBucketPaths } from './report-rules.ts';
 
 export type PdfSource = 'saved-copy' | 'device' | 'cloud' | 'offline';
-
-export function reportPdfName(folio: number, clientName: string | null | undefined) {
-  const client = (clientName ?? '')
-    .replace(/[\\/:*?"<>|\r\n]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-  const base = client
-    ? `Reporte ${formatFolio(folio)} - ${client}`
-    : `Reporte ${formatFolio(folio)}`;
-  return `${base.slice(0, 120).trim()}.pdf`;
-}
 
 function fileName(uri: string) {
   return uri.slice(uri.lastIndexOf('/') + 1);

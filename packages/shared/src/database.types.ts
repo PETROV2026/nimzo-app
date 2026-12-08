@@ -592,7 +592,7 @@ export type Database = {
     Functions: {
       admin_diagnostics: { Args: Record<PropertyKey, never>; Returns: Json };
       claim_report_delivery: {
-        Args: { target_report: string };
+        Args: { resend?: boolean; target_report: string };
         Returns: {
           attempt: number;
           outcome: string;

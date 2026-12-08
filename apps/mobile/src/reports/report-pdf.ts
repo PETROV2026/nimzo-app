@@ -6,6 +6,7 @@ import {
   reportFilesBucket,
   type ReportPdfImages,
   reportPdfFile,
+  reportFileName,
   reportPdfHtml,
   type ReportPdfSnapshot,
   reportPhotoPaths,
@@ -27,7 +28,6 @@ import {
   localPhotoSources,
   pdfAnswers,
   pdfSource,
-  reportPdfName,
 } from '@/reports/report-pdf-rules';
 import { reportFolder } from '@/reports/report-rules';
 import type { LocalReport } from '@/reports/reports-db';
@@ -194,9 +194,10 @@ async function printContent(content: PdfContent, technician: Technician, target:
     supervisorName: content.supervisorName,
     images: content.images,
   });
-  const { uri } = await Print.printToFileAsync({ html, ...letter });
+  const { base64 } = await Print.printToFileAsync({ html, ...letter, base64: true });
+  if (!base64) throw new Error('expo-print returned no PDF data.');
   if (target.exists) target.delete();
-  new File(uri).moveSync(target);
+  target.writeSync(base64, { encoding: 'base64' });
   return target;
 }
 
@@ -258,9 +259,15 @@ async function reportPdf(report: LocalReport, online: boolean) {
 
 export async function shareReportPdf(report: LocalReport, online: boolean) {
   const pdf = await reportPdf(report, online);
+  const form = formNames(report.formCode);
   const shared = new File(
     Paths.cache,
-    reportPdfName(report.folio ?? 0, report.snapshot?.client.name),
+    reportFileName({
+      folio: report.folio ?? 0,
+      formName: form.name,
+      formSubtitle: form.subtitle,
+      clientName: report.snapshot?.client.name,
+    }),
   );
   if (shared.exists) shared.delete();
   pdf.copySync(shared);

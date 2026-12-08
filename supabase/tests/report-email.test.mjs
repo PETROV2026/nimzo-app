@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { reportPdfFile } from '../../packages/shared/src/report.ts';
+import { reportFileName, reportPdfFile } from '../../packages/shared/src/report.ts';
 import {
   bytesToBase64,
+  reportAttachmentName,
   reportEmailContent,
   reportEmailSender,
   reportPdfPath,
@@ -120,8 +121,18 @@ describe('reportEmailContent', () => {
     );
   });
 
-  test('the attachment is named after the folio', () => {
-    assert.equal(content.filename, 'reporte-000123.pdf');
+  test('the attachment has the same professional name as the shared PDF', () => {
+    assert.equal(
+      content.filename,
+      'Reporte de servicio 000123 - Prueba de bomba contra incendio (Anual) - Hospital Ejemplo (demo).pdf',
+    );
+    for (const name of [
+      { folio: 7, formName: 'Rociadores', formSubtitle: null, clientName: null },
+      { folio: 1, formName: 'Bomba', formSubtitle: 'Anual', clientName: 'Planta 2/3: "Norte" <A|B>?*' },
+      { folio: 1, formName: 'Bomba', formSubtitle: ' ', clientName: 'x'.repeat(300) },
+    ]) {
+      assert.equal(reportAttachmentName(name), reportFileName(name));
+    }
   });
 
   test('the text names the client, the branch, the date in Mexico and the technician', () => {

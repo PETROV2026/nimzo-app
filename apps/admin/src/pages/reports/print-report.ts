@@ -5,6 +5,7 @@ import {
   formatFolio,
   reportFilesBucket,
   type ReportPdfSnapshot,
+  reportDocumentTitle,
   reportPdfHtml,
   reportFolder,
   reportPhotoPaths,
@@ -97,5 +98,13 @@ export async function printReport(report: ReportDetail, definition: FormDefiniti
     },
   });
 
-  await printHtml(html, clientName ? `Reporte ${folio} - ${clientName}` : `Reporte ${folio}`);
+  await printHtml(
+    html,
+    reportDocumentTitle({
+      folio: report.folio,
+      formName: report.form?.name ?? report.form_code,
+      formSubtitle: report.form?.subtitle ?? null,
+      clientName,
+    }),
+  );
 }
