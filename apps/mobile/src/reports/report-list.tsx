@@ -1,4 +1,11 @@
-import { formDefinitionFor, formTitle, matchesSearch, missingRequired } from '@nimzo/shared';
+import {
+  formatFolio,
+  formDefinitionFor,
+  formTitle,
+  matchesSearch,
+  missingRequired,
+  type ReportStatus,
+} from '@nimzo/shared';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { FlatList, Pressable, Text, useWindowDimensions, View } from 'react-native';
@@ -9,22 +16,14 @@ import { HighlightedText } from '@/components/highlighted-text';
 import { Icon, type IconName } from '@/components/icon';
 import { FormIcon } from '@/components/service-forms/form-icon';
 import { type ReportCardStatus, reportCardStatus, reportRows } from '@/reports/report-card-status';
-import {
-  canDeleteReport,
-  isFullySigned,
-  type LocalReportStatus,
-  type ReportSnapshot,
-} from '@/reports/report-rules';
+import { canDeleteReport, isFullySigned, type ReportSnapshot } from '@/reports/report-rules';
 import { deleteDraft, type LocalReport, useReports } from '@/reports/reports-db';
 import { type LocalServiceForm, useServiceForms } from '@/service-forms/service-forms-db';
 import { colors } from '@/theme';
 
 const dateTime = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeStyle: 'short' });
 
-const emptyStates: Record<
-  LocalReportStatus,
-  { icon: IconName; title: string; description: string }
-> = {
+const emptyStates: Record<ReportStatus, { icon: IconName; title: string; description: string }> = {
   draft: {
     icon: 'play-circle-outline',
     title: 'No tienes reportes activos',
@@ -34,6 +33,11 @@ const emptyStates: Record<
     icon: 'hourglass-outline',
     title: 'No tienes reportes pendientes',
     description: 'Los reportes terminados y firmados aparecen aquí, listos para enviar.',
+  },
+  sent: {
+    icon: 'time-outline',
+    title: 'Aún no has enviado reportes',
+    description: 'Cuando envíes un reporte, aparecerá aquí con su folio.',
   },
 };
 
@@ -46,6 +50,15 @@ function placeOf(snapshot: ReportSnapshot | null) {
   return [snapshot.client.name, snapshot.branch.name, snapshot.system?.name]
     .filter(Boolean)
     .join(', ');
+}
+
+function folioOf(report: LocalReport) {
+  return report.folio === null ? '' : `Folio ${formatFolio(report.folio)}`;
+}
+
+function dateOf(report: LocalReport) {
+  const date = dateTime.format(new Date(report.updatedAt));
+  return report.status === 'sent' ? `Enviado el ${date}` : `Modificado el ${date}`;
 }
 
 function useCardStatus(report: LocalReport) {
@@ -81,6 +94,25 @@ function StatusBadge({ status }: { status: ReportCardStatus }) {
   );
 }
 
+type ReportMetaProps = { report: LocalReport; status: ReportCardStatus; search: string };
+
+function ReportMeta({ report, status, search }: ReportMetaProps) {
+  const folio = folioOf(report);
+  return (
+    <View className="mt-1 flex-row flex-wrap items-center gap-x-3 gap-y-1.5">
+      <StatusBadge status={status} />
+      {folio ? (
+        <HighlightedText
+          text={folio}
+          term={search}
+          className="font-sans-semibold text-sm text-foreground"
+        />
+      ) : null}
+      <Text className="font-sans text-sm text-muted">{dateOf(report)}</Text>
+    </View>
+  );
+}
+
 type ReportCardProps = {
   report: LocalReport;
   form?: LocalServiceForm;
@@ -92,11 +124,19 @@ function ReportCard({ report, form, search, onDelete }: ReportCardProps) {
   const title = titleOf(form);
   const status = useCardStatus(report);
   const { snapshot } = report;
+  const sent = report.status === 'sent';
   return (
     <View className="flex-1 flex-row items-center overflow-hidden rounded-2xl border border-border bg-background">
       <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={[title, snapshot?.client.name, snapshot?.branch.name, status.label]
+        disabled={sent}
+        accessibilityRole={sent ? undefined : 'button'}
+        accessibilityLabel={[
+          title,
+          snapshot?.client.name,
+          snapshot?.branch.name,
+          folioOf(report),
+          status.label,
+        ]
           .filter(Boolean)
           .join(', ')}
         onPress={() =>
@@ -140,14 +180,9 @@ function ReportCard({ report, form, search, onDelete }: ReportCardProps) {
               className="font-sans text-sm text-muted"
             />
           ) : null}
-          <View className="mt-1 flex-row flex-wrap items-center gap-x-3 gap-y-1.5">
-            <StatusBadge status={status} />
-            <Text className="font-sans text-sm text-muted">
-              Modificado el {dateTime.format(new Date(report.updatedAt))}
-            </Text>
-          </View>
+          <ReportMeta report={report} status={status} search={search} />
         </View>
-        <Icon name="chevron-forward" size={24} color={colors.muted} />
+        {sent ? null : <Icon name="chevron-forward" size={24} color={colors.muted} />}
       </Pressable>
       {canDeleteReport(report.status) ? (
         <Pressable
@@ -169,7 +204,7 @@ export function ReportList({
   search = '',
 }: {
   technicianId: string;
-  status: LocalReportStatus;
+  status: ReportStatus;
   search?: string;
 }) {
   const reports = useReports(technicianId, status);
@@ -179,7 +214,10 @@ export function ReportList({
   const { width } = useWindowDimensions();
   const columns = width >= 1000 ? 2 : 1;
   const shown = reports.filter((report) =>
-    matchesSearch(`${titleOf(byCode.get(report.formCode))}\n${placeOf(report.snapshot)}`, search),
+    matchesSearch(
+      `${titleOf(byCode.get(report.formCode))}\n${placeOf(report.snapshot)}\n${folioOf(report)}`,
+      search,
+    ),
   );
   const rows = reportRows(shown, columns);
 

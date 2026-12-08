@@ -1,4 +1,4 @@
-import { formTitle, matchesSearch } from '@nimzo/shared';
+import { formTitle, matchesSearch, type ReportStatus } from '@nimzo/shared';
 import { useState } from 'react';
 import { router } from 'expo-router';
 import { ScrollView, Text, useWindowDimensions, View } from 'react-native';
@@ -8,7 +8,6 @@ import { type Segment, SegmentedControl } from '@/components/segmented-control';
 import { ServiceFormCard } from '@/components/service-forms/service-form-card';
 import { useSession } from '@/auth/session-provider';
 import { ReportList } from '@/reports/report-list';
-import type { LocalReportStatus } from '@/reports/report-rules';
 import { useReportCounts } from '@/reports/reports-db';
 import { type LocalServiceForm, useServiceForms } from '@/service-forms/service-forms-db';
 
@@ -37,9 +36,10 @@ const sections: Segment<Section>[] = [
   },
 ];
 
-const reportStatuses: Partial<Record<Section, LocalReportStatus>> = {
+const reportStatuses: Partial<Record<Section, ReportStatus>> = {
   active: 'draft',
   pending: 'pending',
+  history: 'sent',
 };
 
 type ServiceFormGridProps = {
@@ -131,22 +131,14 @@ export default function ServicesScreen() {
           keyboardShouldPersistTaps="handled"
           contentContainerClassName="flex-grow gap-5 px-6 pb-6 pt-2"
         >
-          {current === 'new' ? (
-            <ServiceFormGrid
-              catalog={catalog}
-              search={headerSearch.term}
-              columns={columns}
-              onPick={(form) =>
-                router.push({ pathname: '/forms/[code]', params: { code: form.code } })
-              }
-            />
-          ) : (
-            <EmptyState
-              icon="time-outline"
-              title="Aún no has enviado reportes"
-              description="Cuando envíes un reporte, aparecerá aquí con su folio."
-            />
-          )}
+          <ServiceFormGrid
+            catalog={catalog}
+            search={headerSearch.term}
+            columns={columns}
+            onPick={(form) =>
+              router.push({ pathname: '/forms/[code]', params: { code: form.code } })
+            }
+          />
         </ScrollView>
       )}
     </>
