@@ -7,7 +7,7 @@ import { HeaderSearchButton, useHeaderSearch } from '@/components/header-search'
 import { type Segment, SegmentedControl } from '@/components/segmented-control';
 import { ServiceFormCard } from '@/components/service-forms/service-form-card';
 import { useSession } from '@/auth/session-provider';
-import { ReportList } from '@/reports/report-list';
+import { StatusReportList } from '@/reports/report-list';
 import { useReportCounts } from '@/reports/reports-db';
 import { type LocalServiceForm, useServiceForms } from '@/service-forms/service-forms-db';
 
@@ -125,7 +125,11 @@ export default function ServicesScreen() {
         />
       </View>
       {reportStatus ? (
-        <ReportList technicianId={technicianId} status={reportStatus} search={headerSearch.term} />
+        <StatusReportList
+          technicianId={technicianId}
+          status={reportStatus}
+          search={headerSearch.term}
+        />
       ) : (
         <ScrollView
           keyboardShouldPersistTaps="handled"
