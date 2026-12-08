@@ -194,9 +194,10 @@ async function printContent(content: PdfContent, technician: Technician, target:
     supervisorName: content.supervisorName,
     images: content.images,
   });
-  const { uri } = await Print.printToFileAsync({ html, ...letter });
+  const { base64 } = await Print.printToFileAsync({ html, ...letter, base64: true });
+  if (!base64) throw new Error('expo-print returned no PDF data.');
   if (target.exists) target.delete();
-  new File(uri).moveSync(target);
+  target.writeSync(base64, { encoding: 'base64' });
   return target;
 }
 
