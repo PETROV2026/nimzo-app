@@ -3,7 +3,7 @@ import { formatFolio } from '../../../../packages/shared/src/report.ts';
 
 const dateTime = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeStyle: 'short' });
 
-export type ReportCardTone = 'todo' | 'ready';
+export type ReportCardTone = 'todo' | 'ready' | 'waiting';
 
 export type ReportCardStatus = { tone: ReportCardTone; label: string };
 

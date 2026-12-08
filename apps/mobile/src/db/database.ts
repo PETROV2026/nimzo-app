@@ -151,6 +151,12 @@ const migrations = [
   alter table reports_next rename to reports;
   create index reports_technician_idx on reports (technician_id, status, updated_at);
   `,
+  `
+  alter table reports add column email_status text
+    check (email_status is null or email_status in ('pending', 'sending', 'sent', 'failed'));
+  alter table reports add column email_attempts integer not null default 0;
+  update reports set email_status = 'pending' where status = 'sent' and id not like 'demo-%';
+  `,
 ];
 
 export const db = openDatabaseSync('nimzo.db');

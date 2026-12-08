@@ -20,6 +20,7 @@ import {
   folioLabel,
   type ReportCardStatus,
   reportCardStatus,
+  type ReportCardTone,
   reportRows,
 } from '@/reports/report-card-status';
 import { canDeleteReport, isFullySigned, type ReportSnapshot } from '@/reports/report-rules';
@@ -27,6 +28,7 @@ import { deleteDraft, type LocalReport, useReports } from '@/reports/reports-db'
 import { type LocalServiceForm, useServiceForms } from '@/service-forms/service-forms-db';
 import { reportError } from '@/lib/monitoring';
 import { useOnline } from '@/lib/use-online';
+import { emailBadge } from '@/reports/report-email-rules';
 import { ReportPdfError, shareReportPdf } from '@/reports/report-pdf';
 import { colors } from '@/theme';
 
@@ -72,22 +74,33 @@ function useCardStatus(report: LocalReport) {
   }, [report]);
 }
 
+const badgeStyles: Record<
+  ReportCardTone,
+  { box: string; text: string; icon: IconName; color: string }
+> = {
+  ready: {
+    box: 'bg-primary/10',
+    text: 'text-primary-strong',
+    icon: 'checkmark-circle',
+    color: colors['primary-strong'],
+  },
+  todo: {
+    box: 'bg-accent/30',
+    text: 'text-on-accent',
+    icon: 'alert-circle-outline',
+    color: colors['on-accent'],
+  },
+  waiting: { box: 'bg-border/60', text: 'text-muted', icon: 'time-outline', color: colors.muted },
+};
+
 function StatusBadge({ status }: { status: ReportCardStatus }) {
-  const ready = status.tone === 'ready';
+  const style = badgeStyles[status.tone];
   return (
     <View
-      className={`flex-row items-center gap-1.5 self-start rounded-full px-3 py-1 ${ready ? 'bg-primary/10' : 'bg-accent/30'}`}
+      className={`flex-row items-center gap-1.5 self-start rounded-full px-3 py-1 ${style.box}`}
     >
-      <Icon
-        name={ready ? 'checkmark-circle' : 'alert-circle-outline'}
-        size={18}
-        color={ready ? colors['primary-strong'] : colors['on-accent']}
-      />
-      <Text
-        className={`font-sans-semibold text-sm ${ready ? 'text-primary-strong' : 'text-on-accent'}`}
-      >
-        {status.label}
-      </Text>
+      <Icon name={style.icon} size={18} color={style.color} />
+      <Text className={`font-sans-semibold text-sm ${style.text}`}>{status.label}</Text>
     </View>
   );
 }
@@ -96,9 +109,12 @@ type ReportMetaProps = { report: LocalReport; status: ReportCardStatus; search: 
 
 function ReportMeta({ report, status, search }: ReportMetaProps) {
   const folio = folioLabel(report);
+  const email =
+    report.status === 'sent' ? emailBadge(report.emailStatus, report.emailAttempts) : null;
   return (
     <View className="mt-1 flex-row flex-wrap items-center gap-x-3 gap-y-1.5">
       <StatusBadge status={status} />
+      {email ? <StatusBadge status={email} /> : null}
       {folio ? (
         <HighlightedText
           text={folio}
@@ -130,6 +146,7 @@ function ReportCard({ report, form, search, onDelete, onShare }: ReportCardProps
     snapshot?.branch.name,
     folioLabel(report),
     status.label,
+    sent ? emailBadge(report.emailStatus, report.emailAttempts)?.label : null,
     sent ? dateLabel(report) : null,
   ]
     .filter(Boolean)

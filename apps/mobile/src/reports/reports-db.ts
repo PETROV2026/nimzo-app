@@ -8,6 +8,7 @@ import { db } from '@/db/database';
 import { createTableStore } from '@/db/table-store';
 import type { SignaturesValue } from '@/forms/signatures-block';
 import { deletePhoto } from '@/lib/save-photo';
+import type { ReportEmailStatus } from '@/reports/report-email-rules';
 import {
   buildSnapshot,
   isFullySigned,
@@ -37,6 +38,8 @@ export type LocalReport = {
   signedAt: string | null;
   folio: number | null;
   sendError: string | null;
+  emailStatus: ReportEmailStatus | null;
+  emailAttempts: number;
 };
 
 type ReportRow = {
@@ -59,6 +62,8 @@ type ReportRow = {
   signed_at: string | null;
   folio: number | null;
   send_error: string | null;
+  email_status: ReportEmailStatus | null;
+  email_attempts: number;
 };
 
 type NewReport = {
@@ -93,6 +98,8 @@ function fromRow(row: ReportRow): LocalReport {
     signedAt: row.signed_at,
     folio: row.folio,
     sendError: row.send_error,
+    emailStatus: row.email_status,
+    emailAttempts: row.email_attempts,
   };
 }
 
@@ -287,7 +294,7 @@ export function deleteDraft(id: string) {
 export function markSent(id: string, folio: number) {
   const before = readReport(id);
   const result = db.runSync(
-    `update reports set status = 'sent', folio = ?, send_error = null,
+    `update reports set status = 'sent', folio = ?, send_error = null, email_status = 'pending',
        supervisor_signature_uri = null, technician_signature_uri = null, updated_at = ?
      where id = ? and status = 'pending'`,
     folio,
@@ -310,4 +317,46 @@ export function markRejected(id: string, cause: string) {
   if (result.changes === 0) return false;
   notifyReports();
   return true;
+}
+
+const emailPendingWhere = `technician_id = ? and status = 'sent' and id not like 'demo-%'
+  and email_status is not null and email_status <> 'sent'
+  and not (email_status = 'failed' and email_attempts >= ?)`;
+
+export function emailPendingReports(technicianId: string, maxAttempts: number, limit: number) {
+  return db
+    .getAllSync<ReportRow>(
+      `select * from reports where ${emailPendingWhere} order by updated_at limit ?`,
+      technicianId,
+      maxAttempts,
+      limit,
+    )
+    .map(fromRow);
+}
+
+export function emailPendingCount(technicianId: string, maxAttempts: number) {
+  return (
+    db.getFirstSync<{ count: number }>(
+      `select count(*) as count from reports where ${emailPendingWhere}`,
+      technicianId,
+      maxAttempts,
+    )?.count ?? 0
+  );
+}
+
+export function setEmailStatus(id: string, status: ReportEmailStatus, attempts: number) {
+  const result = db.runSync(
+    `update reports set email_status = ?, email_attempts = ?
+     where id = ? and status = 'sent' and (email_status is not ? or email_attempts <> ?)`,
+    status,
+    attempts,
+    id,
+    status,
+    attempts,
+  );
+  if (result.changes > 0) notifyReports();
+}
+
+export function subscribeReports(listener: () => void) {
+  return stores.sent.subscribe(listener);
 }
