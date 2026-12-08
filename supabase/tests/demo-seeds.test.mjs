@@ -9,6 +9,7 @@ const seedsDir = join(import.meta.dirname, '..', 'seeds');
 const insertSql = readFileSync(join(seedsDir, 'demo-catalogs.sql'), 'utf8');
 const removeSql = readFileSync(join(seedsDir, 'remove-demo-catalogs.sql'), 'utf8');
 const reportsSql = readFileSync(join(seedsDir, 'demo-reports.sql'), 'utf8');
+const deliveriesSql = readFileSync(join(seedsDir, 'demo-deliveries.sql'), 'utf8');
 
 const DEMO_TECH = '00000000-0000-0000-0000-0000000000e5';
 const REAL_TECH = '00000000-0000-0000-0000-0000000000f5';
@@ -150,6 +151,32 @@ describe('demo catalogs seed', () => {
     assert.equal(Number(result.reports), 0);
   });
 
+  test('demo deliveries show every email state on the demo reports', async () => {
+    const result = await runSeed(deliveriesSql);
+    assert.ok(Number(result.deliveries) > 50);
+    const { rows } = await db.query(
+      `select count(*) filter (where d.status = 'sent')::int as sent,
+              count(*) filter (where d.status = 'failed')::int as failed,
+              count(*) filter (where d.report_id is null)::int as not_sent,
+              count(*) filter (where d.status = 'failed' and d.last_error is null)::int as failed_without_error,
+              count(*) filter (where d.status = 'sent' and (d.sent_at is null or d.message_id is null))::int as sent_without_time,
+              count(*) filter (where cardinality(d.copies) > 0 and not d.copies <@ array['copias.nimzo@ejemplo.com'])::int as real_copies,
+              count(*) filter (where exists (select 1 from unnest(d.recipients) as recipient where recipient not like '%@ejemplo.com'))::int as real_recipients
+       from public.reports r left join public.report_deliveries d on d.report_id = r.id`,
+    );
+    const states = rows[0];
+    assert.ok(states.sent > 0 && states.failed > 0 && states.not_sent > 0, JSON.stringify(states));
+    assert.equal(states.failed_without_error, 0);
+    assert.equal(states.sent_without_time, 0);
+    assert.equal(states.real_copies, 0);
+    assert.equal(states.real_recipients, 0);
+  });
+
+  test('running the deliveries seed again inserts nothing', async () => {
+    const result = await runSeed(deliveriesSql);
+    assert.equal(Number(result.deliveries), 0);
+  });
+
   test('the removal script deletes only the demo data, packages included', async () => {
     const branch = (await db.query('select id from public.branches where technician_id = $1 limit 1', [DEMO_TECH]))
       .rows[0].id;
@@ -165,7 +192,10 @@ describe('demo catalogs seed', () => {
     );
     await db.query(removeSql);
     assert.deepEqual(await counts(), { clients: 1, branches: 0, systems: 0 });
-    const { rows } = await db.query('select count(*)::int as count from public.reports');
-    assert.equal(rows[0].count, 0);
+    const { rows } = await db.query(
+      `select (select count(*) from public.reports)::int as reports,
+              (select count(*) from public.report_deliveries)::int as deliveries`,
+    );
+    assert.deepEqual(rows[0], { reports: 0, deliveries: 0 });
   });
 });

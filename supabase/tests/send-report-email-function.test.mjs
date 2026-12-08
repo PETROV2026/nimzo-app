@@ -31,10 +31,10 @@ const report = {
   formSubtitle: 'Semanal',
   signedAt: '2026-12-01T16:00:00Z',
   snapshot: {
-    client: { name: 'Cliente (demo)', contact_email: 'cliente@ejemplo.com' },
-    branch: { name: 'Sucursal Norte', contact_email: 'sucursal@ejemplo.com' },
+    client: { name: 'Cliente (demo)', contact_email: 'cliente@cliente.test' },
+    branch: { name: 'Sucursal Norte', contact_email: 'sucursal@cliente.test' },
   },
-  technician: { name: 'Técnico Ejemplo', email: 'tecnico@ejemplo.com', phone: null },
+  technician: { name: 'Técnico Ejemplo', email: 'tecnico@nimzo.test', phone: null },
 };
 
 function fakeBackend() {
@@ -49,8 +49,8 @@ function fakeBackend() {
       if (reportThrows) throw new Error('database down');
       return reportId === REPORT ? report : null;
     },
-    async claimDelivery(reportId) {
-      calls.push(['claim', reportId]);
+    async claimDelivery(reportId, resend) {
+      calls.push(['claim', reportId, resend]);
       return claim;
     },
     async finishDelivery(reportId, attempt, result) {
@@ -68,7 +68,7 @@ function fakeBackend() {
   };
 }
 
-const settings = { fromAddress: 'reportes@ejemplo.com', copyAddress: 'copias@ejemplo.com' };
+const settings = { fromAddress: 'reportes@nimzo.test', copyAddress: 'copias@nimzo.test' };
 
 async function call(body, { token = 'tech-token', method = 'POST', options = settings } = {}) {
   const handle = createHandler(fakeBackend(), options);
@@ -149,10 +149,10 @@ describe('send-report-email', () => {
     assert.deepEqual(result, { status: 200, body: { status: 'sent' } });
 
     const [email] = sent();
-    assert.equal(email.from, '"Técnico Ejemplo vía Nimzo" <reportes@ejemplo.com>');
-    assert.deepEqual(email.to, ['sucursal@ejemplo.com']);
-    assert.deepEqual(email.cc, ['copias@ejemplo.com', 'tecnico@ejemplo.com']);
-    assert.equal(email.replyTo, 'tecnico@ejemplo.com');
+    assert.equal(email.from, '"Técnico Ejemplo vía Nimzo" <reportes@nimzo.test>');
+    assert.deepEqual(email.to, ['sucursal@cliente.test']);
+    assert.deepEqual(email.cc, ['copias@nimzo.test']);
+    assert.equal(email.replyTo, 'tecnico@nimzo.test');
     assert.equal(email.subject, 'Reporte de servicio 000042 · Rociadores · Semanal · Sucursal Norte');
     assert.deepEqual(email.attachment, { filename: 'reporte-000042.pdf', content: 'UERGLWJ5dGVz' });
     assert.equal(email.idempotencyKey, `report-email/${REPORT}/1`);
@@ -164,13 +164,31 @@ describe('send-report-email', () => {
         REPORT,
         1,
         {
-          recipients: ['sucursal@ejemplo.com'],
-          copies: ['copias@ejemplo.com', 'tecnico@ejemplo.com'],
+          recipients: ['sucursal@cliente.test'],
+          copies: ['copias@nimzo.test'],
           messageId: 'resend-id-1',
           error: null,
         },
       ],
     ]);
+  });
+
+  test('a normal call never forces a resend', async () => {
+    await call({ report_id: REPORT });
+    assert.deepEqual(calls[0], ['claim', REPORT, false]);
+  });
+
+  test('an administrator can resend a report that was already emailed', async () => {
+    const result = await call({ report_id: REPORT, resend: true }, { token: 'admin-aal2' });
+    assert.equal(result.status, 200);
+    assert.deepEqual(calls[0], ['claim', REPORT, true]);
+    assert.equal(sent().length, 1);
+  });
+
+  test('a technician cannot force a resend', async () => {
+    const result = await call({ report_id: REPORT, resend: true });
+    assert.equal(result.status, 403);
+    assert.deepEqual(calls, []);
   });
 
   test('each attempt uses its own idempotency key', async () => {
@@ -188,7 +206,10 @@ describe('send-report-email', () => {
 
   test('a report being emailed right now is not sent twice', async () => {
     claim = { outcome: 'busy', attempt: 1 };
-    assert.deepEqual(await call({ report_id: REPORT }), { status: 409, body: { status: 'sending' } });
+    const result = await call({ report_id: REPORT });
+    assert.equal(result.status, 409);
+    assert.equal(result.body.status, 'sending');
+    assert.match(result.body.error, /se está enviando/);
     assert.deepEqual(sent(), []);
   });
 
@@ -227,17 +248,14 @@ describe('send-report-email', () => {
   });
 
   test('with nobody to send to the attempt fails', async () => {
-    const original = report.technician.email;
     const originalSnapshot = report.snapshot;
-    report.technician.email = null;
     report.snapshot = { client: { name: 'Sin correo' }, branch: { name: 'Sucursal' } };
     try {
-      const result = await call({ report_id: REPORT }, { options: { fromAddress: 'reportes@ejemplo.com', copyAddress: null } });
+      const result = await call({ report_id: REPORT }, { options: { fromAddress: 'reportes@nimzo.test', copyAddress: null } });
       assert.equal(result.status, 422);
       assert.deepEqual(sent(), []);
       assert.ok(finished()[0][2].error);
     } finally {
-      report.technician.email = original;
       report.snapshot = originalSnapshot;
     }
   });

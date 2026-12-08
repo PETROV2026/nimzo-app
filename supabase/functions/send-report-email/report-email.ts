@@ -39,9 +39,16 @@ function escapeHtml(text: string) {
   return text.replace(/[&<>"']/g, (char) => htmlEntities[char] ?? char);
 }
 
+const fakeDomains = ['ejemplo.com', 'example.com', 'example.org', 'example.net'];
+
+function isFakeDomain(email: string) {
+  const domain = email.slice(email.lastIndexOf('@') + 1);
+  return fakeDomains.some((fake) => domain === fake || domain.endsWith(`.${fake}`));
+}
+
 function address(value: string | null | undefined) {
   const clean = value?.trim().toLowerCase() ?? '';
-  return emailPattern.test(clean) ? clean : null;
+  return emailPattern.test(clean) && !isFakeDomain(clean) ? clean : null;
 }
 
 function text(value: string | null | undefined) {
@@ -50,17 +57,12 @@ function text(value: string | null | undefined) {
 
 export function reportRecipients(
   snapshot: ReportEmailSnapshot,
-  options: { technicianEmail: string | null; copyAddress: string | null },
+  options: { copyAddress: string | null },
 ): ReportRecipients {
   const contact = address(snapshot.branch?.contact_email) ?? address(snapshot.client?.contact_email);
-  const copies = [address(options.copyAddress), address(options.technicianEmail)];
-  const unique = (list: (string | null)[], taken: string[] = []) =>
-    list.filter(
-      (item, index): item is string =>
-        item !== null && !taken.includes(item) && list.indexOf(item) === index,
-    );
-  if (!contact) return { to: unique(copies), cc: [], hasContact: false };
-  return { to: [contact], cc: unique(copies, [contact]), hasContact: true };
+  const copy = address(options.copyAddress);
+  if (!contact) return { to: copy ? [copy] : [], cc: [], hasContact: false };
+  return { to: [contact], cc: copy && copy !== contact ? [copy] : [], hasContact: true };
 }
 
 export function reportEmailSender(fromAddress: string, technicianName: string) {
@@ -134,4 +136,16 @@ ${rows
 </html>`;
 
   return { subject, html, text: textBody, filename: `reporte-${folio}.pdf` };
+}
+
+export function reportPdfPath(report: { technicianId: string; id: string }) {
+  return `${report.technicianId}/${report.id}/report.pdf`;
+}
+
+export function bytesToBase64(bytes: Uint8Array) {
+  let binary = '';
+  for (let start = 0; start < bytes.length; start += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(start, start + 0x8000));
+  }
+  return btoa(binary);
 }
