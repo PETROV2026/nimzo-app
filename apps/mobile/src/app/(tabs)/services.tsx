@@ -10,6 +10,8 @@ import { useSession } from '@/auth/session-provider';
 import { ReportList } from '@/reports/report-list';
 import { useReportCounts } from '@/reports/reports-db';
 import { type LocalServiceForm, useServiceForms } from '@/service-forms/service-forms-db';
+import { Notice } from '@/components/notice';
+import { useSettledOnline } from '@/lib/use-online';
 
 type Section = 'new' | 'active' | 'pending' | 'history';
 
@@ -95,6 +97,16 @@ function ServiceFormGrid({ catalog, search, columns, onPick }: ServiceFormGridPr
   );
 }
 
+function OfflineHistoryNotice() {
+  const online = useSettledOnline();
+  if (online) return null;
+  return (
+    <View className="px-6 pb-3">
+      <Notice message="Sin conexión. Ves los reportes enviados guardados en este dispositivo." />
+    </View>
+  );
+}
+
 export default function ServicesScreen() {
   const [current, setCurrent] = useState<Section>('new');
   const headerSearch = useHeaderSearch();
@@ -124,6 +136,7 @@ export default function ServicesScreen() {
           }}
         />
       </View>
+      {current === 'history' ? <OfflineHistoryNotice /> : null}
       {reportStatus ? (
         <ReportList technicianId={technicianId} status={reportStatus} search={headerSearch.term} />
       ) : (
