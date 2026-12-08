@@ -119,65 +119,81 @@ function ReportCard({ report, form, search, onDelete }: ReportCardProps) {
   const status = useCardStatus(report);
   const { snapshot } = report;
   const sent = report.status === 'sent';
-  return (
-    <View className="flex-1 flex-row items-center overflow-hidden rounded-2xl border border-border bg-background">
-      <Pressable
-        disabled={sent}
-        accessibilityRole={sent ? undefined : 'button'}
-        accessibilityLabel={[
-          title,
-          snapshot?.client.name,
-          snapshot?.branch.name,
-          folioLabel(report),
-          status.label,
-        ]
-          .filter(Boolean)
-          .join(', ')}
-        onPress={() =>
-          router.push({
-            pathname: '/forms/[code]',
-            params: { code: report.formCode, report: report.id },
-          })
-        }
-        className="min-h-28 flex-1 flex-row items-center gap-4 py-4 pl-4 pr-2 active:bg-surface"
-      >
-        <FormIcon form={form} size={56} />
-        <View className="flex-1 gap-1.5">
-          {snapshot ? (
-            <View className="flex-row flex-wrap items-center gap-x-2">
-              <HighlightedText
-                text={snapshot.client.name}
-                term={search}
-                numberOfLines={1}
-                className="shrink font-sans-semibold text-base text-primary-strong"
-              />
-              <View className="h-4 w-px bg-border-strong" />
-              <HighlightedText
-                text={snapshot.branch.name}
-                term={search}
-                numberOfLines={1}
-                className="shrink font-sans text-base text-primary-strong"
-              />
-            </View>
-          ) : null}
-          <HighlightedText
-            text={title}
-            term={search}
-            numberOfLines={2}
-            className="font-sans-bold text-lg leading-6 text-foreground"
-          />
-          {snapshot?.system?.name ? (
+  const label = [
+    title,
+    snapshot?.client.name,
+    snapshot?.branch.name,
+    folioLabel(report),
+    status.label,
+    sent ? dateLabel(report) : null,
+  ]
+    .filter(Boolean)
+    .join(', ');
+  const body = (
+    <>
+      <FormIcon form={form} size={56} />
+      <View className="flex-1 gap-1.5">
+        {snapshot ? (
+          <View className="flex-row flex-wrap items-center gap-x-2">
             <HighlightedText
-              text={`Sistema: ${snapshot.system.name}`}
+              text={snapshot.client.name}
               term={search}
               numberOfLines={1}
-              className="font-sans text-sm text-muted"
+              className="shrink font-sans-semibold text-base text-primary-strong"
             />
-          ) : null}
-          <ReportMeta report={report} status={status} search={search} />
+            <View className="h-4 w-px bg-border-strong" />
+            <HighlightedText
+              text={snapshot.branch.name}
+              term={search}
+              numberOfLines={1}
+              className="shrink font-sans text-base text-primary-strong"
+            />
+          </View>
+        ) : null}
+        <HighlightedText
+          text={title}
+          term={search}
+          numberOfLines={2}
+          className="font-sans-bold text-lg leading-6 text-foreground"
+        />
+        {snapshot?.system?.name ? (
+          <HighlightedText
+            text={`Sistema: ${snapshot.system.name}`}
+            term={search}
+            numberOfLines={1}
+            className="font-sans text-sm text-muted"
+          />
+        ) : null}
+        <ReportMeta report={report} status={status} search={search} />
+      </View>
+    </>
+  );
+  return (
+    <View className="flex-1 flex-row items-center overflow-hidden rounded-2xl border border-border bg-background">
+      {sent ? (
+        <View
+          accessible
+          accessibilityLabel={label}
+          className="min-h-28 flex-1 flex-row items-center gap-4 py-4 pl-4 pr-4"
+        >
+          {body}
         </View>
-        {sent ? null : <Icon name="chevron-forward" size={24} color={colors.muted} />}
-      </Pressable>
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={label}
+          onPress={() =>
+            router.push({
+              pathname: '/forms/[code]',
+              params: { code: report.formCode, report: report.id },
+            })
+          }
+          className="min-h-28 flex-1 flex-row items-center gap-4 py-4 pl-4 pr-2 active:bg-surface"
+        >
+          {body}
+          <Icon name="chevron-forward" size={24} color={colors.muted} />
+        </Pressable>
+      )}
       {canDeleteReport(report.status) ? (
         <Pressable
           accessibilityRole="button"
