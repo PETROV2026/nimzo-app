@@ -1,5 +1,4 @@
 import {
-  formatFolio,
   formDefinitionFor,
   formTitle,
   matchesSearch,
@@ -15,13 +14,17 @@ import { EmptyState } from '@/components/empty-state';
 import { HighlightedText } from '@/components/highlighted-text';
 import { Icon, type IconName } from '@/components/icon';
 import { FormIcon } from '@/components/service-forms/form-icon';
-import { type ReportCardStatus, reportCardStatus, reportRows } from '@/reports/report-card-status';
+import {
+  dateLabel,
+  folioLabel,
+  type ReportCardStatus,
+  reportCardStatus,
+  reportRows,
+} from '@/reports/report-card-status';
 import { canDeleteReport, isFullySigned, type ReportSnapshot } from '@/reports/report-rules';
 import { deleteDraft, type LocalReport, useReports } from '@/reports/reports-db';
 import { type LocalServiceForm, useServiceForms } from '@/service-forms/service-forms-db';
 import { colors } from '@/theme';
-
-const dateTime = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeStyle: 'short' });
 
 const emptyStates: Record<ReportStatus, { icon: IconName; title: string; description: string }> = {
   draft: {
@@ -50,15 +53,6 @@ function placeOf(snapshot: ReportSnapshot | null) {
   return [snapshot.client.name, snapshot.branch.name, snapshot.system?.name]
     .filter(Boolean)
     .join(', ');
-}
-
-function folioOf(report: LocalReport) {
-  return report.folio === null ? '' : `Folio ${formatFolio(report.folio)}`;
-}
-
-function dateOf(report: LocalReport) {
-  const date = dateTime.format(new Date(report.updatedAt));
-  return report.status === 'sent' ? `Enviado el ${date}` : `Modificado el ${date}`;
 }
 
 function useCardStatus(report: LocalReport) {
@@ -97,7 +91,7 @@ function StatusBadge({ status }: { status: ReportCardStatus }) {
 type ReportMetaProps = { report: LocalReport; status: ReportCardStatus; search: string };
 
 function ReportMeta({ report, status, search }: ReportMetaProps) {
-  const folio = folioOf(report);
+  const folio = folioLabel(report);
   return (
     <View className="mt-1 flex-row flex-wrap items-center gap-x-3 gap-y-1.5">
       <StatusBadge status={status} />
@@ -108,7 +102,7 @@ function ReportMeta({ report, status, search }: ReportMetaProps) {
           className="font-sans-semibold text-sm text-foreground"
         />
       ) : null}
-      <Text className="font-sans text-sm text-muted">{dateOf(report)}</Text>
+      <Text className="font-sans text-sm text-muted">{dateLabel(report)}</Text>
     </View>
   );
 }
@@ -134,7 +128,7 @@ function ReportCard({ report, form, search, onDelete }: ReportCardProps) {
           title,
           snapshot?.client.name,
           snapshot?.branch.name,
-          folioOf(report),
+          folioLabel(report),
           status.label,
         ]
           .filter(Boolean)
@@ -215,7 +209,7 @@ export function ReportList({
   const columns = width >= 1000 ? 2 : 1;
   const shown = reports.filter((report) =>
     matchesSearch(
-      `${titleOf(byCode.get(report.formCode))}\n${placeOf(report.snapshot)}\n${folioOf(report)}`,
+      `${titleOf(byCode.get(report.formCode))}\n${placeOf(report.snapshot)}\n${folioLabel(report)}`,
       search,
     ),
   );

@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { reportCardStatus, reportRows } from '../src/reports/report-card-status.ts';
+import {
+  dateLabel,
+  folioLabel,
+  reportCardStatus,
+  reportRows,
+} from '../src/reports/report-card-status.ts';
 
 const signed = true;
 
@@ -62,4 +67,15 @@ test('a sent report says it was sent', () => {
     reportCardStatus({ status: 'sent', hasTarget: true, missing: 0, signed: false }),
     { tone: 'ready', label: 'Enviado' },
   );
+});
+
+test('only reports with a folio show it', () => {
+  assert.equal(folioLabel({ folio: 123 }), 'Folio 000123');
+  assert.equal(folioLabel({ folio: null }), '');
+});
+
+test('a sent report shows when it was sent', () => {
+  const updatedAt = '2026-12-08T16:30:00.000Z';
+  assert.match(dateLabel({ status: 'sent', updatedAt }), /^Enviado el .*2026/);
+  assert.match(dateLabel({ status: 'draft', updatedAt }), /^Modificado el .*2026/);
 });
