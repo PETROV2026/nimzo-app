@@ -8,6 +8,7 @@ import { formDefinitionCodes, formDefinitionFor, visibleValues } from '@nimzo/sh
 import { saveSignaturePng } from '@/forms/signature-files';
 import { deletePhoto } from '@/lib/save-photo';
 import { buildSnapshot, photoFiles } from '@/reports/report-rules';
+import { maxEmailAttempts, type ReportEmailStatus } from '@/reports/report-email-rules';
 import { deleteSavedPdf } from '@/reports/report-pdf';
 import { notifyReports } from '@/reports/reports-db';
 
@@ -33,6 +34,14 @@ const demoBranch: BranchDetails = {
 const demoFolio = 900000;
 const sentDemoCount = 6;
 const dayMs = 24 * 60 * 60_000;
+const demoEmails: { status: ReportEmailStatus; attempts: number }[] = [
+  { status: 'sent', attempts: 1 },
+  { status: 'pending', attempts: 0 },
+  { status: 'failed', attempts: maxEmailAttempts },
+  { status: 'sending', attempts: 1 },
+  { status: 'sent', attempts: 2 },
+  { status: 'sent', attempts: 1 },
+];
 
 type DemoFiles = {
   answers: string;
@@ -96,12 +105,13 @@ export function createDemoReports(technicianId: string) {
     status: 'pending' | 'sent',
     time: string,
     folio: number | null,
+    email: { status: ReportEmailStatus; attempts: number } | null = null,
   ) => {
     db.runSync(
       `insert into reports (id, technician_id, client_id, branch_id, form_code, form_version, status,
          answers, snapshot, supervisor_name, supervisor_signature_uri, technician_signature_uri,
-         started_at, updated_at, signed_at, folio)
-       values (?, ?, 'demo-client', 'demo-branch', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         started_at, updated_at, signed_at, folio, email_status, email_attempts)
+       values (?, ?, 'demo-client', 'demo-branch', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       `demo-${randomUUID()}`,
       technicianId,
       definition.code,
@@ -116,6 +126,8 @@ export function createDemoReports(technicianId: string) {
       time,
       time,
       folio,
+      email?.status ?? null,
+      email?.attempts ?? 0,
     );
     created += 1;
   };
@@ -124,7 +136,7 @@ export function createDemoReports(technicianId: string) {
   });
   sentDemoVariants(variants).forEach((variant, index) => {
     const time = new Date(Date.now() - (index + 1) * dayMs).toISOString();
-    insert(variant, 'sent', time, demoFolio + sentDemoCount - index);
+    insert(variant, 'sent', time, demoFolio + sentDemoCount - index, demoEmails[index] ?? null);
   });
   notifyReports();
   return { pending: variants.length, sent: created - variants.length };

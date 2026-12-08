@@ -11,6 +11,7 @@ import {
   type ReportPdfSnapshot,
   reportPhotoPaths,
 } from '@nimzo/shared';
+import { FunctionsHttpError } from '@supabase/supabase-js';
 import { randomUUID } from 'expo-crypto';
 import { Directory, File, Paths } from 'expo-file-system';
 import * as Print from 'expo-print';
@@ -29,6 +30,7 @@ import {
   pdfAnswers,
   pdfSource,
 } from '@/reports/report-pdf-rules';
+import { emailStatusFromReply, type ReportEmailStatus } from '@/reports/report-email-rules';
 import { reportFolder } from '@/reports/report-rules';
 import type { LocalReport } from '@/reports/reports-db';
 
@@ -282,8 +284,34 @@ export function deleteSavedPdf(reportId: string) {
   if (saved.exists) saved.delete();
 }
 
-export async function requestReportEmail(reportId: string) {
-  await supabase.functions
-    .invoke('send-report-email', { body: { report_id: reportId } })
-    .catch(() => undefined);
+export async function ensureCloudPdf(report: LocalReport) {
+  const path = cloudPdfPath(report);
+  const { data: uploaded } = await withTimeout(() =>
+    supabase.storage.from(reportFilesBucket).exists(path),
+  );
+  if (uploaded) return;
+  const saved = savedPdf(report.id);
+  if (saved.exists) {
+    await uploadReportFile(path, saved.uri);
+    return;
+  }
+  const technician = await technicianInfo(report.technicianId);
+  const printed = await printContent(await cloudContent(report, technician), technician, saved);
+  await uploadReportFile(path, printed.uri);
+}
+
+export async function requestReportEmail(reportId: string): Promise<ReportEmailStatus> {
+  try {
+    const { data, error } = await supabase.functions.invoke('send-report-email', {
+      body: { report_id: reportId },
+    });
+    if (!error) return emailStatusFromReply(200, data);
+    if (error instanceof FunctionsHttpError) {
+      const body: unknown = await error.context.json().catch(() => null);
+      return emailStatusFromReply(error.context.status, body);
+    }
+    return emailStatusFromReply(0, null);
+  } catch {
+    return emailStatusFromReply(0, null);
+  }
 }

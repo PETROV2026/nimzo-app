@@ -13,6 +13,7 @@ import { SyncToast } from '@/components/sync-toast';
 import { useToast } from '@/components/toast';
 import { FeedbackDialog } from '@/feedback/feedback-dialog';
 import { useFeedbackSync } from '@/feedback/feedback-sync';
+import { useReportEmailSync } from '@/reports/report-email-sync';
 import { closeFeedback, openFeedback, useFeedbackScreen } from '@/feedback/open-feedback';
 import { useOnline } from '@/lib/use-online';
 import { markSectionHintSeen, readSectionHintSeen } from '@/navigation/section-hint';
@@ -53,6 +54,7 @@ export default function TabsLayout() {
   useServiceFormsSync(technicianId);
   useOpenNoteFromNotification();
   useFeedbackSync(technicianId);
+  useReportEmailSync(technicianId);
   const feedbackScreen = useFeedbackScreen();
   const online = useOnline();
   const { toast, showToast } = useToast();

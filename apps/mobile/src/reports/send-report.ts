@@ -12,7 +12,8 @@ import {
   reportInsert,
   sendOutcome,
 } from '@/reports/report-rules';
-import { requestReportEmail, storeReportPdf } from '@/reports/report-pdf';
+import { syncReportEmails } from '@/reports/report-email-sync';
+import { storeReportPdf } from '@/reports/report-pdf';
 import { type LocalReport, markRejected, markSent } from '@/reports/reports-db';
 
 export type SendResult =
@@ -86,7 +87,7 @@ export async function sendReport(report: LocalReport): Promise<SendResult> {
     const folio = await insertReport(row);
     await storeReportPdf(report, folio);
     markSent(report.id, folio);
-    void requestReportEmail(report.id);
+    void syncReportEmails(report.technicianId, true);
     return { status: 'sent', folio };
   } catch (error) {
     const problem = syncErrorToReport(error, 'Report send');
