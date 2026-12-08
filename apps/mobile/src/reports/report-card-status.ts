@@ -1,4 +1,7 @@
 import type { ReportStatus } from '@nimzo/shared';
+import { formatFolio } from '../../../../packages/shared/src/report.ts';
+
+const dateTime = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeStyle: 'short' });
 
 export type ReportCardTone = 'todo' | 'ready';
 
@@ -19,6 +22,7 @@ export function reportCardStatus({
   signed,
   rejected,
 }: StatusInput): ReportCardStatus {
+  if (status === 'sent') return { tone: 'ready', label: 'Enviado' };
   if (status === 'pending') {
     return rejected
       ? { tone: 'todo', label: 'Rechazado por el servidor' }
@@ -39,4 +43,13 @@ export function reportRows<T>(items: T[], columns: number): T[][] {
     rows.push(items.slice(index, index + perRow));
   }
   return rows;
+}
+
+export function folioLabel({ folio }: { folio: number | null }) {
+  return folio === null ? '' : `Folio ${formatFolio(folio)}`;
+}
+
+export function dateLabel({ status, updatedAt }: { status: ReportStatus; updatedAt: string }) {
+  const date = dateTime.format(new Date(updatedAt));
+  return status === 'sent' ? `Enviado el ${date}` : `Modificado el ${date}`;
 }

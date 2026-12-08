@@ -1,4 +1,10 @@
-import { formDefinitionFor, formTitle, matchesSearch, missingRequired } from '@nimzo/shared';
+import {
+  formDefinitionFor,
+  formTitle,
+  matchesSearch,
+  missingRequired,
+  type ReportStatus,
+} from '@nimzo/shared';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { FlatList, Pressable, Text, useWindowDimensions, View } from 'react-native';
@@ -8,23 +14,19 @@ import { EmptyState } from '@/components/empty-state';
 import { HighlightedText } from '@/components/highlighted-text';
 import { Icon, type IconName } from '@/components/icon';
 import { FormIcon } from '@/components/service-forms/form-icon';
-import { type ReportCardStatus, reportCardStatus, reportRows } from '@/reports/report-card-status';
 import {
-  canDeleteReport,
-  isFullySigned,
-  type LocalReportStatus,
-  type ReportSnapshot,
-} from '@/reports/report-rules';
+  dateLabel,
+  folioLabel,
+  type ReportCardStatus,
+  reportCardStatus,
+  reportRows,
+} from '@/reports/report-card-status';
+import { canDeleteReport, isFullySigned, type ReportSnapshot } from '@/reports/report-rules';
 import { deleteDraft, type LocalReport, useReports } from '@/reports/reports-db';
 import { type LocalServiceForm, useServiceForms } from '@/service-forms/service-forms-db';
 import { colors } from '@/theme';
 
-const dateTime = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeStyle: 'short' });
-
-const emptyStates: Record<
-  LocalReportStatus,
-  { icon: IconName; title: string; description: string }
-> = {
+const emptyStates: Record<ReportStatus, { icon: IconName; title: string; description: string }> = {
   draft: {
     icon: 'play-circle-outline',
     title: 'No tienes reportes activos',
@@ -34,6 +36,11 @@ const emptyStates: Record<
     icon: 'hourglass-outline',
     title: 'No tienes reportes pendientes',
     description: 'Los reportes terminados y firmados aparecen aquí, listos para enviar.',
+  },
+  sent: {
+    icon: 'time-outline',
+    title: 'Aún no has enviado reportes',
+    description: 'Cuando envíes un reporte, aparecerá aquí con su folio.',
   },
 };
 
@@ -81,6 +88,25 @@ function StatusBadge({ status }: { status: ReportCardStatus }) {
   );
 }
 
+type ReportMetaProps = { report: LocalReport; status: ReportCardStatus; search: string };
+
+function ReportMeta({ report, status, search }: ReportMetaProps) {
+  const folio = folioLabel(report);
+  return (
+    <View className="mt-1 flex-row flex-wrap items-center gap-x-3 gap-y-1.5">
+      <StatusBadge status={status} />
+      {folio ? (
+        <HighlightedText
+          text={folio}
+          term={search}
+          className="font-sans-semibold text-sm text-foreground"
+        />
+      ) : null}
+      <Text className="font-sans text-sm text-muted">{dateLabel(report)}</Text>
+    </View>
+  );
+}
+
 type ReportCardProps = {
   report: LocalReport;
   form?: LocalServiceForm;
@@ -92,63 +118,82 @@ function ReportCard({ report, form, search, onDelete }: ReportCardProps) {
   const title = titleOf(form);
   const status = useCardStatus(report);
   const { snapshot } = report;
-  return (
-    <View className="flex-1 flex-row items-center overflow-hidden rounded-2xl border border-border bg-background">
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={[title, snapshot?.client.name, snapshot?.branch.name, status.label]
-          .filter(Boolean)
-          .join(', ')}
-        onPress={() =>
-          router.push({
-            pathname: '/forms/[code]',
-            params: { code: report.formCode, report: report.id },
-          })
-        }
-        className="min-h-28 flex-1 flex-row items-center gap-4 py-4 pl-4 pr-2 active:bg-surface"
-      >
-        <FormIcon form={form} size={56} />
-        <View className="flex-1 gap-1.5">
-          {snapshot ? (
-            <View className="flex-row flex-wrap items-center gap-x-2">
-              <HighlightedText
-                text={snapshot.client.name}
-                term={search}
-                numberOfLines={1}
-                className="shrink font-sans-semibold text-base text-primary-strong"
-              />
-              <View className="h-4 w-px bg-border-strong" />
-              <HighlightedText
-                text={snapshot.branch.name}
-                term={search}
-                numberOfLines={1}
-                className="shrink font-sans text-base text-primary-strong"
-              />
-            </View>
-          ) : null}
-          <HighlightedText
-            text={title}
-            term={search}
-            numberOfLines={2}
-            className="font-sans-bold text-lg leading-6 text-foreground"
-          />
-          {snapshot?.system?.name ? (
+  const sent = report.status === 'sent';
+  const label = [
+    title,
+    snapshot?.client.name,
+    snapshot?.branch.name,
+    folioLabel(report),
+    status.label,
+    sent ? dateLabel(report) : null,
+  ]
+    .filter(Boolean)
+    .join(', ');
+  const body = (
+    <>
+      <FormIcon form={form} size={56} />
+      <View className="flex-1 gap-1.5">
+        {snapshot ? (
+          <View className="flex-row flex-wrap items-center gap-x-2">
             <HighlightedText
-              text={`Sistema: ${snapshot.system.name}`}
+              text={snapshot.client.name}
               term={search}
               numberOfLines={1}
-              className="font-sans text-sm text-muted"
+              className="shrink font-sans-semibold text-base text-primary-strong"
             />
-          ) : null}
-          <View className="mt-1 flex-row flex-wrap items-center gap-x-3 gap-y-1.5">
-            <StatusBadge status={status} />
-            <Text className="font-sans text-sm text-muted">
-              Modificado el {dateTime.format(new Date(report.updatedAt))}
-            </Text>
+            <View className="h-4 w-px bg-border-strong" />
+            <HighlightedText
+              text={snapshot.branch.name}
+              term={search}
+              numberOfLines={1}
+              className="shrink font-sans text-base text-primary-strong"
+            />
           </View>
+        ) : null}
+        <HighlightedText
+          text={title}
+          term={search}
+          numberOfLines={2}
+          className="font-sans-bold text-lg leading-6 text-foreground"
+        />
+        {snapshot?.system?.name ? (
+          <HighlightedText
+            text={`Sistema: ${snapshot.system.name}`}
+            term={search}
+            numberOfLines={1}
+            className="font-sans text-sm text-muted"
+          />
+        ) : null}
+        <ReportMeta report={report} status={status} search={search} />
+      </View>
+    </>
+  );
+  return (
+    <View className="flex-1 flex-row items-center overflow-hidden rounded-2xl border border-border bg-background">
+      {sent ? (
+        <View
+          accessible
+          accessibilityLabel={label}
+          className="min-h-28 flex-1 flex-row items-center gap-4 py-4 pl-4 pr-4"
+        >
+          {body}
         </View>
-        <Icon name="chevron-forward" size={24} color={colors.muted} />
-      </Pressable>
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={label}
+          onPress={() =>
+            router.push({
+              pathname: '/forms/[code]',
+              params: { code: report.formCode, report: report.id },
+            })
+          }
+          className="min-h-28 flex-1 flex-row items-center gap-4 py-4 pl-4 pr-2 active:bg-surface"
+        >
+          {body}
+          <Icon name="chevron-forward" size={24} color={colors.muted} />
+        </Pressable>
+      )}
       {canDeleteReport(report.status) ? (
         <Pressable
           accessibilityRole="button"
@@ -169,7 +214,7 @@ export function ReportList({
   search = '',
 }: {
   technicianId: string;
-  status: LocalReportStatus;
+  status: ReportStatus;
   search?: string;
 }) {
   const reports = useReports(technicianId, status);
@@ -179,7 +224,10 @@ export function ReportList({
   const { width } = useWindowDimensions();
   const columns = width >= 1000 ? 2 : 1;
   const shown = reports.filter((report) =>
-    matchesSearch(`${titleOf(byCode.get(report.formCode))}\n${placeOf(report.snapshot)}`, search),
+    matchesSearch(
+      `${titleOf(byCode.get(report.formCode))}\n${placeOf(report.snapshot)}\n${folioLabel(report)}`,
+      search,
+    ),
   );
   const rows = reportRows(shown, columns);
 
