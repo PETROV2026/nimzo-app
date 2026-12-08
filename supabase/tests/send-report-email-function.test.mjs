@@ -154,7 +154,10 @@ describe('send-report-email', () => {
     assert.deepEqual(email.cc, ['copias@nimzo.test']);
     assert.equal(email.replyTo, 'tecnico@nimzo.test');
     assert.equal(email.subject, 'Reporte de servicio 000042 · Rociadores · Semanal · Sucursal Norte');
-    assert.deepEqual(email.attachment, { filename: 'reporte-000042.pdf', content: 'UERGLWJ5dGVz' });
+    assert.deepEqual(email.attachment, {
+      filename: 'Reporte de servicio 000042 - Rociadores (Semanal) - Cliente (demo).pdf',
+      content: 'UERGLWJ5dGVz',
+    });
     assert.equal(email.idempotencyKey, `report-email/${REPORT}/1`);
     assert.ok(email.html.includes('Sucursal Norte'));
     assert.ok(email.text.includes('000042'));

@@ -7,7 +7,6 @@ import {
   localPhotoSources,
   pdfAnswers,
   pdfSource,
-  reportPdfName,
 } from '../src/reports/report-pdf-rules.ts';
 
 const folder = 'tech-1/report-1';
@@ -25,28 +24,6 @@ const answers = {
   ],
   remote: { uri: 'https://example.com/x.jpg', takenAt: '2026-12-01T10:02:00Z' },
 };
-
-test('the shared file is named after the folio and the client', () => {
-  assert.equal(
-    reportPdfName(123, 'Hospital Ejemplo (demo)'),
-    'Reporte 000123 - Hospital Ejemplo (demo).pdf',
-  );
-  assert.equal(reportPdfName(7, null), 'Reporte 000007.pdf');
-  assert.equal(reportPdfName(7, '  '), 'Reporte 000007.pdf');
-});
-
-test('the file name drops characters Android cannot store', () => {
-  assert.equal(
-    reportPdfName(1, 'Planta 2/3: "Norte" <A|B>?*'),
-    'Reporte 000001 - Planta 2 3 Norte A B.pdf',
-  );
-});
-
-test('very long client names are shortened', () => {
-  const name = reportPdfName(1, 'x'.repeat(300));
-  assert.ok(name.length <= 124);
-  assert.ok(name.endsWith('.pdf'));
-});
 
 test('local photos map to the path they have in the report folder, once each', () => {
   assert.deepEqual(localPhotoSources(answers, folder), [

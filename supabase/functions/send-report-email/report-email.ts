@@ -74,6 +74,28 @@ function folioText(folio: number) {
   return String(folio).padStart(6, '0');
 }
 
+function fileText(text: string | null | undefined) {
+  return (text ?? '')
+    .replace(/[\\/:*?"<>|\r\n\t]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function reportAttachmentName(input: {
+  folio: number;
+  formName: string;
+  formSubtitle: string | null;
+  clientName: string | null | undefined;
+}) {
+  const form = fileText(input.formName);
+  const parts = [
+    `Reporte de servicio ${folioText(input.folio)}`,
+    form && input.formSubtitle?.trim() ? `${form} (${fileText(input.formSubtitle)})` : form,
+    fileText(input.clientName),
+  ].filter(Boolean);
+  return `${parts.join(' - ').slice(0, 150).trim()}.pdf`;
+}
+
 export function reportEmailContent(input: ReportEmailInput) {
   const folio = folioText(input.folio);
   const title = input.formSubtitle ? `${input.formName} · ${input.formSubtitle}` : input.formName;
@@ -135,7 +157,17 @@ ${rows
 </body>
 </html>`;
 
-  return { subject, html, text: textBody, filename: `reporte-${folio}.pdf` };
+  return {
+    subject,
+    html,
+    text: textBody,
+    filename: reportAttachmentName({
+      folio: input.folio,
+      formName: input.formName,
+      formSubtitle: input.formSubtitle,
+      clientName: client,
+    }),
+  };
 }
 
 export function reportPdfPath(report: { technicianId: string; id: string }) {
