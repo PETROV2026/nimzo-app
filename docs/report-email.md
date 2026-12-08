@@ -9,7 +9,9 @@ Cuando el técnico toca **Enviar**, la tableta sube las fotos y firmas, registra
 
 Cada envío queda registrado en la tabla `report_deliveries`: a quién se mandó, cuántos intentos llevó, el último error y el id que devuelve Resend. Un reporte que ya se mandó no se vuelve a mandar solo. Reenviarlo lo hace un administrador desde el panel, en **Reportes → detalle → Correo**.
 
-En la tableta, cada tarjeta del **Historial** tiene un botón para compartir el PDF por correo, WhatsApp o cualquier otra app.
+En la tableta, cada tarjeta del **Historial** dice cómo va el correo (**Correo enviado**, **Enviando correo**, **Correo pendiente** o **Correo no enviado**) y tiene un botón para compartir el PDF por correo, WhatsApp o cualquier otra app.
+
+Si el correo no sale (por ejemplo, no se pudo armar o subir el PDF, o Resend falló), la tableta lo reintenta sola cada vez que hay conexión: al abrir la app, al volver a ella y cada 5 minutos mientras quede alguno pendiente. Antes de reintentar se asegura de que el PDF esté en la nube; si no está, lo sube de la copia guardada o lo arma de nuevo con los datos de la nube. Después de 5 intentos fallidos deja de reintentar y la tarjeta dice **Correo no enviado**; entonces se reenvía desde el panel.
 
 ## Configurar Resend (líder de software, una vez)
 
