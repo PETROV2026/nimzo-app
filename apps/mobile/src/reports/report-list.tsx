@@ -107,14 +107,16 @@ function StatusBadge({ status }: { status: ReportCardStatus }) {
 
 type ReportMetaProps = { report: LocalReport; status: ReportCardStatus; search: string };
 
+function cardBadge(report: LocalReport, status: ReportCardStatus) {
+  return report.status === 'sent' ? emailBadge(report.emailStatus, report.emailAttempts) : status;
+}
+
 function ReportMeta({ report, status, search }: ReportMetaProps) {
   const folio = folioLabel(report);
-  const email =
-    report.status === 'sent' ? emailBadge(report.emailStatus, report.emailAttempts) : null;
+  const badge = cardBadge(report, status);
   return (
     <View className="mt-1 flex-row flex-wrap items-center gap-x-3 gap-y-1.5">
-      <StatusBadge status={status} />
-      {email ? <StatusBadge status={email} /> : null}
+      {badge ? <StatusBadge status={badge} /> : null}
       {folio ? (
         <HighlightedText
           text={folio}
@@ -145,8 +147,7 @@ function ReportCard({ report, form, search, onDelete, onShare }: ReportCardProps
     snapshot?.client.name,
     snapshot?.branch.name,
     folioLabel(report),
-    status.label,
-    sent ? emailBadge(report.emailStatus, report.emailAttempts)?.label : null,
+    cardBadge(report, status)?.label,
     sent ? dateLabel(report) : null,
   ]
     .filter(Boolean)
