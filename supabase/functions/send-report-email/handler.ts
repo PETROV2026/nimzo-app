@@ -44,7 +44,7 @@ export type EmailBackend = {
   getCaller(token: string): Promise<{ id: string; aal: string } | null>;
   getProfile(userId: string): Promise<{ role: string; is_active: boolean } | null>;
   getReport(reportId: string): Promise<DeliveryReport | null>;
-  claimDelivery(reportId: string): Promise<ClaimResult>;
+  claimDelivery(reportId: string, resend: boolean): Promise<ClaimResult>;
   finishDelivery(reportId: string, attempt: number, result: DeliveryResult): Promise<void>;
   renderPdf(report: DeliveryReport): Promise<string | null>;
   sendEmail(email: OutgoingEmail): Promise<SendResult>;
@@ -54,7 +54,7 @@ export type EmailSettings = { fromAddress: string | null; copyAddress: string | 
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const NO_PDF = 'The report PDF is not generated on the server yet.';
+const NO_PDF = 'The report PDF was not found in the report folder.';
 const NO_RECIPIENTS = 'There is no address to send the report to.';
 
 function json(status: number, body: unknown, headers: Record<string, string>) {
@@ -85,12 +85,14 @@ export function createHandler(backend: EmailBackend, settings: EmailSettings, op
     const caller = token ? await backend.getCaller(token) : null;
     if (!caller) return { status: 401, body: { error: 'Tu sesión expiró. Vuelve a iniciar sesión.' } };
 
-    let reportId: unknown;
+    let body: Record<string, unknown> | null;
     try {
-      reportId = ((await request.json()) as Record<string, unknown> | null)?.report_id;
+      body = (await request.json()) as Record<string, unknown> | null;
     } catch {
-      reportId = null;
+      body = null;
     }
+    const reportId = body?.report_id;
+    const resend = body?.resend === true;
     if (typeof reportId !== 'string' || !uuidPattern.test(reportId)) {
       return { status: 400, body: { error: 'La solicitud no es válida.' } };
     }
@@ -101,16 +103,21 @@ export function createHandler(backend: EmailBackend, settings: EmailSettings, op
     if (!report || (profile.role !== 'admin' && report.technicianId !== caller.id)) {
       return { status: 404, body: { error: 'No se encontró el reporte.' } };
     }
-    if (!canSend(profile, caller, report)) {
+    if (!canSend(profile, caller, report) || (resend && profile.role !== 'admin')) {
       return { status: 403, body: { error: 'Tu cuenta no puede enviar este reporte.' } };
     }
     if (!settings.fromAddress) {
       return { status: 503, body: { error: 'El envío de correos no está configurado.' } };
     }
 
-    const claim = await backend.claimDelivery(report.id);
+    const claim = await backend.claimDelivery(report.id, resend);
     if (claim.outcome === 'sent') return { status: 200, body: { status: 'sent' } };
-    if (claim.outcome === 'busy') return { status: 409, body: { status: 'sending' } };
+    if (claim.outcome === 'busy') {
+      return {
+        status: 409,
+        body: { status: 'sending', error: 'El correo de este reporte se está enviando. Espera un momento.' },
+      };
+    }
     return { report, claim, fromAddress: settings.fromAddress };
   }
 
@@ -128,10 +135,7 @@ export function createHandler(backend: EmailBackend, settings: EmailSettings, op
     if ('status' in prepared) return reply(prepared.status, prepared.body);
     const { report, claim, fromAddress } = prepared;
 
-    const recipients = reportRecipients(report.snapshot, {
-      technicianEmail: report.technician.email,
-      copyAddress: settings.copyAddress,
-    });
+    const recipients = reportRecipients(report.snapshot, { copyAddress: settings.copyAddress });
     const finish = (messageId: string | null, error: string | null) =>
       backend.finishDelivery(report.id, claim.attempt, {
         recipients: recipients.to,
@@ -150,7 +154,7 @@ export function createHandler(backend: EmailBackend, settings: EmailSettings, op
       }
       const pdf = await backend.renderPdf(report);
       if (!pdf) {
-        return await failed(503, NO_PDF, 'El PDF del reporte todavía no está disponible.');
+        return await failed(503, NO_PDF, 'El PDF del reporte todavía no está en la nube.');
       }
       const content = reportEmailContent(report);
       const result = await backend.sendEmail({

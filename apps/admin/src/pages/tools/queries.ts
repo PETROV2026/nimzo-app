@@ -121,6 +121,23 @@ limit 20;`,
     ],
   },
   {
+    title: 'Reportes',
+    queries: [
+      {
+        id: 'report-emails-pending',
+        title: 'Correos de reportes sin entregar',
+        description:
+          'Reportes enviados cuyo correo falló o nunca se intentó, con el último error. Se reenvían desde el detalle del reporte.',
+        sql: `select r.folio, r.sent_at, coalesce(d.status::text, 'not_sent') as email, d.attempts, d.last_error
+from public.reports r
+left join public.report_deliveries d on d.report_id = r.id
+where d.report_id is null or d.status <> 'sent'
+order by r.sent_at desc
+limit 100;`,
+      },
+    ],
+  },
+  {
     title: 'Usuarios',
     queries: [
       {

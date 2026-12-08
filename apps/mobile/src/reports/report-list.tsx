@@ -10,6 +10,7 @@ import { useMemo, useState } from 'react';
 import { FlatList, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { announce } from '@/components/announcement-toast';
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { LoadingOverlay } from '@/components/loading-overlay';
 import { EmptyState } from '@/components/empty-state';
 import { HighlightedText } from '@/components/highlighted-text';
 import { Icon, type IconName } from '@/components/icon';
@@ -24,6 +25,9 @@ import {
 import { canDeleteReport, isFullySigned, type ReportSnapshot } from '@/reports/report-rules';
 import { deleteDraft, type LocalReport, useReports } from '@/reports/reports-db';
 import { type LocalServiceForm, useServiceForms } from '@/service-forms/service-forms-db';
+import { reportError } from '@/lib/monitoring';
+import { useOnline } from '@/lib/use-online';
+import { ReportPdfError, shareReportPdf } from '@/reports/report-pdf';
 import { colors } from '@/theme';
 
 const emptyStates: Record<ReportStatus, { icon: IconName; title: string; description: string }> = {
@@ -112,9 +116,10 @@ type ReportCardProps = {
   form?: LocalServiceForm;
   search: string;
   onDelete: () => void;
+  onShare: () => void;
 };
 
-function ReportCard({ report, form, search, onDelete }: ReportCardProps) {
+function ReportCard({ report, form, search, onDelete, onShare }: ReportCardProps) {
   const title = titleOf(form);
   const status = useCardStatus(report);
   const { snapshot } = report;
@@ -194,6 +199,16 @@ function ReportCard({ report, form, search, onDelete }: ReportCardProps) {
           <Icon name="chevron-forward" size={24} color={colors.muted} />
         </Pressable>
       )}
+      {sent ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Compartir el PDF de ${title}`}
+          onPress={onShare}
+          className="mr-2 size-14 items-center justify-center rounded-lg active:bg-primary/10"
+        >
+          <Icon name="share-social-outline" size={24} color={colors['primary-strong']} />
+        </Pressable>
+      ) : null}
       {canDeleteReport(report.status) ? (
         <Pressable
           accessibilityRole="button"
@@ -221,6 +236,11 @@ export function ReportList({
   const forms = useServiceForms();
   const byCode = new Map(forms.map((form) => [form.code, form]));
   const [deleting, setDeleting] = useState<LocalReport | null>(null);
+  const [sharing, setSharing] = useState(false);
+  const [shareFailure, setShareFailure] = useState<{ report: LocalReport; message: string } | null>(
+    null,
+  );
+  const online = useOnline();
   const { width } = useWindowDimensions();
   const columns = width >= 1000 ? 2 : 1;
   const shown = reports.filter((report) =>
@@ -234,6 +254,25 @@ export function ReportList({
   function remove(report: LocalReport) {
     setDeleting(null);
     if (deleteDraft(report.id)) announce('Reporte eliminado');
+  }
+
+  async function share(report: LocalReport) {
+    setShareFailure(null);
+    setSharing(true);
+    try {
+      await shareReportPdf(report, online);
+    } catch (error) {
+      if (!(error instanceof ReportPdfError)) reportError(error);
+      setShareFailure({
+        report,
+        message:
+          error instanceof ReportPdfError
+            ? error.message
+            : 'No se pudo preparar el PDF. Revisa tu conexión e intenta de nuevo.',
+      });
+    } finally {
+      setSharing(false);
+    }
   }
 
   return (
@@ -251,6 +290,7 @@ export function ReportList({
                 form={byCode.get(report.formCode)}
                 search={search}
                 onDelete={() => setDeleting(report)}
+                onShare={() => share(report)}
               />
             ))}
             {item.length < columns ? <View className="flex-1" /> : null}
@@ -277,6 +317,16 @@ export function ReportList({
           onClose={() => setDeleting(null)}
         />
       ) : null}
+      {shareFailure ? (
+        <ConfirmDialog
+          title="No se pudo compartir el PDF"
+          message={shareFailure.message}
+          confirmLabel="Volver a intentar"
+          onConfirm={() => share(shareFailure.report)}
+          onClose={() => setShareFailure(null)}
+        />
+      ) : null}
+      <LoadingOverlay visible={sharing} message="Preparando el PDF del reporte…" />
     </>
   );
 }

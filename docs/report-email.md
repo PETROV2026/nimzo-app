@@ -1,41 +1,39 @@
 # Correo de los reportes (Resend)
 
-Cuando un reporte llega a la nube, la Edge Function `send-report-email` lo manda por correo con el PDF adjunto a través de [Resend](https://resend.com):
+Cuando el técnico toca **Enviar**, la tableta sube las fotos y firmas, registra el reporte en la nube (que le asigna su folio), arma el PDF con la misma plantilla que usa el panel y lo sube como `report.pdf` a la carpeta del reporte. Después llama a la Edge Function `send-report-email`, que adjunta ese PDF y manda el correo con [Resend](https://resend.com):
 
 - **Para:** el correo de contacto de la sucursal. Si la sucursal no tiene, el del cliente.
-- **Copia:** a Nimzo y al técnico. Si no hay correo de contacto, el reporte llega solo a ellos.
-- **Respuestas:** van al técnico.
+- **Copia:** a Nimzo (`REPORT_EMAIL_COPY`). Si no hay correo de contacto, el reporte llega solo a Nimzo.
+- **Al técnico no le llega copia.** Las respuestas del cliente sí le llegan a él.
+- **Nunca se manda a los dominios falsos de los datos de demo** (`ejemplo.com`, `example.com`, `example.org`, `example.net`). En esos casos solo llega la copia a Nimzo.
 
-Cada envío queda registrado en la tabla `report_deliveries`: a quién se mandó, cuántos intentos llevó, el último error y el id que devuelve Resend. Un reporte que ya se mandó no se vuelve a mandar.
+Cada envío queda registrado en la tabla `report_deliveries`: a quién se mandó, cuántos intentos llevó, el último error y el id que devuelve Resend. Un reporte que ya se mandó no se vuelve a mandar solo. Reenviarlo lo hace un administrador desde el panel, en **Reportes → detalle → Correo**.
 
-## Qué falta para que funcione
-
-1. **El PDF en el servidor** (#128). `renderPdf` en `supabase/functions/send-report-email/index.ts` todavía no regresa nada, así que cada intento queda como fallido con el error `The report PDF is not generated on the server yet.` y no sale ningún correo.
-2. **Que la app llame a la función** después de enviar el reporte, con la sesión del técnico:
-   ```ts
-   supabase.functions.invoke('send-report-email', { body: { report_id } })
-   ```
-3. **El dominio, el remitente y la dirección de copia de Nimzo** (pasos de abajo).
+En la tableta, cada tarjeta del **Historial** tiene un botón para compartir el PDF por correo, WhatsApp o cualquier otra app.
 
 ## Configurar Resend (líder de software, una vez)
 
-1. Crea la cuenta de Resend del equipo.
-2. En **Domains**, agrega el dominio desde el que saldrán los correos y copia en su DNS los registros SPF y DKIM que te da Resend. Agrega también un registro DMARC. Hasta que el dominio aparezca como verificado, Resend solo deja enviar desde `onboarding@resend.dev` y únicamente al correo de la cuenta, así que no sirve para probar con clientes.
+1. Crea la cuenta de Resend del equipo. El plan gratuito permite 100 correos al día y 3,000 al mes; cada destinatario cuenta, así que un reporte con copia a Nimzo gasta 2.
+2. En **Domains**, agrega el dominio desde el que saldrán los correos (de preferencia un subdominio, por ejemplo `notificaciones.<dominio>`) y copia en el DNS los registros SPF, DKIM y MX que te da Resend, más uno de DMARC.
 3. En **API Keys**, crea una clave con permiso **Sending access** limitada a ese dominio.
 4. Guarda los secretos en Supabase. No van en ningún `.env` ni en las apps.
    ```bash
-   pnpm supabase secrets set RESEND_API_KEY=re_xxx REPORT_EMAIL_FROM=reportes@<dominio> REPORT_EMAIL_COPY=<correo de Nimzo>
+   pnpm supabase secrets set RESEND_API_KEY=re_xxx REPORT_EMAIL_FROM=reportes@<dominio> REPORT_EMAIL_COPY=<buzón de Nimzo>
    ```
    - `REPORT_EMAIL_FROM`: solo la dirección. La función le pone como nombre "<técnico> vía Nimzo".
-   - `REPORT_EMAIL_COPY`: el buzón de Nimzo que recibe copia de cada reporte. Es opcional.
-5. Aplica la migración (`pnpm supabase db push`) y despliega la función, después de revisar el PR:
+   - `REPORT_EMAIL_COPY`: el buzón de Nimzo que recibe copia de cada reporte.
+5. Después de revisar el PR, aplica las migraciones y despliega la función:
    ```bash
+   pnpm supabase db push
+   pnpm db:types
    pnpm supabase functions deploy send-report-email
    ```
 
 Sin `REPORT_EMAIL_FROM` la función responde que el envío no está configurado y no registra nada. Sin `RESEND_API_KEY`, el intento queda como fallido con ese error.
 
 ## Revisar los envíos
+
+En el panel, **Herramientas → Consultas SQL → Correos de reportes sin entregar** lista los reportes cuyo correo falló o nunca se intentó. El detalle de cada reporte muestra su caja **Correo**.
 
 ```sql
 select r.folio, d.status, d.attempts, d.recipients, d.copies, d.last_error, d.sent_at
@@ -45,5 +43,14 @@ order by d.last_attempt_at desc
 limit 50;
 ```
 
-- Un envío fallido se reintenta llamando otra vez a la función con el mismo `report_id`. Cada intento usa su propia clave de idempotencia (`report-email/<id>/<intento>`).
+- Un envío fallido se reintenta con **Enviar correo** en el panel. Cada intento usa su propia clave de idempotencia (`report-email/<id>/<intento>`).
 - Si un intento se queda colgado, se puede volver a intentar a los 2 minutos.
+- Si falta el PDF en la nube (por ejemplo, un reporte enviado antes de este cambio), el intento falla con `The report PDF was not found in the report folder.`. Al compartir ese reporte desde el Historial, la tableta lo arma de nuevo y lo sube, y después ya se puede reenviar.
+
+## Datos de prueba
+
+- **Tableta:** con las herramientas de desarrollo activas, Perfil → **Crear reportes de prueba** agrega también seis reportes enviados con folio 900001 a 900006 en el Historial. Se pueden compartir; nunca se mandan por correo.
+- **Panel:** `supabase/seeds/demo-deliveries.sql` agrega estados de correo (enviado, fallido y sin enviar) a los reportes de demo, sin mandar nada:
+  ```bash
+  pnpm supabase db query --linked -f supabase/seeds/demo-deliveries.sql
+  ```

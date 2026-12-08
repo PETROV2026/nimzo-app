@@ -1,6 +1,7 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
 import { createHandler, type EmailBackend } from './handler.ts';
+import { bytesToBase64, reportPdfPath } from './report-email.ts';
 import { parseAllowedOrigins } from '../_shared/cors.ts';
 
 const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
@@ -66,8 +67,11 @@ const backend: EmailBackend = {
     };
   },
 
-  async claimDelivery(reportId) {
-    const { data, error } = await admin.rpc('claim_report_delivery', { target_report: reportId });
+  async claimDelivery(reportId, resend) {
+    const { data, error } = await admin.rpc('claim_report_delivery', {
+      target_report: reportId,
+      resend,
+    });
     fail(error);
     const [claim] = data as { outcome: 'claimed' | 'busy' | 'sent'; attempt: number }[];
     return claim;
@@ -85,8 +89,10 @@ const backend: EmailBackend = {
     fail(error);
   },
 
-  async renderPdf() {
-    return null;
+  async renderPdf(report) {
+    const { data, error } = await admin.storage.from('report-files').download(reportPdfPath(report));
+    if (error || !data) return null;
+    return bytesToBase64(new Uint8Array(await data.arrayBuffer()));
   },
 
   async sendEmail(email) {

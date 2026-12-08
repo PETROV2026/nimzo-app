@@ -1,20 +1,23 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
+import { reportPdfFile } from '../../packages/shared/src/report.ts';
 import {
+  bytesToBase64,
   reportEmailContent,
   reportEmailSender,
+  reportPdfPath,
   reportRecipients,
 } from '../functions/send-report-email/report-email.ts';
 
 const snapshot = {
-  client: { name: 'Hospital Ejemplo (demo)', contact_email: 'cliente@ejemplo.com' },
+  client: { name: 'Hospital Ejemplo (demo)', contact_email: 'cliente@cliente.test' },
   branch: {
     name: 'Sucursal Centro',
     address: 'Av. Ejemplo 123',
     city: 'Monterrey',
     state: 'Nuevo León',
-    contact_email: 'sucursal@ejemplo.com',
+    contact_email: 'sucursal@cliente.test',
   },
 };
 
@@ -24,48 +27,62 @@ const input = {
   formSubtitle: 'Anual',
   signedAt: '2026-12-01T22:30:00Z',
   snapshot,
-  technician: { name: 'Técnico Ejemplo', email: 'tecnico@ejemplo.com', phone: '8112345678' },
+  technician: { name: 'Técnico Ejemplo', email: 'tecnico@nimzo.test', phone: '8112345678' },
 };
 
 describe('reportRecipients', () => {
-  test('sends to the branch contact with copies to Nimzo and the technician', () => {
-    assert.deepEqual(
-      reportRecipients(snapshot, { technicianEmail: 'tecnico@ejemplo.com', copyAddress: 'copias@ejemplo.com' }),
-      { to: ['sucursal@ejemplo.com'], cc: ['copias@ejemplo.com', 'tecnico@ejemplo.com'], hasContact: true },
-    );
+  test('sends to the branch contact with a copy to Nimzo', () => {
+    assert.deepEqual(reportRecipients(snapshot, { copyAddress: 'copias@nimzo.test' }), {
+      to: ['sucursal@cliente.test'],
+      cc: ['copias@nimzo.test'],
+      hasContact: true,
+    });
   });
 
   test('falls back to the client contact when the branch has no email', () => {
     const result = reportRecipients(
       { ...snapshot, branch: { ...snapshot.branch, contact_email: '  ' } },
-      { technicianEmail: 'tecnico@ejemplo.com', copyAddress: 'copias@ejemplo.com' },
+      { copyAddress: 'copias@nimzo.test' },
     );
-    assert.deepEqual(result.to, ['cliente@ejemplo.com']);
+    assert.deepEqual(result.to, ['cliente@cliente.test']);
     assert.equal(result.hasContact, true);
   });
 
-  test('without a contact email the report goes only to the copies', () => {
+  test('without a contact email the report goes only to Nimzo', () => {
     assert.deepEqual(
       reportRecipients(
         { client: { name: 'Sin correo' }, branch: { name: 'Sucursal', contact_email: null } },
-        { technicianEmail: 'tecnico@ejemplo.com', copyAddress: 'copias@ejemplo.com' },
+        { copyAddress: 'copias@nimzo.test' },
       ),
-      { to: ['copias@ejemplo.com', 'tecnico@ejemplo.com'], cc: [], hasContact: false },
+      { to: ['copias@nimzo.test'], cc: [], hasContact: false },
     );
   });
 
-  test('skips addresses that are missing, invalid or repeated', () => {
+  test('skips addresses that are invalid or repeated', () => {
     assert.deepEqual(
-      reportRecipients(
-        { branch: { contact_email: 'Tecnico@Ejemplo.com' } },
-        { technicianEmail: 'tecnico@ejemplo.com', copyAddress: 'no-es-correo' },
-      ),
-      { to: ['tecnico@ejemplo.com'], cc: [], hasContact: true },
+      reportRecipients({ branch: { contact_email: 'Copias@Nimzo.test' } }, { copyAddress: 'copias@nimzo.test' }),
+      { to: ['copias@nimzo.test'], cc: [], hasContact: true },
     );
+    assert.deepEqual(
+      reportRecipients({ branch: { contact_email: 'sucursal@cliente.test' } }, { copyAddress: 'no-es-correo' }),
+      { to: ['sucursal@cliente.test'], cc: [], hasContact: true },
+    );
+  });
+
+  test('never emails the fake domains used by the demo data', () => {
+    for (const domain of ['ejemplo.com', 'example.com', 'Ejemplo.COM', 'sub.example.org']) {
+      assert.deepEqual(
+        reportRecipients(
+          { branch: { contact_email: `sucursal@${domain}` }, client: { contact_email: `cliente@${domain}` } },
+          { copyAddress: 'copias@nimzo.test' },
+        ),
+        { to: ['copias@nimzo.test'], cc: [], hasContact: false },
+      );
+    }
   });
 
   test('with no address at all there is nobody to send to', () => {
-    assert.deepEqual(reportRecipients({}, { technicianEmail: null, copyAddress: null }), {
+    assert.deepEqual(reportRecipients({}, { copyAddress: null }), {
       to: [],
       cc: [],
       hasContact: false,
@@ -76,20 +93,20 @@ describe('reportRecipients', () => {
 describe('reportEmailSender', () => {
   test('names the technician next to the sending address', () => {
     assert.equal(
-      reportEmailSender('reportes@ejemplo.com', 'Técnico Ejemplo'),
-      '"Técnico Ejemplo vía Nimzo" <reportes@ejemplo.com>',
+      reportEmailSender('reportes@nimzo.test', 'Técnico Ejemplo'),
+      '"Técnico Ejemplo vía Nimzo" <reportes@nimzo.test>',
     );
   });
 
   test('drops characters that would break the header', () => {
     assert.equal(
-      reportEmailSender('reportes@ejemplo.com', 'Ana "La" \\Técnica\r\n'),
-      '"Ana La Técnica vía Nimzo" <reportes@ejemplo.com>',
+      reportEmailSender('reportes@nimzo.test', 'Ana "La" \\Técnica\r\n'),
+      '"Ana La Técnica vía Nimzo" <reportes@nimzo.test>',
     );
   });
 
   test('uses Nimzo alone when the technician has no name', () => {
-    assert.equal(reportEmailSender('reportes@ejemplo.com', '  '), '"Nimzo" <reportes@ejemplo.com>');
+    assert.equal(reportEmailSender('reportes@nimzo.test', '  '), '"Nimzo" <reportes@nimzo.test>');
   });
 });
 
@@ -140,5 +157,21 @@ describe('reportEmailContent', () => {
     assert.ok(!other.html.includes('<script>'));
     assert.ok(other.html.includes('&lt;script&gt;'));
     assert.ok(other.html.includes('A &amp; B'));
+  });
+});
+
+describe('report PDF file', () => {
+  test('lives in the report folder with the name the tablet uploads', () => {
+    assert.equal(reportPdfFile, 'report.pdf');
+    assert.equal(
+      reportPdfPath({ technicianId: 'tech-1', id: 'report-1' }),
+      `tech-1/report-1/${reportPdfFile}`,
+    );
+  });
+
+  test('is encoded to base64 for the attachment', () => {
+    const bytes = new Uint8Array(70000).map((_, index) => index % 256);
+    assert.equal(bytesToBase64(bytes), Buffer.from(bytes).toString('base64'));
+    assert.equal(bytesToBase64(new TextEncoder().encode('%PDF-1.7')), 'JVBERi0xLjc=');
   });
 });

@@ -10,6 +10,7 @@ import {
   formTitle,
   type Report,
   reportFolder,
+  type ReportPdfSnapshot,
 } from '@nimzo/shared';
 import { useList, useNotification } from '@refinedev/core';
 import { useParams } from 'react-router';
@@ -24,6 +25,7 @@ import { listPath } from '@/lib/list-path';
 
 import { formatSentAt } from './format';
 import { ClientBox } from './client-box';
+import { EmailBox } from './email-box';
 import { ReportAnswers } from './report-answers';
 import { SignaturesBox } from './signatures-box';
 import { printReport } from './print-report';
@@ -141,6 +143,11 @@ export function ReportShow() {
                   )}
                 </DetailItem>
               </Postbox>
+              <EmailBox
+                reportId={report.id}
+                folio={folio ?? ''}
+                snapshot={report.snapshot as ReportPdfSnapshot}
+              />
               {definition && (
                 <Button
                   variant="contained"

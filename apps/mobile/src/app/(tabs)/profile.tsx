@@ -260,10 +260,13 @@ export default function ProfileScreen() {
                 <ActionRow
                   icon="flask-outline"
                   title="Crear reportes de prueba"
-                  description="Solo en desarrollo: un reporte falso por formato, y dos de la prueba de bombas (una cumple y otra no), en Pendientes."
+                  description="Solo en desarrollo: un reporte falso por formato, y dos de la prueba de bombas (una cumple y otra no), en Pendientes, y seis enviados con folio en Historial."
                   onPress={() => {
                     const count = createDemoReports(session.session.user.id);
-                    announce('Reportes de prueba creados', `${count} en Pendientes.`);
+                    announce(
+                      'Reportes de prueba creados',
+                      `${count.pending} en Pendientes y ${count.sent} en Historial.`,
+                    );
                   }}
                 />
                 <ActionRow

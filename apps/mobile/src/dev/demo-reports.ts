@@ -8,6 +8,7 @@ import { formDefinitionCodes, formDefinitionFor, visibleValues } from '@nimzo/sh
 import { saveSignaturePng } from '@/forms/signature-files';
 import { deletePhoto } from '@/lib/save-photo';
 import { buildSnapshot, photoFiles } from '@/reports/report-rules';
+import { deleteSavedPdf } from '@/reports/report-pdf';
 import { notifyReports } from '@/reports/reports-db';
 
 const demoClient: ClientDetails = {
@@ -29,6 +30,10 @@ const demoBranch: BranchDetails = {
   contact_phone: null,
 };
 
+const demoFolio = 900000;
+const sentDemoCount = 6;
+const dayMs = 24 * 60 * 60_000;
+
 type DemoFiles = {
   answers: string;
   supervisor_signature_uri: string | null;
@@ -44,17 +49,24 @@ function demoPhotoFiles(answers: string) {
 }
 
 function clearDemoReports(technicianId: string) {
-  const rows = db.getAllSync<DemoFiles>(
-    "select answers, supervisor_signature_uri, technician_signature_uri from reports where technician_id = ? and id like 'demo-%'",
+  const rows = db.getAllSync<DemoFiles & { id: string }>(
+    "select id, answers, supervisor_signature_uri, technician_signature_uri from reports where technician_id = ? and id like 'demo-%'",
     technicianId,
   );
   for (const row of rows) {
+    deleteSavedPdf(row.id);
     if (row.supervisor_signature_uri) deletePhoto(row.supervisor_signature_uri);
     if (row.technician_signature_uri) deletePhoto(row.technician_signature_uri);
     for (const uri of demoPhotoFiles(row.answers)) deletePhoto(uri);
   }
   db.runSync("delete from reports where technician_id = ? and id like 'demo-%'", technicianId);
   return rows.length;
+}
+
+function sentDemoVariants<T extends { definition: { code: string } }>(variants: T[]) {
+  const pumps = variants.filter((variant) => variant.definition.code === 'pump_performance_test');
+  const others = variants.filter((variant) => variant.definition.code !== 'pump_performance_test');
+  return [...pumps, ...others].slice(0, sentDemoCount);
 }
 
 export function deleteDemoReports(technicianId: string) {
@@ -79,18 +91,22 @@ export function createDemoReports(technicianId: string) {
         ]
       : [{ definition, answers }];
   });
-  for (const { definition, answers } of variants) {
-    const code = definition.code;
-    const time = new Date(Date.now() - created * 60_000).toISOString();
+  const insert = (
+    { definition, answers }: (typeof variants)[number],
+    status: 'pending' | 'sent',
+    time: string,
+    folio: number | null,
+  ) => {
     db.runSync(
       `insert into reports (id, technician_id, client_id, branch_id, form_code, form_version, status,
          answers, snapshot, supervisor_name, supervisor_signature_uri, technician_signature_uri,
-         started_at, updated_at, signed_at)
-       values (?, ?, 'demo-client', 'demo-branch', ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?)`,
+         started_at, updated_at, signed_at, folio)
+       values (?, ?, 'demo-client', 'demo-branch', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       `demo-${randomUUID()}`,
       technicianId,
-      code,
+      definition.code,
       definition.version,
+      status,
       JSON.stringify(visibleValues(definition, answers)),
       snapshot,
       'Supervisor de prueba',
@@ -99,9 +115,17 @@ export function createDemoReports(technicianId: string) {
       time,
       time,
       time,
+      folio,
     );
     created += 1;
-  }
+  };
+  variants.forEach((variant, index) => {
+    insert(variant, 'pending', new Date(Date.now() - index * 60_000).toISOString(), null);
+  });
+  sentDemoVariants(variants).forEach((variant, index) => {
+    const time = new Date(Date.now() - (index + 1) * dayMs).toISOString();
+    insert(variant, 'sent', time, demoFolio + sentDemoCount - index);
+  });
   notifyReports();
-  return created;
+  return { pending: variants.length, sent: created - variants.length };
 }

@@ -30,13 +30,18 @@ type ReportSignatures = {
   technicianSignature: string;
 };
 
+function uploadContentType(uri: string) {
+  if (uri.endsWith('.pdf')) return 'application/pdf';
+  return uri.endsWith('.png') ? 'image/png' : 'image/jpeg';
+}
+
 export async function uploadReportFile(path: string, uri: string) {
   const bucket = supabase.storage.from(reportFilesBucket);
   const bytes = await new File(uri).bytes();
   const { error } = await withTimeout(
     () =>
       bucket.upload(path, bytes, {
-        contentType: uri.endsWith('.png') ? 'image/png' : 'image/jpeg',
+        contentType: uploadContentType(uri),
       }),
     uploadTimeoutMs,
   );

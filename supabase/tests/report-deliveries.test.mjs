@@ -44,8 +44,8 @@ async function sendReport(technicianId, snapshot = {}) {
   return id;
 }
 
-const claim = (reportId) =>
-  asService('select outcome, attempt from public.claim_report_delivery($1)', [reportId]);
+const claim = (reportId, resend = false) =>
+  asService('select outcome, attempt from public.claim_report_delivery($1, $2)', [reportId, resend]);
 
 const finish = (reportId, attempt, failure = null) =>
   asService(
@@ -122,6 +122,34 @@ describe('report deliveries', () => {
     assert.deepEqual(result.rows, [{ outcome: 'sent', attempt: 2 }]);
   });
 
+  test('a resend claims a new attempt for a report that was already emailed', async () => {
+    assert.deepEqual((await claim(reportA, true)).rows, [{ outcome: 'claimed', attempt: 3 }]);
+    const row = await delivery(reportA);
+    assert.equal(row.status, 'sending');
+    assert.ok(row.sent_at, 'the previous send time stays until the new attempt finishes');
+    assert.deepEqual((await claim(reportA, true)).rows, [{ outcome: 'busy', attempt: 3 }]);
+    assert.ok((await finish(reportA, 3)).ok);
+    assert.equal((await delivery(reportA)).status, 'sent');
+  });
+
+  test('a failed resend keeps the time of the email that did go out', async () => {
+    const before = (await delivery(reportA)).sent_at;
+    assert.deepEqual((await claim(reportA, true)).rows, [{ outcome: 'claimed', attempt: 4 }]);
+    assert.ok((await finish(reportA, 4, 'Resend no respondió.')).ok);
+    const row = await delivery(reportA);
+    assert.equal(row.status, 'failed');
+    assert.deepEqual(row.sent_at, before);
+  });
+
+  test('the report files bucket accepts the report PDF', async () => {
+    const bucket = (
+      await db.query(`select allowed_mime_types, file_size_limit from storage.buckets where id = 'report-files'`)
+    ).rows[0];
+    assert.ok(bucket.allowed_mime_types.includes('application/pdf'));
+    assert.ok(bucket.allowed_mime_types.includes('image/jpeg'));
+    assert.equal(Number(bucket.file_size_limit), 26214400);
+  });
+
   test('an attempt that stopped answering can be claimed again after two minutes', async () => {
     assert.deepEqual((await claim(reportB)).rows, [{ outcome: 'claimed', attempt: 1 }]);
     await db.query(
@@ -180,7 +208,7 @@ describe('report deliveries', () => {
 
   test('only the service role can claim and finish deliveries', async () => {
     for (const as of [asTechA, asAdmin]) {
-      const claimed = await as('select * from public.claim_report_delivery($1)', [reportB]);
+      const claimed = await as('select * from public.claim_report_delivery($1, false)', [reportB]);
       assert.equal(claimed.ok, false);
       const finished = await as(
         `select public.finish_report_delivery($1, 1, '{}', '{}', null, null)`,
@@ -188,7 +216,7 @@ describe('report deliveries', () => {
       );
       assert.equal(finished.ok, false);
     }
-    const anon = await runAs(db, 'anon', null, 'select * from public.claim_report_delivery($1)', [reportB]);
+    const anon = await runAs(db, 'anon', null, 'select * from public.claim_report_delivery($1, true)', [reportB]);
     assert.equal(anon.ok, false);
   });
 });
