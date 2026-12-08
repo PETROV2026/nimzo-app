@@ -6,7 +6,7 @@ import {
   type ReportStatus,
 } from '@nimzo/shared';
 import { router } from 'expo-router';
-import { type ReactElement, useMemo, useState } from 'react';
+import { memo, type ReactElement, useMemo, useState } from 'react';
 import { FlatList, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { announce } from '@/components/announcement-toast';
 import { ConfirmDialog } from '@/components/confirm-dialog';
@@ -133,11 +133,17 @@ type ReportCardProps = {
   report: LocalReport;
   form?: LocalServiceForm;
   search: string;
-  onDelete: () => void;
-  onShare: () => void;
+  onDelete: (report: LocalReport) => void;
+  onShare: (report: LocalReport) => void;
 };
 
-function ReportCard({ report, form, search, onDelete, onShare }: ReportCardProps) {
+const ReportCard = memo(function ReportCard({
+  report,
+  form,
+  search,
+  onDelete,
+  onShare,
+}: ReportCardProps) {
   const title = titleOf(form);
   const status = useCardStatus(report);
   const { snapshot } = report;
@@ -221,7 +227,7 @@ function ReportCard({ report, form, search, onDelete, onShare }: ReportCardProps
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Compartir el PDF de ${title}`}
-          onPress={onShare}
+          onPress={() => onShare(report)}
           className="mr-2 size-14 items-center justify-center rounded-lg active:bg-primary/10"
         >
           <Icon name="share-social-outline" size={24} color={colors['primary-strong']} />
@@ -231,7 +237,7 @@ function ReportCard({ report, form, search, onDelete, onShare }: ReportCardProps
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Eliminar ${title}`}
-          onPress={onDelete}
+          onPress={() => onDelete(report)}
           className="mr-2 size-14 items-center justify-center rounded-lg active:bg-destructive/10"
         >
           <Icon name="trash-outline" size={24} color={colors.destructive} />
@@ -239,7 +245,7 @@ function ReportCard({ report, form, search, onDelete, onShare }: ReportCardProps
       ) : null}
     </View>
   );
-}
+});
 
 type ReportListProps = {
   reports: LocalReport[];
@@ -313,6 +319,9 @@ export function ReportList({ reports, empty, search = '', header }: ReportListPr
         data={rows}
         keyExtractor={(row) => row.map((report) => report.id).join(':')}
         keyboardShouldPersistTaps="handled"
+        initialNumToRender={8}
+        maxToRenderPerBatch={6}
+        windowSize={5}
         renderItem={({ item }) => (
           <View className="flex-row gap-3">
             {item.map((report) => (
@@ -321,8 +330,8 @@ export function ReportList({ reports, empty, search = '', header }: ReportListPr
                 report={report}
                 form={byCode.get(report.formCode)}
                 search={search}
-                onDelete={() => setDeleting(report)}
-                onShare={() => share(report)}
+                onDelete={setDeleting}
+                onShare={share}
               />
             ))}
             {item.length < columns ? <View className="flex-1" /> : null}

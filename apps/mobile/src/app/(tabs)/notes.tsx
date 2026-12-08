@@ -80,6 +80,9 @@ export default function NotesScreen() {
           data={buildList(notes)}
           keyExtractor={(item) => item.key}
           keyboardShouldPersistTaps="handled"
+          initialNumToRender={8}
+          maxToRenderPerBatch={6}
+          windowSize={5}
           contentContainerClassName="gap-3 px-4 pb-28"
           ListEmptyComponent={
             <Text className="px-2 py-10 text-center font-sans text-base text-muted">
