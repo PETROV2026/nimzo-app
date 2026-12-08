@@ -224,14 +224,20 @@ supabase/
 │   ├── 20261118201132_report_foreign_key_indexes.sql     indexes on the report foreign keys
 │   ├── 20261118234229_form_icons_without_svg.sql         form-icons bucket no longer accepts SVG
 │   ├── 20261119173507_admins_require_mfa.sql             admins need a second factor (aal2)
-│   └── 20261120195454_feedback_messages.sql              feedback from the app and the feedback-files bucket
+│   ├── 20261120195454_feedback_messages.sql              feedback from the app and the feedback-files bucket
+│   ├── 20261130201918_technician_company_logo.sql        company logo of the technician and the company-logos bucket
+│   └── 20261208164119_report_deliveries.sql              email delivery of each sent report (report_deliveries)
 ├── functions/
 │   ├── admin-login/
 │   │   ├── handler.ts         panel sign-in: Turnstile captcha, then Supabase Auth, admins only
 │   │   └── index.ts           Deno entry: Cloudflare siteverify and supabase-js
-│   └── admin-users/
-│       ├── handler.ts         create, update, deactivate and reset accounts (logic, tested with Node)
-│       └── index.ts           Deno entry: wires the handler to supabase-js with the service role
+│   ├── admin-users/
+│   │   ├── handler.ts         create, update, deactivate and reset accounts (logic, tested with Node)
+│   │   └── index.ts           Deno entry: wires the handler to supabase-js with the service role
+│   └── send-report-email/
+│       ├── report-email.ts    recipients, subject and body of the report email (tested with Node)
+│       ├── handler.ts         checks the caller, claims the delivery, attaches the PDF, sends, records the result
+│       └── index.ts           Deno entry: supabase-js with the service role and the Resend API
 ├── seeds/
 │   ├── demo-catalogs.sql          fake clients with branches and systems for up to 3 demo technicians
 │   ├── demo-reports.sql           3 fake sent reports for each of the 30 forms
@@ -256,6 +262,14 @@ supabase/
   ```
 
   The scripts only touch clients whose notes are `Datos de ejemplo`, and only demo reports can be deleted. After changing the catalog tables or the form definitions, regenerate the files with `python3 supabase/seeds/generate_demo_catalogs.py supabase/seeds/demo-catalogs.sql` and `python3 supabase/seeds/generate_demo_reports.py supabase/seeds/demo-reports.sql`; `pnpm test:db` checks that the scripts still work.
+
+#### Report email (`send-report-email`)
+
+When a report is in the cloud, the Edge Function `send-report-email` emails it with the PDF attached, through Resend. It takes `{ "report_id": "…" }` with the session of the report's technician (or of an admin with the second factor), so a retry from the panel can use it too.
+
+- **Recipients** (`report-email.ts`): the branch contact email from the report snapshot, or the client's when the branch has none, with copies to Nimzo (`REPORT_EMAIL_COPY`) and the technician, without repeats. With no contact email the report goes only to the copies. Replies go to the technician.
+- **Deliveries** (`public.report_deliveries`, one row per report): `claim_report_delivery` starts an attempt and refuses a second one while the first is running (`busy`, for up to 2 minutes) or after the email went out (`sent`); `finish_report_delivery` records the recipients, the Resend id or the error. Each attempt sends its own `Idempotency-Key` (`report-email/<report id>/<attempt>`). Technicians read the deliveries of their own reports, admins all of them, and only the function writes them.
+- **Still to connect:** `renderPdf` in `index.ts` returns nothing yet, so every attempt fails with "The report PDF is not generated on the server yet." until the server-side PDF exists (#128), and the app does not call the function yet. Setup steps for Resend are in `docs/report-email.md`.
 
 #### Applying the independent-technicians migrations (software lead, once)
 
