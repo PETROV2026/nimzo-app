@@ -1,0 +1,282 @@
+import {
+  companyLogoBucket,
+  formatFolio,
+  formDefinitionFor,
+  type FormValues,
+  reportFilesBucket,
+  type ReportPdfImages,
+  reportPdfFile,
+  reportPdfHtml,
+  type ReportPdfSnapshot,
+  reportPhotoPaths,
+} from '@nimzo/shared';
+import { randomUUID } from 'expo-crypto';
+import { Directory, File, Paths } from 'expo-file-system';
+import * as Print from 'expo-print';
+import * as Sharing from 'expo-sharing';
+import type { Profile } from '@/auth/session-provider';
+import { db } from '@/db/database';
+import { uploadReportFile } from '@/forms/signature-files';
+import { reportError } from '@/lib/monitoring';
+import { readCachedProfile } from '@/lib/profile-cache';
+import { supabase } from '@/lib/supabase';
+import { withTimeout } from '@/lib/sync-errors';
+import {
+  dataUrl,
+  imageMimeType,
+  localPhotoSources,
+  pdfAnswers,
+  pdfSource,
+  reportPdfName,
+} from '@/reports/report-pdf-rules';
+import { reportFolder } from '@/reports/report-rules';
+import type { LocalReport } from '@/reports/reports-db';
+
+export class ReportPdfError extends Error {}
+
+type Technician = {
+  name: string;
+  phone: string | null;
+  email: string | null;
+  logoPath: string | null;
+};
+
+type PdfContent = {
+  formCode: string;
+  folio: number;
+  answers: unknown;
+  signedAt: string;
+  snapshot: ReportPdfSnapshot;
+  supervisorName: string;
+  images: ReportPdfImages;
+};
+
+const letter = { width: 612, height: 792 };
+
+function savedDirectory() {
+  const directory = new Directory(Paths.document, 'report-pdfs');
+  directory.create({ idempotent: true, intermediates: true });
+  return directory;
+}
+
+function savedPdf(reportId: string) {
+  return new File(savedDirectory(), `${reportId}.pdf`);
+}
+
+export function hasSavedPdf(reportId: string) {
+  return savedPdf(reportId).exists;
+}
+
+function formNames(code: string) {
+  const form = db.getFirstSync<{ name: string; subtitle: string | null }>(
+    'select name, subtitle from service_forms where code = ?',
+    code,
+  );
+  return form ?? { name: 'Reporte de servicio', subtitle: null };
+}
+
+async function technicianInfo(technicianId: string): Promise<Technician> {
+  const profile = readCachedProfile<Partial<Profile>>(technicianId);
+  const { data } = await supabase.auth.getSession();
+  return {
+    name: profile?.fullName?.trim() || 'Técnico',
+    phone: profile?.phone ?? null,
+    email: data.session?.user.email ?? null,
+    logoPath: profile?.logoPath ?? null,
+  };
+}
+
+async function deviceImage(uri: string | null) {
+  if (!uri) return null;
+  const file = new File(uri);
+  if (!file.exists) return null;
+  return dataUrl(imageMimeType(uri), await file.base64());
+}
+
+async function download(bucket: string, path: string) {
+  const { data, error } = await withTimeout(() =>
+    supabase.storage.from(bucket).createSignedUrl(path, 120),
+  );
+  if (error || !data) return null;
+  const file = new File(Paths.cache, `download-${randomUUID()}`);
+  try {
+    await File.downloadFileAsync(data.signedUrl, file);
+    return file;
+  } catch {
+    if (file.exists) file.delete();
+    return null;
+  }
+}
+
+async function cloudImage(bucket: string, path: string | null) {
+  if (!path) return null;
+  const file = await download(bucket, path);
+  if (!file) return null;
+  try {
+    return dataUrl(imageMimeType(path), await file.base64());
+  } finally {
+    file.delete();
+  }
+}
+
+async function deviceContent(report: LocalReport, folio: number, technician: Technician) {
+  const folder = reportFolder(report);
+  const photos = await Promise.all(
+    localPhotoSources(report.answers, folder).map(
+      async ({ path, uri }) => [path, await deviceImage(uri)] as const,
+    ),
+  );
+  return {
+    formCode: report.formCode,
+    folio,
+    answers: pdfAnswers(report.answers, folder),
+    signedAt: report.signedAt ?? report.updatedAt,
+    snapshot: (report.snapshot ?? {}) as ReportPdfSnapshot,
+    supervisorName: report.signatures.supervisorName,
+    images: {
+      logo: await cloudImage(companyLogoBucket, technician.logoPath),
+      supervisorSignature: await deviceImage(report.signatures.supervisorSignature),
+      technicianSignature: await deviceImage(report.signatures.technicianSignature),
+      photos: Object.fromEntries(
+        photos.filter((entry): entry is [string, string] => Boolean(entry[1])),
+      ),
+    },
+  } satisfies PdfContent;
+}
+
+async function cloudContent(report: LocalReport, technician: Technician): Promise<PdfContent> {
+  const { data, error } = await withTimeout((signal) =>
+    supabase
+      .from('reports')
+      .select(
+        'folio, form_code, answers, snapshot, supervisor_name, supervisor_signature_path, technician_signature_path, signed_at',
+      )
+      .eq('id', report.id)
+      .abortSignal(signal)
+      .single(),
+  );
+  if (error) throw error;
+  const paths = reportPhotoPaths(data.answers, `${reportFolder(report)}/`);
+  const photos = await Promise.all(
+    paths.map(async (path) => [path, await cloudImage(reportFilesBucket, path)] as const),
+  );
+  return {
+    formCode: data.form_code,
+    folio: data.folio,
+    answers: data.answers,
+    signedAt: data.signed_at,
+    snapshot: data.snapshot as ReportPdfSnapshot,
+    supervisorName: data.supervisor_name,
+    images: {
+      logo: await cloudImage(companyLogoBucket, technician.logoPath),
+      supervisorSignature: await cloudImage(reportFilesBucket, data.supervisor_signature_path),
+      technicianSignature: await cloudImage(reportFilesBucket, data.technician_signature_path),
+      photos: Object.fromEntries(
+        photos.filter((entry): entry is [string, string] => Boolean(entry[1])),
+      ),
+    },
+  };
+}
+
+async function printContent(content: PdfContent, technician: Technician, target: File) {
+  const definition = formDefinitionFor(content.formCode);
+  if (!definition) throw new ReportPdfError('Este formato ya no está disponible.');
+  const form = formNames(content.formCode);
+  const html = reportPdfHtml({
+    definition,
+    answers: content.answers as FormValues,
+    folio: formatFolio(content.folio),
+    formName: form.name,
+    formSubtitle: form.subtitle,
+    signedAt: content.signedAt,
+    snapshot: content.snapshot,
+    technician,
+    supervisorName: content.supervisorName,
+    images: content.images,
+  });
+  const { uri } = await Print.printToFileAsync({ html, ...letter });
+  if (target.exists) target.delete();
+  new File(uri).moveSync(target);
+  return target;
+}
+
+function cloudPdfPath(report: LocalReport) {
+  return `${reportFolder(report)}/${reportPdfFile}`;
+}
+
+export async function storeReportPdf(report: LocalReport, folio: number) {
+  let saved: File;
+  try {
+    const technician = await technicianInfo(report.technicianId);
+    saved = await printContent(
+      await deviceContent(report, folio, technician),
+      technician,
+      savedPdf(report.id),
+    );
+  } catch (error) {
+    reportError(error);
+    return false;
+  }
+  await uploadReportFile(cloudPdfPath(report), saved.uri);
+  return true;
+}
+
+async function cloudPdf(report: LocalReport) {
+  const target = savedPdf(report.id);
+  const uploaded = await download(reportFilesBucket, cloudPdfPath(report));
+  if (uploaded) {
+    if (target.exists) target.delete();
+    uploaded.moveSync(target);
+    return target;
+  }
+  const technician = await technicianInfo(report.technicianId);
+  const printed = await printContent(await cloudContent(report, technician), technician, target);
+  await uploadReportFile(cloudPdfPath(report), printed.uri).catch(() => undefined);
+  return printed;
+}
+
+async function reportPdf(report: LocalReport, online: boolean) {
+  const source = pdfSource({
+    hasLocalCopy: hasSavedPdf(report.id),
+    isDemo: report.id.startsWith('demo-'),
+    online,
+  });
+  if (source === 'saved-copy') return savedPdf(report.id);
+  if (source === 'offline') {
+    throw new ReportPdfError('Necesitas conexión para descargar el PDF de este reporte.');
+  }
+  if (source === 'device') {
+    const technician = await technicianInfo(report.technicianId);
+    return printContent(
+      await deviceContent(report, report.folio ?? 0, technician),
+      technician,
+      savedPdf(report.id),
+    );
+  }
+  return cloudPdf(report);
+}
+
+export async function shareReportPdf(report: LocalReport, online: boolean) {
+  const pdf = await reportPdf(report, online);
+  const shared = new File(
+    Paths.cache,
+    reportPdfName(report.folio ?? 0, report.snapshot?.client.name),
+  );
+  if (shared.exists) shared.delete();
+  pdf.copySync(shared);
+  await Sharing.shareAsync(shared.uri, {
+    mimeType: 'application/pdf',
+    dialogTitle: 'Compartir reporte',
+  });
+}
+
+export function deleteSavedPdf(reportId: string) {
+  const saved = savedPdf(reportId);
+  if (saved.exists) saved.delete();
+}
+
+export async function requestReportEmail(reportId: string) {
+  await supabase.functions
+    .invoke('send-report-email', { body: { report_id: reportId } })
+    .catch(() => undefined);
+}
