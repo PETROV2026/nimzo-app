@@ -25,6 +25,7 @@ export type Database = {
           technician_id: string;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           address?: string | null;
           city?: string | null;
@@ -36,7 +37,7 @@ export type Database = {
           id?: string;
           is_active?: boolean;
           name: string;
-          search_text?: string | null;
+          search_text?: never;
           state?: string | null;
           technician_id: string;
           updated_at?: string;
@@ -52,7 +53,7 @@ export type Database = {
           id?: string;
           is_active?: boolean;
           name?: string;
-          search_text?: string | null;
+          search_text?: never;
           state?: string | null;
           technician_id?: string;
           updated_at?: string;
@@ -89,6 +90,7 @@ export type Database = {
           technician_id: string;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           contact_email?: string | null;
           contact_name?: string | null;
@@ -98,7 +100,7 @@ export type Database = {
           is_active?: boolean;
           name: string;
           notes?: string | null;
-          search_text?: string | null;
+          search_text?: never;
           tax_id?: string | null;
           technician_id: string;
           updated_at?: string;
@@ -112,7 +114,7 @@ export type Database = {
           is_active?: boolean;
           name?: string;
           notes?: string | null;
-          search_text?: string | null;
+          search_text?: never;
           tax_id?: string | null;
           technician_id?: string;
           updated_at?: string;
@@ -140,6 +142,7 @@ export type Database = {
           technician_id: string;
           written_at: string;
         };
+        ComputedFields: never;
         Insert: {
           app_version: string;
           created_at?: string;
@@ -191,6 +194,7 @@ export type Database = {
           state: string | null;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           city?: string | null;
           created_at?: string;
@@ -202,7 +206,7 @@ export type Database = {
           logo_path?: string | null;
           phone?: string | null;
           role?: Database['public']['Enums']['user_role'];
-          search_text?: string | null;
+          search_text?: never;
           signature_path?: string | null;
           state?: string | null;
           updated_at?: string;
@@ -218,16 +222,64 @@ export type Database = {
           logo_path?: string | null;
           phone?: string | null;
           role?: Database['public']['Enums']['user_role'];
-          search_text?: string | null;
+          search_text?: never;
           signature_path?: string | null;
           state?: string | null;
           updated_at?: string;
         };
         Relationships: [];
       };
+      report_deliveries: {
+        Row: {
+          attempts: number;
+          copies: string[];
+          created_at: string;
+          last_attempt_at: string;
+          last_error: string | null;
+          message_id: string | null;
+          recipients: string[];
+          report_id: string;
+          sent_at: string | null;
+          status: Database['public']['Enums']['report_delivery_status'];
+        };
+        ComputedFields: never;
+        Insert: {
+          attempts?: number;
+          copies?: string[];
+          created_at?: string;
+          last_attempt_at?: string;
+          last_error?: string | null;
+          message_id?: string | null;
+          recipients?: string[];
+          report_id: string;
+          sent_at?: string | null;
+          status?: Database['public']['Enums']['report_delivery_status'];
+        };
+        Update: {
+          attempts?: number;
+          copies?: string[];
+          created_at?: string;
+          last_attempt_at?: string;
+          last_error?: string | null;
+          message_id?: string | null;
+          recipients?: string[];
+          report_id?: string;
+          sent_at?: string | null;
+          status?: Database['public']['Enums']['report_delivery_status'];
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'report_deliveries_report_id_fkey';
+            columns: ['report_id'];
+            isOneToOne: true;
+            referencedRelation: 'reports';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       reports: {
         Row: {
-          answers: Json;
+          answers: NonNullable<Json>;
           branch_id: string;
           client_id: string;
           created_at: string;
@@ -239,7 +291,7 @@ export type Database = {
           service_form_id: number;
           service_package_id: string | null;
           signed_at: string;
-          snapshot: Json;
+          snapshot: NonNullable<Json>;
           started_at: string;
           supervisor_name: string;
           supervisor_signature_path: string;
@@ -247,8 +299,9 @@ export type Database = {
           technician_id: string;
           technician_signature_path: string;
         };
+        ComputedFields: never;
         Insert: {
-          answers: Json;
+          answers: NonNullable<Json>;
           branch_id: string;
           client_id: string;
           created_at?: string;
@@ -260,7 +313,7 @@ export type Database = {
           service_form_id: number;
           service_package_id?: string | null;
           signed_at: string;
-          snapshot: Json;
+          snapshot: NonNullable<Json>;
           started_at: string;
           supervisor_name: string;
           supervisor_signature_path: string;
@@ -269,7 +322,7 @@ export type Database = {
           technician_signature_path: string;
         };
         Update: {
-          answers?: Json;
+          answers?: NonNullable<Json>;
           branch_id?: string;
           client_id?: string;
           created_at?: string;
@@ -281,7 +334,7 @@ export type Database = {
           service_form_id?: number;
           service_package_id?: string | null;
           signed_at?: string;
-          snapshot?: Json;
+          snapshot?: NonNullable<Json>;
           started_at?: string;
           supervisor_name?: string;
           supervisor_signature_path?: string;
@@ -346,6 +399,7 @@ export type Database = {
           subtitle: string | null;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           code: string;
           created_at?: string;
@@ -353,7 +407,7 @@ export type Database = {
           id?: never;
           is_active?: boolean;
           name: string;
-          search_text?: string | null;
+          search_text?: never;
           subtitle?: string | null;
           updated_at?: string;
         };
@@ -364,7 +418,7 @@ export type Database = {
           id?: never;
           is_active?: boolean;
           name?: string;
-          search_text?: string | null;
+          search_text?: never;
           subtitle?: string | null;
           updated_at?: string;
         };
@@ -379,6 +433,7 @@ export type Database = {
           system_id: string | null;
           technician_id: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           id?: string;
@@ -436,6 +491,7 @@ export type Database = {
           technician_id: string;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           branch_id: string;
           created_at?: string;
@@ -485,6 +541,7 @@ export type Database = {
           technician_id: string;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           branch_id: string;
           created_at?: string;
@@ -493,7 +550,7 @@ export type Database = {
           location?: string | null;
           name: string;
           notes?: string | null;
-          search_text?: string | null;
+          search_text?: never;
           system_type: Database['public']['Enums']['system_type'];
           technician_id: string;
           updated_at?: string;
@@ -506,7 +563,7 @@ export type Database = {
           location?: string | null;
           name?: string;
           notes?: string | null;
-          search_text?: string | null;
+          search_text?: never;
           system_type?: Database['public']['Enums']['system_type'];
           technician_id?: string;
           updated_at?: string;
@@ -533,10 +590,29 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
-      admin_diagnostics: { Args: never; Returns: Json };
+      admin_diagnostics: { Args: Record<PropertyKey, never>; Returns: Json };
+      claim_report_delivery: {
+        Args: { target_report: string };
+        Returns: {
+          attempt: number;
+          outcome: string;
+        }[];
+      };
+      finish_report_delivery: {
+        Args: {
+          attempt_number: number;
+          copied_to: string[];
+          failure: string;
+          provider_message_id: string;
+          sent_to: string[];
+          target_report: string;
+        };
+        Returns: undefined;
+      };
     };
     Enums: {
       feedback_kind: 'bug' | 'idea';
+      report_delivery_status: 'sending' | 'sent' | 'failed';
       service_frequency: 'weekly' | 'monthly' | 'quarterly' | 'semiannual' | 'annual';
       system_type:
         | 'sprinkler'
@@ -670,6 +746,7 @@ export const Constants = {
   public: {
     Enums: {
       feedback_kind: ['bug', 'idea'],
+      report_delivery_status: ['sending', 'sent', 'failed'],
       service_frequency: ['weekly', 'monthly', 'quarterly', 'semiannual', 'annual'],
       system_type: [
         'sprinkler',
