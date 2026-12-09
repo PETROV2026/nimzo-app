@@ -141,17 +141,15 @@ export function BranchPackages({
     if (!visit) return;
     setVisit(null);
     if (!client || visit.plan.create.length === 0) return;
-    const created = startVisit({
+    startVisit({
       technicianId,
       client,
       branch,
       packageId: visit.packageId,
       reports: visit.plan.create,
     });
-    router.navigate({
-      pathname: '/services',
-      params: { section: 'active', created: String(created) },
-    });
+    const created = String(visit.plan.create.length);
+    router.navigate({ pathname: '/services', params: { section: 'active', created } });
   }
 
   return (

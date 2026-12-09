@@ -26,5 +26,4 @@ export function startVisit({ technicianId, client, branch, packageId, reports }:
       });
     }
   });
-  return reports.length;
 }
