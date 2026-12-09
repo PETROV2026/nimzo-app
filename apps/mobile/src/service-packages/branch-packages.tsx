@@ -67,11 +67,13 @@ export function BranchPackages({ packages, forms, systems }: BranchPackagesProps
   }
 
   function linesFor(packageId: string): FormLine[] {
-    return (forms.get(packageId) ?? []).map((form) => ({
-      id: form.id,
-      title: titleFor(form.formCode),
-      system: systems.find((system) => system.id === form.systemId)?.name,
-    }));
+    return (forms.get(packageId) ?? [])
+      .map((form) => ({
+        id: form.id,
+        title: titleFor(form.formCode),
+        system: systems.find((system) => system.id === form.systemId)?.name,
+      }))
+      .sort((a, b) => a.title.localeCompare(b.title, 'es'));
   }
 
   return (
