@@ -11,6 +11,7 @@ import { supabase } from '@/lib/supabase';
 import { isRejection, syncErrorToReport, withTimeout } from '@/lib/sync-errors';
 import { useOnline } from '@/lib/use-online';
 import type { ReportTarget } from '@/reports/report-rules';
+import { replacePackages } from '@/service-packages/service-packages-db';
 
 export type UploadCounts = { clients: number; branches: number; systems: number };
 
@@ -138,7 +139,7 @@ async function ensureSignedInAs(technicianId: string) {
   if (data.session?.user.id !== technicianId) throw new Error('The session changed during sync');
 }
 
-async function download({ local, page }: SyncEntry, technicianId: string) {
+async function fetchAll(technicianId: string, page: SyncEntry['page']) {
   const rows: Record<string, unknown>[] = [];
   for (let from = 0; ; from += pageSize) {
     const { data, error } = await withTimeout((signal) =>
@@ -148,8 +149,38 @@ async function download({ local, page }: SyncEntry, technicianId: string) {
     rows.push(...(data ?? []));
     if (!data || data.length < pageSize) break;
   }
+  return rows;
+}
+
+async function download({ local, page }: SyncEntry, technicianId: string) {
+  const rows = await fetchAll(technicianId, page);
   await ensureSignedInAs(technicianId);
   local.applyRemote(technicianId, rows);
+}
+
+const packagesPage: SyncEntry['page'] = (technicianId, from, to, signal) =>
+  supabase
+    .from('service_packages')
+    .select('id, branch_id, frequency, is_active')
+    .eq('technician_id', technicianId)
+    .order('id')
+    .range(from, to)
+    .abortSignal(signal);
+
+const packageFormsPage: SyncEntry['page'] = (technicianId, from, to, signal) =>
+  supabase
+    .from('service_package_forms')
+    .select('id, package_id, system_id, service_forms!inner(code)')
+    .eq('technician_id', technicianId)
+    .order('id')
+    .range(from, to)
+    .abortSignal(signal);
+
+async function downloadPackages(technicianId: string) {
+  const packages = await fetchAll(technicianId, packagesPage);
+  const forms = await fetchAll(technicianId, packageFormsPage);
+  await ensureSignedInAs(technicianId);
+  replacePackages(technicianId, packages, forms);
 }
 
 async function run(technicianId: string) {
@@ -160,6 +191,7 @@ async function run(technicianId: string) {
       rerun = null;
       for (const entry of entries) uploaded[entry.key] += await upload(entry, technicianId);
       for (const entry of entries) await download(entry, technicianId);
+      await downloadPackages(technicianId);
     } while (rerun === technicianId);
     setStatus({ state: 'idle', lastSyncedAt: new Date().toISOString(), uploaded });
   } catch (error) {

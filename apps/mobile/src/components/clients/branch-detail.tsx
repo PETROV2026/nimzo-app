@@ -1,5 +1,5 @@
 import { systemTypeLabels } from '@nimzo/shared';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import type { LocalBranch } from '@/clients/branches-db';
 import type { LocalSystem } from '@/clients/systems-db';
@@ -9,11 +9,13 @@ import { InactiveBadge } from '@/components/inactive-badge';
 import { TextAction } from '@/components/text-action';
 import { ReportList } from '@/reports/report-list';
 import { useBranchReports } from '@/reports/reports-db';
+import { BranchPackages } from '@/service-packages/branch-packages';
+import { useBranchPackages } from '@/service-packages/service-packages-db';
 import { colors } from '@/theme';
 import { syncLabel } from '@/clients/clients-sync';
 
-export type BranchTab = 'pending' | 'sent' | 'systems';
-type ReportTab = Exclude<BranchTab, 'systems'>;
+export type BranchTab = 'pending' | 'sent' | 'systems' | 'packages';
+type ReportTab = Exclude<BranchTab, 'systems' | 'packages'>;
 type TabItem = { key: BranchTab; label: string; icon: IconName; count: number };
 type TabEmptyProps = { icon: IconName; title: string; description: string };
 
@@ -216,6 +218,7 @@ export function BranchDetail({
   onEditSystem,
 }: BranchDetailProps) {
   const reports = useBranchReports(technicianId, branch.id);
+  const { packages, forms } = useBranchPackages(technicianId, branch.id);
   const activeSystems = systems.filter((system) => system.isActive).length;
   const location = [branch.address, branchPlace(branch)].filter(Boolean).join(', ');
   const status = [syncLabel(branch)].filter(Boolean);
@@ -223,6 +226,7 @@ export function BranchDetail({
     { key: 'sent', label: 'Enviados', icon: 'paper-plane-outline', count: reports.sent.length },
     { key: 'pending', label: 'Pendientes', icon: 'time-outline', count: reports.pending.length },
     { key: 'systems', label: 'Sistemas', icon: 'construct-outline', count: activeSystems },
+    { key: 'packages', label: 'Paquetes', icon: 'layers-outline', count: packages.length },
   ];
 
   const header = (
@@ -276,19 +280,35 @@ export function BranchDetail({
     </View>
   );
 
+  const cardTab = (content: ReactNode) => (
+    <ScrollView className="flex-1 bg-canvas" contentContainerClassName="gap-3 px-6 pb-10 pt-2">
+      {header}
+      <View className={card}>{content}</View>
+    </ScrollView>
+  );
+
   if (tab === 'systems') {
-    return (
-      <ScrollView className="flex-1 bg-canvas" contentContainerClassName="gap-3 px-6 pb-10 pt-2">
-        {header}
-        <View className={card}>
-          <BranchSystems
-            systems={systems}
-            canAdd={branch.isActive}
-            onAdd={onAddSystem}
-            onEdit={onEditSystem}
-          />
-        </View>
-      </ScrollView>
+    return cardTab(
+      <BranchSystems
+        systems={systems}
+        canAdd={branch.isActive}
+        onAdd={onAddSystem}
+        onEdit={onEditSystem}
+      />,
+    );
+  }
+
+  if (tab === 'packages') {
+    return cardTab(
+      packages.length === 0 ? (
+        <TabEmpty
+          icon="layers-outline"
+          title="Esta sucursal no tiene paquetes de servicio."
+          description="Los paquetes indican qué formatos llenas en cada visita: semanal, mensual, trimestral, semestral o anual."
+        />
+      ) : (
+        <BranchPackages packages={packages} forms={forms} systems={systems} />
+      ),
     );
   }
 
