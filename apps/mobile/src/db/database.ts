@@ -157,6 +157,25 @@ const migrations = [
   alter table reports add column email_attempts integer not null default 0;
   update reports set email_status = 'pending' where status = 'sent' and id not like 'demo-%';
   `,
+  `
+  create table if not exists service_packages (
+    id text primary key not null,
+    technician_id text not null,
+    branch_id text not null,
+    frequency text not null,
+    is_active integer not null default 1
+  );
+  create index if not exists service_packages_branch_idx on service_packages (technician_id, branch_id);
+  create table if not exists service_package_forms (
+    id text primary key not null,
+    technician_id text not null,
+    package_id text not null,
+    form_code text not null,
+    system_id text
+  );
+  create index if not exists service_package_forms_package_idx
+    on service_package_forms (technician_id, package_id);
+  `,
 ];
 
 export const db = openDatabaseSync('nimzo.db');
