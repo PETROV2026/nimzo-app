@@ -1,11 +1,13 @@
 import { formTitle, matchesSearch, type ReportStatus } from '@nimzo/shared';
-import { useState } from 'react';
-import { router } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
 import { ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { EmptyState } from '@/components/empty-state';
 import { HeaderSearchButton, useHeaderSearch } from '@/components/header-search';
 import { type Segment, SegmentedControl } from '@/components/segmented-control';
 import { ServiceFormCard } from '@/components/service-forms/service-form-card';
+import { Toast } from '@/components/toast';
+import { createdLabel } from '@/service-packages/package-rules';
 import { useSession } from '@/auth/session-provider';
 import { StatusReportList } from '@/reports/report-list';
 import { useReportCounts } from '@/reports/reports-db';
@@ -96,7 +98,10 @@ function ServiceFormGrid({ catalog, search, columns, onPick }: ServiceFormGridPr
 }
 
 export default function ServicesScreen() {
-  const [current, setCurrent] = useState<Section>('new');
+  const [chosen, setChosen] = useState<Section>('new');
+  const params = useLocalSearchParams<{ section?: string; created?: string }>();
+  const current: Section = params.section === 'active' ? 'active' : chosen;
+  const hideCreated = useCallback(() => router.setParams({ created: undefined }), []);
   const headerSearch = useHeaderSearch();
   const catalog = useServiceForms();
   const { width } = useWindowDimensions();
@@ -119,7 +124,8 @@ export default function ServicesScreen() {
           segments={sections}
           value={current}
           onChange={(next) => {
-            setCurrent(next);
+            setChosen(next);
+            router.setParams({ section: undefined });
             headerSearch.close();
           }}
         />
@@ -145,6 +151,13 @@ export default function ServicesScreen() {
           />
         </ScrollView>
       )}
+      {params.created ? (
+        <Toast
+          key={params.created}
+          title={createdLabel(Number(params.created))}
+          onHide={hideCreated}
+        />
+      ) : null}
     </>
   );
 }

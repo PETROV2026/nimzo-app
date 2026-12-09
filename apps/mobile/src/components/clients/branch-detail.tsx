@@ -307,7 +307,13 @@ export function BranchDetail({
           description="Los paquetes indican qué formatos llenas en cada visita: semanal, mensual, trimestral, semestral o anual."
         />
       ) : (
-        <BranchPackages packages={packages} forms={forms} systems={systems} />
+        <BranchPackages
+          technicianId={technicianId}
+          branch={branch}
+          packages={packages}
+          forms={forms}
+          systems={systems}
+        />
       ),
     );
   }
