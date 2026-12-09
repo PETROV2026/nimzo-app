@@ -3,10 +3,12 @@ import { test } from 'node:test';
 
 import {
   createdLabel,
+  draftsLabel,
   formsCount,
   groupByPackage,
   packageDrafts,
   packageLines,
+  packageSummary,
   sortByFrequency,
   visitMessage,
   visitNote,
@@ -65,8 +67,13 @@ test('package forms show their title and system, sorted by title', () => {
     [{ id: 's1', name: 'Bomba principal' }],
   );
   assert.deepEqual(lines, [
-    { id: 'f2', title: 'Bomba diésel · Mensual', system: 'Bomba principal' },
-    { id: 'f1', title: 'Rociadores · Mensual', system: undefined },
+    {
+      id: 'f2',
+      formCode: 'diesel_pump_monthly',
+      title: 'Bomba diésel · Mensual',
+      system: 'Bomba principal',
+    },
+    { id: 'f1', formCode: 'sprinklers_monthly', title: 'Rociadores · Mensual', system: undefined },
   ]);
 });
 
@@ -80,8 +87,8 @@ test('a form missing from the catalog never shows its internal code and goes las
     [],
   );
   assert.deepEqual(lines, [
-    { id: 'f2', title: 'Rociadores · Mensual', system: undefined },
-    { id: 'f1', title: null, system: undefined },
+    { id: 'f2', formCode: 'sprinklers_monthly', title: 'Rociadores · Mensual', system: undefined },
+    { id: 'f1', formCode: 'retired_form', title: null, system: undefined },
   ]);
   assert.ok(lines.every((line) => line.title !== 'retired_form'));
 });
@@ -184,4 +191,28 @@ test('the visit note warns about existing drafts and skipped forms', () => {
 test('the created message uses singular for one service', () => {
   assert.equal(createdLabel(1), '1 servicio creado');
   assert.equal(createdLabel(4), '4 servicios creados');
+});
+
+test('the package summary says how many forms and systems it covers', () => {
+  assert.equal(packageSummary([]), 'Sin formatos');
+  assert.equal(packageSummary([{ systemId: null }]), '1 formato');
+  assert.equal(
+    packageSummary([{ systemId: 's1' }, { systemId: 's1' }, { systemId: null }]),
+    '3 formatos para 1 sistema',
+  );
+  assert.equal(
+    packageSummary([
+      { systemId: 's1' },
+      { systemId: 's2' },
+      { systemId: null },
+      { systemId: 's2' },
+    ]),
+    '4 formatos para 2 sistemas',
+  );
+});
+
+test('a visit in progress shows how many services wait in Activos', () => {
+  assert.equal(draftsLabel(0), null);
+  assert.equal(draftsLabel(1), '1 servicio en Activos');
+  assert.equal(draftsLabel(3), '3 servicios en Activos');
 });

@@ -18,7 +18,7 @@ export function formsCount(count: number) {
   return count === 1 ? '1 formato' : `${count} formatos`;
 }
 
-export type PackageLine = { id: string; title: string | null; system?: string };
+export type PackageLine = { id: string; formCode: string; title: string | null; system?: string };
 
 export function packageLines(
   forms: readonly { id: string; formCode: string; systemId: string | null }[],
@@ -28,6 +28,7 @@ export function packageLines(
   return forms
     .map((form) => ({
       id: form.id,
+      formCode: form.formCode,
       title: titles.get(form.formCode) ?? null,
       system: systems.find((system) => system.id === form.systemId)?.name,
     }))
@@ -105,4 +106,16 @@ export function visitNote(drafts: number, skipped: readonly SkippedForm[]) {
     notes.push(`${verb}: ${list.join(', ')}. Su formato o su sistema ya no está disponible.`);
   }
   return notes.length > 0 ? notes.join('\n\n') : undefined;
+}
+
+export function packageSummary(forms: readonly { systemId: string | null }[]) {
+  if (forms.length === 0) return 'Sin formatos';
+  const systems = new Set(forms.flatMap((form) => (form.systemId ? [form.systemId] : []))).size;
+  if (systems === 0) return formsCount(forms.length);
+  return `${formsCount(forms.length)} para ${systems === 1 ? '1 sistema' : `${systems} sistemas`}`;
+}
+
+export function draftsLabel(count: number) {
+  if (count === 0) return null;
+  return `${servicesCount(count)} en Activos`;
 }

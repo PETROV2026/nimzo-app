@@ -61,6 +61,7 @@ type ButtonProps = {
   variant?: keyof typeof variants;
   icon?: IconName;
   iconPosition?: 'start' | 'end';
+  accessibilityLabel?: string;
 };
 
 export function Button({
@@ -71,13 +72,14 @@ export function Button({
   variant = 'primary',
   icon,
   iconPosition = 'start',
+  accessibilityLabel,
 }: ButtonProps) {
   const style = variants[variant];
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled: disabled || loading, busy: loading }}
       onPress={onPress}
       disabled={disabled || loading}

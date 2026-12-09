@@ -7,14 +7,16 @@ import type { LocalSystem } from '@/clients/systems-db';
 import { useClients } from '@/clients/use-clients';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Icon } from '@/components/icon';
-import { TextAction } from '@/components/text-action';
+import { Button } from '@/components/button';
+import { FormIcon } from '@/components/service-forms/form-icon';
 import { useReports } from '@/reports/reports-db';
 import { type LocalServiceForm, useServiceForms } from '@/service-forms/service-forms-db';
 import {
-  formsCount,
+  draftsLabel,
   type PackageLine,
   packageDrafts,
   packageLines,
+  packageSummary,
   visitMessage,
   visitNote,
   visitPlan,
@@ -25,7 +27,10 @@ import { colors } from '@/theme';
 
 type PackageRowProps = {
   label: string;
+  summary: string;
+  drafts: string | null;
   lines: PackageLine[];
+  catalog: ReadonlyMap<string, LocalServiceForm>;
   open: boolean;
   divided: boolean;
   onToggle: () => void;
@@ -58,53 +63,78 @@ function catalogEntries(catalog: readonly LocalServiceForm[]) {
   );
 }
 
-function PackageRow({ label, lines, open, divided, onToggle, onStart }: PackageRowProps) {
-  const summary = `${label} · ${formsCount(lines.length)}`;
-
+function PackageRow({
+  label,
+  summary,
+  drafts,
+  lines,
+  catalog,
+  open,
+  divided,
+  onToggle,
+  onStart,
+}: PackageRowProps) {
   return (
     <View className={divided ? 'border-t border-border' : undefined}>
-      <View className="flex-row items-center pr-3">
+      <View className="flex-row items-center gap-2 pr-4">
         <Pressable
           onPress={onToggle}
           accessibilityRole="button"
-          accessibilityLabel={summary}
+          accessibilityLabel={[label, summary, drafts].filter(Boolean).join(', ')}
           accessibilityState={{ expanded: open }}
-          className="min-h-[72px] flex-1 flex-row items-center gap-4 py-3 pl-6 pr-3 active:bg-surface"
+          className="min-h-[88px] flex-1 flex-row items-center gap-3 py-4 pl-6 pr-2 active:bg-surface"
         >
-          <Text className="flex-1 font-sans-semibold text-lg text-foreground">{summary}</Text>
+          <View className="flex-1 gap-1">
+            <Text className="font-sans-semibold text-xl text-foreground">{label}</Text>
+            <Text className="font-sans text-base text-muted">{summary}</Text>
+            {drafts ? (
+              <View className="mt-1 flex-row items-center gap-1.5 self-start rounded-full bg-border/60 px-3 py-1">
+                <Icon name="time-outline" size={16} color={colors.muted} />
+                <Text className="font-sans-semibold text-sm text-muted">{drafts}</Text>
+              </View>
+            ) : null}
+          </View>
           <Icon
             name={open ? 'chevron-up' : 'chevron-down'}
-            size={20}
+            size={22}
             color={colors['border-strong']}
           />
         </Pressable>
         {onStart ? (
-          <View className="justify-center">
-            <TextAction
-              label="Iniciar visita"
-              icon="play-circle-outline"
-              accessibilityLabel={`Iniciar visita ${label.toLowerCase()}`}
-              onPress={onStart}
-            />
-          </View>
+          <Button
+            variant="outline"
+            icon="play-circle-outline"
+            label="Iniciar visita"
+            accessibilityLabel={`Iniciar visita ${label.toLowerCase()}`}
+            onPress={onStart}
+          />
         ) : null}
       </View>
-      {open
-        ? lines.map((line) => (
-            <View key={line.id} className="gap-0.5 border-t border-border bg-surface px-6 py-3">
+      {open ? (
+        <View className="border-t border-border bg-surface py-2">
+          {lines.map((line) => (
+            <View key={line.id} className="flex-row items-center gap-4 px-6 py-2.5">
               {line.title ? (
-                <Text className="font-sans-medium text-base text-foreground">{line.title}</Text>
+                <FormIcon form={catalog.get(line.formCode)} size={40} />
               ) : (
-                <Text className="font-sans-medium text-base text-muted">
-                  Formato no disponible en este dispositivo
-                </Text>
+                <View className="size-10 items-center justify-center">
+                  <Icon name="alert-circle-outline" size={26} color={colors.muted} />
+                </View>
               )}
-              {line.system ? (
-                <Text className="font-sans text-base text-muted">{line.system}</Text>
-              ) : null}
+              <View className="flex-1 gap-0.5">
+                <Text
+                  className={`font-sans-medium text-base ${line.title ? 'text-foreground' : 'text-muted'}`}
+                >
+                  {line.title ?? 'Formato no disponible en este dispositivo'}
+                </Text>
+                {line.system ? (
+                  <Text className="font-sans text-sm text-muted">Sistema: {line.system}</Text>
+                ) : null}
+              </View>
             </View>
-          ))
-        : null}
+          ))}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -123,6 +153,7 @@ export function BranchPackages({
   const client = useClients(technicianId).find((item) => item.id === branch.clientId);
 
   const titles = new Map(catalog.map((form) => [form.code, formTitle(form)]));
+  const byCode = new Map(catalog.map((form) => [form.code, form]));
 
   function linesFor(packageId: string) {
     return packageLines(forms.get(packageId) ?? [], titles, systems);
@@ -158,7 +189,10 @@ export function BranchPackages({
         <PackageRow
           key={item.id}
           label={serviceFrequencyLabels[item.frequency]}
+          summary={packageSummary(forms.get(item.id) ?? [])}
+          drafts={draftsLabel(packageDrafts(drafts, item.id))}
           lines={linesFor(item.id)}
+          catalog={byCode}
           open={openId === item.id}
           divided={index > 0}
           onToggle={() => setOpenId(openId === item.id ? null : item.id)}
