@@ -5,6 +5,7 @@ import type { LocalBranch } from '@/clients/branches-db';
 import type { LocalClient } from '@/clients/clients-db';
 import type { LocalSystem } from '@/clients/systems-db';
 import { db } from '@/db/database';
+import { createRowCache } from '@/db/row-cache';
 import { createTableStore } from '@/db/table-store';
 import type { SignaturesValue } from '@/forms/signatures-block';
 import { deletePhoto } from '@/lib/save-photo';
@@ -103,15 +104,26 @@ function fromRow(row: ReportRow): LocalReport {
   };
 }
 
+const listColumns = `id, technician_id, client_id, branch_id, system_id, service_package_id,
+  form_code, form_version, status, '{}' as answers, snapshot, supervisor_name,
+  supervisor_signature_uri, technician_signature_uri, started_at, updated_at, signed_at, folio,
+  send_error, email_status, email_attempts`;
+
 function statusStore(status: ReportStatus) {
+  const columns = status === 'draft' ? '*' : listColumns;
+  const rows = createRowCache<ReportRow, LocalReport>(
+    (row) => row.id,
+    (row) => `${row.updated_at}|${row.email_status ?? ''}|${row.email_attempts}`,
+    fromRow,
+  );
   return createTableStore((technicianId) =>
-    db
-      .getAllSync<ReportRow>(
-        'select * from reports where technician_id = ? and status = ? order by updated_at desc',
+    rows.map(
+      db.getAllSync<ReportRow>(
+        `select ${columns} from reports where technician_id = ? and status = ? order by updated_at desc`,
         technicianId,
         status,
-      )
-      .map(fromRow),
+      ),
+    ),
   );
 }
 
@@ -130,9 +142,13 @@ const countStore = createTableStore((technicianId) =>
   ),
 );
 
-export function notifyReports() {
-  for (const store of Object.values(stores)) store.notify();
-  countStore.notify();
+export function notifyReports(...statuses: ReportStatus[]) {
+  if (statuses.length === 0) {
+    for (const store of Object.values(stores)) store.notify();
+    countStore.notify();
+    return;
+  }
+  for (const status of statuses) stores[status].notify();
 }
 
 export function useReports(technicianId: string, status: ReportStatus) {
@@ -225,7 +241,7 @@ export function changeTarget(
     id,
   );
   if (result.changes === 0) return false;
-  notifyReports();
+  notifyReports('draft');
   return true;
 }
 
@@ -237,7 +253,7 @@ export function saveAnswers(id: string, answers: Record<string, unknown>) {
     id,
   );
   if (result.changes === 0) return false;
-  notifyReports();
+  notifyReports('draft');
   return true;
 }
 
@@ -263,7 +279,7 @@ export function saveSignatures(id: string, signatures: SignaturesValue) {
   );
   if (result.changes === 0) return false;
   for (const uri of unusedSignatureFiles(before.signatures, signatures)) deletePhoto(uri);
-  notifyReports();
+  notifyReports('draft');
   return true;
 }
 
@@ -367,7 +383,7 @@ export function setEmailStatus(id: string, status: ReportEmailStatus, attempts: 
     status,
     attempts,
   );
-  if (result.changes > 0) notifyReports();
+  if (result.changes > 0) notifyReports('sent');
 }
 
 export function subscribeReports(listener: () => void) {

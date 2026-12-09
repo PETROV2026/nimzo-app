@@ -32,7 +32,7 @@ import {
 } from '@/reports/report-pdf-rules';
 import { emailStatusFromReply, type ReportEmailStatus } from '@/reports/report-email-rules';
 import { reportFolder } from '@/reports/report-rules';
-import type { LocalReport } from '@/reports/reports-db';
+import { type LocalReport, readReport } from '@/reports/reports-db';
 
 export class ReportPdfError extends Error {}
 
@@ -250,8 +250,9 @@ async function reportPdf(report: LocalReport, online: boolean) {
   }
   if (source === 'device') {
     const technician = await technicianInfo(report.technicianId);
+    const full = readReport(report.id) ?? report;
     return printContent(
-      await deviceContent(report, report.folio ?? 0, technician),
+      await deviceContent(full, report.folio ?? 0, technician),
       technician,
       savedPdf(report.id),
     );

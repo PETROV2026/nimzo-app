@@ -211,6 +211,9 @@ export default function ClientsScreen() {
           data={gridWidth > 0 ? clientRows(clients, columns) : []}
           keyExtractor={(item) => item.key}
           keyboardShouldPersistTaps="handled"
+          initialNumToRender={8}
+          maxToRenderPerBatch={6}
+          windowSize={5}
           contentContainerClassName="gap-4 px-4 pb-32 pt-1"
           onLayout={(event) => setGridWidth(event.nativeEvent.layout.width - 32)}
           ListEmptyComponent={
