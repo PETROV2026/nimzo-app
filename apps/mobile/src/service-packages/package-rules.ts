@@ -17,3 +17,24 @@ export function groupByPackage<T extends { packageId: string }>(forms: readonly 
 export function formsCount(count: number) {
   return count === 1 ? '1 formato' : `${count} formatos`;
 }
+
+export type PackageLine = { id: string; title: string | null; system?: string };
+
+export function packageLines(
+  forms: readonly { id: string; formCode: string; systemId: string | null }[],
+  titles: ReadonlyMap<string, string>,
+  systems: readonly { id: string; name: string }[],
+): PackageLine[] {
+  return forms
+    .map((form) => ({
+      id: form.id,
+      title: titles.get(form.formCode) ?? null,
+      system: systems.find((system) => system.id === form.systemId)?.name,
+    }))
+    .sort((a, b) => {
+      if (a.title === null || b.title === null) {
+        return Number(a.title === null) - Number(b.title === null);
+      }
+      return a.title.localeCompare(b.title, 'es');
+    });
+}

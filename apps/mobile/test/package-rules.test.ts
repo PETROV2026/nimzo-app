@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import {
   formsCount,
   groupByPackage,
+  packageLines,
   sortByFrequency,
 } from '../src/service-packages/package-rules.ts';
 
@@ -44,4 +45,38 @@ test('forms are grouped by their package', () => {
 test('the number of forms uses singular for one form', () => {
   assert.equal(formsCount(1), '1 formato');
   assert.equal(formsCount(4), '4 formatos');
+});
+
+test('package forms show their title and system, sorted by title', () => {
+  const lines = packageLines(
+    [
+      { id: 'f1', formCode: 'sprinklers_monthly', systemId: null },
+      { id: 'f2', formCode: 'diesel_pump_monthly', systemId: 's1' },
+    ],
+    new Map([
+      ['sprinklers_monthly', 'Rociadores · Mensual'],
+      ['diesel_pump_monthly', 'Bomba diésel · Mensual'],
+    ]),
+    [{ id: 's1', name: 'Bomba principal' }],
+  );
+  assert.deepEqual(lines, [
+    { id: 'f2', title: 'Bomba diésel · Mensual', system: 'Bomba principal' },
+    { id: 'f1', title: 'Rociadores · Mensual', system: undefined },
+  ]);
+});
+
+test('a form missing from the catalog never shows its internal code and goes last', () => {
+  const lines = packageLines(
+    [
+      { id: 'f1', formCode: 'retired_form', systemId: null },
+      { id: 'f2', formCode: 'sprinklers_monthly', systemId: null },
+    ],
+    new Map([['sprinklers_monthly', 'Rociadores · Mensual']]),
+    [],
+  );
+  assert.deepEqual(lines, [
+    { id: 'f2', title: 'Rociadores · Mensual', system: undefined },
+    { id: 'f1', title: null, system: undefined },
+  ]);
+  assert.ok(lines.every((line) => line.title !== 'retired_form'));
 });

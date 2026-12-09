@@ -4,15 +4,13 @@ import { Pressable, Text, View } from 'react-native';
 import type { LocalSystem } from '@/clients/systems-db';
 import { Icon } from '@/components/icon';
 import { useServiceForms } from '@/service-forms/service-forms-db';
-import { formsCount } from '@/service-packages/package-rules';
+import { formsCount, type PackageLine, packageLines } from '@/service-packages/package-rules';
 import type { LocalPackageForm, LocalServicePackage } from '@/service-packages/service-packages-db';
 import { colors } from '@/theme';
 
-type FormLine = { id: string; title: string; system?: string };
-
 type PackageRowProps = {
   label: string;
-  lines: FormLine[];
+  lines: PackageLine[];
   open: boolean;
   divided: boolean;
   onToggle: () => void;
@@ -46,7 +44,13 @@ function PackageRow({ label, lines, open, divided, onToggle }: PackageRowProps) 
       {open
         ? lines.map((line) => (
             <View key={line.id} className="gap-0.5 border-t border-border bg-surface px-6 py-3">
-              <Text className="font-sans-medium text-base text-foreground">{line.title}</Text>
+              {line.title ? (
+                <Text className="font-sans-medium text-base text-foreground">{line.title}</Text>
+              ) : (
+                <Text className="font-sans-medium text-base text-muted">
+                  Formato no disponible en este dispositivo
+                </Text>
+              )}
               {line.system ? (
                 <Text className="font-sans text-base text-muted">{line.system}</Text>
               ) : null}
@@ -61,19 +65,10 @@ export function BranchPackages({ packages, forms, systems }: BranchPackagesProps
   const [openId, setOpenId] = useState<string | null>(null);
   const catalog = useServiceForms();
 
-  function titleFor(code: string) {
-    const form = catalog.find((item) => item.code === code);
-    return form ? formTitle(form) : code;
-  }
+  const titles = new Map(catalog.map((form) => [form.code, formTitle(form)]));
 
-  function linesFor(packageId: string): FormLine[] {
-    return (forms.get(packageId) ?? [])
-      .map((form) => ({
-        id: form.id,
-        title: titleFor(form.formCode),
-        system: systems.find((system) => system.id === form.systemId)?.name,
-      }))
-      .sort((a, b) => a.title.localeCompare(b.title, 'es'));
+  function linesFor(packageId: string) {
+    return packageLines(forms.get(packageId) ?? [], titles, systems);
   }
 
   return (
