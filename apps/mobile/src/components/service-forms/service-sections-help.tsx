@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { Modal, ScrollView, Text, View } from 'react-native';
 import { Button } from '@/components/button';
 import { DialogHeader } from '@/components/dialog-header';
+import { HeaderIconButton } from '@/components/header-icon-button';
 import { Icon } from '@/components/icon';
 import { type ServiceSection, serviceSections } from '@/service-forms/service-sections';
 import { colors } from '@/theme';
@@ -66,15 +67,11 @@ export function ServiceSectionsHelp({ current }: { current: ServiceSection }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Qué significa cada sección"
+      <HeaderIconButton
+        icon="information-circle-outline"
+        label="Qué significa cada sección"
         onPress={() => setOpen(true)}
-        hitSlop={4}
-        className="size-14 items-center justify-center rounded-full border border-border bg-background active:bg-surface"
-      >
-        <Icon name="information-circle-outline" size={28} color={colors.muted} />
-      </Pressable>
+      />
       {open ? <ServiceSectionsDialog current={current} onClose={() => setOpen(false)} /> : null}
     </>
   );

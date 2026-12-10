@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router';
-import { useState, useSyncExternalStore } from 'react';
+import { type ReactNode, useState, useSyncExternalStore } from 'react';
 import { HeaderIconButton } from '@/components/header-icon-button';
 import { SearchField } from '@/components/search-field';
 
@@ -75,6 +75,7 @@ type HeaderSearchButtonProps = {
   label: string;
   placeholder?: string;
   available?: boolean;
+  actions?: ReactNode;
 };
 
 export function HeaderSearchButton({
@@ -82,6 +83,7 @@ export function HeaderSearchButton({
   label,
   placeholder = label,
   available = true,
+  actions,
 }: HeaderSearchButtonProps) {
   const { open, store, toggle } = search;
   const visible = available || open;
@@ -97,14 +99,18 @@ export function HeaderSearchButton({
               />
             )
           : undefined,
-        headerRight: () =>
-          visible ? (
-            <HeaderIconButton
-              icon={open ? 'close' : 'search'}
-              label={open ? 'Cerrar búsqueda' : label}
-              onPress={toggle}
-            />
-          ) : null,
+        headerRight: () => (
+          <>
+            {open ? null : actions}
+            {visible ? (
+              <HeaderIconButton
+                icon={open ? 'close' : 'search'}
+                label={open ? 'Cerrar búsqueda' : label}
+                onPress={toggle}
+              />
+            ) : null}
+          </>
+        ),
       }}
     />
   );

@@ -95,20 +95,18 @@ export default function ServicesScreen() {
         search={headerSearch}
         label={reportStatus ? 'Buscar reporte' : 'Buscar formato'}
         available={current === 'new' || hasReports}
+        actions={<ServiceSectionsHelp current={current} />}
       />
-      <View className="flex-row items-center gap-3 px-6 pb-3 pt-6">
-        <View className="flex-1">
-          <SegmentedControl
-            segments={serviceSections}
-            value={current}
-            onChange={(next) => {
-              setChosen(next);
-              router.setParams({ section: undefined });
-              headerSearch.close();
-            }}
-          />
-        </View>
-        <ServiceSectionsHelp current={current} />
+      <View className="px-6 pb-3 pt-6">
+        <SegmentedControl
+          segments={serviceSections}
+          value={current}
+          onChange={(next) => {
+            setChosen(next);
+            router.setParams({ section: undefined });
+            headerSearch.close();
+          }}
+        />
       </View>
       {reportStatus ? (
         <StatusReportList
