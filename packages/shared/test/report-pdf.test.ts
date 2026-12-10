@@ -178,3 +178,33 @@ test('the signatures end without the sent banner', () => {
   assert.ok(!html.includes('Enviado el'));
   assert.ok(!html.includes('class="sealed"'));
 });
+
+test('the company logo goes alone at the top left, in a fixed box, above the technician', () => {
+  const withLogo = reportPdfHtml({
+    ...input,
+    images: { ...input.images, logo: 'data:image/webp;base64,AAAA' },
+  });
+  const header = withLogo.slice(
+    withLogo.indexOf('<header class="brand">'),
+    withLogo.indexOf('</header>'),
+  );
+  const logoAt = header.indexOf('<div class="brand-logo"><img src="data:image/webp;base64,AAAA"');
+  const folioAt = header.indexOf('Folio 000091');
+  const technicianAt = header.indexOf('Carlos Demo');
+  assert.ok(logoAt > -1, 'the logo is in the header');
+  assert.ok(
+    logoAt < folioAt && folioAt < technicianAt,
+    'logo and folio share the top row, the technician goes below',
+  );
+  assert.match(withLogo, /\.brand-logo \{[^}]*width: 220px;[^}]*height: 72px;/);
+  assert.match(
+    withLogo,
+    /\.brand-logo img \{[^}]*object-fit: contain;[^}]*object-position: left center;/,
+  );
+});
+
+test('without a logo the technician stays at the top left', () => {
+  const header = html.slice(html.indexOf('<header class="brand">'), html.indexOf('</header>'));
+  assert.ok(!header.includes('brand-logo'));
+  assert.ok(header.indexOf('Carlos Demo') < header.indexOf('Folio 000091'));
+});
