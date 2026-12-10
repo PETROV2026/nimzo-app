@@ -11,6 +11,8 @@ import {
   type Report,
   reportFolder,
   type ReportPdfSnapshot,
+  serviceFrequencyLabels,
+  type ServiceFrequency,
 } from '@nimzo/shared';
 import { useList, useNotification } from '@refinedev/core';
 import { useParams } from 'react-router';
@@ -38,6 +40,7 @@ export type ReportDetail = Report & {
     logo_path: string | null;
   } | null;
   form: { name: string; subtitle: string | null } | null;
+  package: { frequency: ServiceFrequency } | null;
 };
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -51,7 +54,7 @@ export function ReportShow() {
     pagination: { pageSize: 1 },
     meta: {
       select:
-        '*, technician:profiles(full_name, email, phone, logo_path), form:service_forms(name, subtitle)',
+        '*, technician:profiles(full_name, email, phone, logo_path), form:service_forms(name, subtitle), package:service_packages(frequency)',
     },
     queryOptions: { enabled: validId },
   });
@@ -131,6 +134,11 @@ export function ReportShow() {
               <Postbox title="Detalles">
                 <DetailItem label="Folio">{folio}</DetailItem>
                 <DetailItem label="Formato">
+                  {report.package && (
+                    <DetailItem label="Paquete">
+                      {serviceFrequencyLabels[report.package.frequency]}
+                    </DetailItem>
+                  )}
                   {report.form ? formTitle(report.form) : report.form_code}
                 </DetailItem>
                 <DetailItem label="Enviado">{formatSentAt(report.sent_at)}</DetailItem>
