@@ -11,7 +11,9 @@ import {
   type Report,
   serviceFrequencyLabels,
   type ServiceFrequency,
+  servicePackageName,
 } from '@nimzo/shared';
+import { useOne } from '@refinedev/core';
 import { useDataGrid } from '@refinedev/mui';
 import { useMemo } from 'react';
 import { Link as RouterLink, useNavigate } from 'react-router';
@@ -44,6 +46,8 @@ type ReportRow = Report & {
   package: ReportDetail['package'];
 };
 
+type PackageFilter = { frequency: ServiceFrequency; branch: { name: string } | null };
+
 export function ReportList() {
   const gridProps = useCatalogGridProps();
   const navigate = useNavigate();
@@ -74,12 +78,13 @@ export function ReportList() {
 
   const clearFilters = useClearParams(filterKeys);
   const filtering = filters.length > 0;
-  const packageFrequency: ServiceFrequency | undefined = dataGridProps.rows.find(
-    (row) => row.service_package_id === packageId,
-  )?.package?.frequency;
-  const packageLabel = packageFrequency
-    ? `Paquete ${serviceFrequencyLabels[packageFrequency]}`
-    : 'Paquete';
+  const { result: filterPackage } = useOne<PackageFilter>({
+    resource: 'service_packages',
+    id: packageId ?? '',
+    meta: { select: 'frequency, branch:branches(name)' },
+    queryOptions: { enabled: Boolean(packageId) },
+  });
+  const packageLabel = filterPackage ? `Paquete ${servicePackageName(filterPackage)}` : 'Paquete';
   const clearButton = (
     <Button variant="outlined" onClick={clearFilters}>
       Limpiar filtros

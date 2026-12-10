@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { Constants, type Tables } from './database.types';
+import { Constants, type Tables } from './database.types.ts';
 
 export type ServicePackage = Tables<'service_packages'>;
 export type ServicePackageForm = Tables<'service_package_forms'>;
@@ -26,3 +26,15 @@ export const serviceFrequencyKeywords: Record<ServiceFrequency, string> = {
   semiannual: 'semestral',
   annual: 'anual',
 };
+
+export function servicePackageName({
+  frequency,
+  branch,
+}: {
+  frequency: ServiceFrequency;
+  branch: { name: string } | null;
+}) {
+  const label = serviceFrequencyLabels[frequency];
+  const branchName = branch?.name.trim();
+  return branchName ? `${label}, ${branchName}` : label;
+}
