@@ -167,36 +167,40 @@ function BranchTabs({
   onChange: (tab: BranchTab) => void;
 }) {
   return (
-    <View accessibilityRole="tablist" className={`flex-row ${card}`}>
-      {tabs.map((item) => {
+    <View
+      accessibilityRole="tablist"
+      className="flex-row rounded-2xl border border-border bg-background p-1.5"
+    >
+      {tabs.map((item, index) => {
         const selected = item.key === value;
+        const divided = index > 0 && !selected && tabs[index - 1].key !== value;
         return (
           <Pressable
             key={item.key}
             onPress={() => onChange(item.key)}
             accessibilityRole="tab"
-            accessibilityLabel={item.count ? `${item.label}, ${item.count}` : item.label}
+            accessibilityLabel={`${item.label}, ${item.count}`}
             accessibilityState={{ selected }}
-            className="min-h-16 flex-1 items-center justify-center active:bg-surface"
+            className={`min-h-20 flex-1 items-center justify-center gap-1 rounded-xl ${selected ? 'bg-danger' : 'active:bg-surface'}`}
           >
-            <View className="flex-row items-center gap-2.5 px-3">
+            {divided ? <View className="absolute bottom-4 left-0 top-4 w-px bg-border" /> : null}
+            <Text
+              className={`font-sans-bold text-2xl ${selected ? 'text-background' : item.count > 0 ? 'text-foreground' : 'text-muted'}`}
+            >
+              {item.count}
+            </Text>
+            <View className="flex-row items-center gap-2">
               <Icon
                 name={item.icon}
-                size={22}
-                color={selected ? colors.foreground : colors.muted}
+                size={20}
+                color={selected ? colors.background : colors.muted}
               />
               <Text
-                className={`text-lg ${selected ? 'font-sans-semibold text-foreground' : 'font-sans-medium text-muted'}`}
+                className={`text-base ${selected ? 'font-sans-semibold text-background' : 'font-sans-medium text-muted'}`}
               >
                 {item.label}
               </Text>
-              {item.count ? (
-                <Text className="font-sans-medium text-base text-muted">{item.count}</Text>
-              ) : null}
             </View>
-            {selected ? (
-              <View className="absolute bottom-0 left-6 right-6 h-1 rounded-t-full bg-danger" />
-            ) : null}
           </Pressable>
         );
       })}
