@@ -134,13 +134,13 @@ export function ReportShow() {
               <Postbox title="Detalles">
                 <DetailItem label="Folio">{folio}</DetailItem>
                 <DetailItem label="Formato">
-                  {report.package && (
-                    <DetailItem label="Paquete">
-                      {serviceFrequencyLabels[report.package.frequency]}
-                    </DetailItem>
-                  )}
                   {report.form ? formTitle(report.form) : report.form_code}
                 </DetailItem>
+                {report.package && (
+                  <DetailItem label="Paquete">
+                    {serviceFrequencyLabels[report.package.frequency]}
+                  </DetailItem>
+                )}
                 <DetailItem label="Enviado">{formatSentAt(report.sent_at)}</DetailItem>
                 <DetailItem label="Técnico">
                   {report.technician?.full_name ?? '—'}
