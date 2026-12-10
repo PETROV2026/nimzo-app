@@ -4,7 +4,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { EmptyState } from '@/components/empty-state';
 import { HeaderSearchButton, useHeaderSearch } from '@/components/header-search';
-import { type Segment, SegmentedControl } from '@/components/segmented-control';
+import { SegmentedControl } from '@/components/segmented-control';
+import { ServiceSectionsHelp } from '@/components/service-forms/service-sections-help';
 import { ServiceFormCard } from '@/components/service-forms/service-form-card';
 import { Toast } from '@/components/toast';
 import { createdLabel } from '@/service-packages/package-rules';
@@ -12,33 +13,9 @@ import { useSession } from '@/auth/session-provider';
 import { StatusReportList } from '@/reports/report-list';
 import { useReportCounts } from '@/reports/reports-db';
 import { type LocalServiceForm, useServiceForms } from '@/service-forms/service-forms-db';
+import { type ServiceSection, serviceSections } from '@/service-forms/service-sections';
 
-type Section = 'new' | 'active' | 'pending' | 'history';
-
-const sections: Segment<Section>[] = [
-  {
-    value: 'new',
-    label: 'Nuevo servicio',
-    icon: 'add-circle',
-  },
-  {
-    value: 'active',
-    label: 'Activos',
-    icon: 'play-circle-outline',
-  },
-  {
-    value: 'pending',
-    label: 'Pendientes',
-    icon: 'hourglass-outline',
-  },
-  {
-    value: 'history',
-    label: 'Historial',
-    icon: 'time-outline',
-  },
-];
-
-const reportStatuses: Partial<Record<Section, ReportStatus>> = {
+const reportStatuses: Partial<Record<ServiceSection, ReportStatus>> = {
   active: 'draft',
   pending: 'pending',
   history: 'sent',
@@ -98,9 +75,9 @@ function ServiceFormGrid({ catalog, search, columns, onPick }: ServiceFormGridPr
 }
 
 export default function ServicesScreen() {
-  const [chosen, setChosen] = useState<Section>('new');
+  const [chosen, setChosen] = useState<ServiceSection>('new');
   const params = useLocalSearchParams<{ section?: string; created?: string }>();
-  const current: Section = params.section === 'active' ? 'active' : chosen;
+  const current: ServiceSection = params.section === 'active' ? 'active' : chosen;
   const hideCreated = useCallback(() => router.setParams({ created: undefined }), []);
   const headerSearch = useHeaderSearch();
   const catalog = useServiceForms();
@@ -119,16 +96,19 @@ export default function ServicesScreen() {
         label={reportStatus ? 'Buscar reporte' : 'Buscar formato'}
         available={current === 'new' || hasReports}
       />
-      <View className="px-6 pb-3 pt-6">
-        <SegmentedControl
-          segments={sections}
-          value={current}
-          onChange={(next) => {
-            setChosen(next);
-            router.setParams({ section: undefined });
-            headerSearch.close();
-          }}
-        />
+      <View className="flex-row items-center gap-3 px-6 pb-3 pt-6">
+        <View className="flex-1">
+          <SegmentedControl
+            segments={serviceSections}
+            value={current}
+            onChange={(next) => {
+              setChosen(next);
+              router.setParams({ section: undefined });
+              headerSearch.close();
+            }}
+          />
+        </View>
+        <ServiceSectionsHelp current={current} />
       </View>
       {reportStatus ? (
         <StatusReportList
