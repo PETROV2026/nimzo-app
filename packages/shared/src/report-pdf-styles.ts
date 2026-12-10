@@ -25,8 +25,11 @@ body {
 }
 p { margin: 0; }
 .muted { color: #777; }
-.brand { display: flex; align-items: center; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid #e3e3e3; }
-.logo img { display: block; max-width: 140px; max-height: 48px; object-fit: contain; }
+.brand { padding-bottom: 12px; border-bottom: 1px solid #e3e3e3; }
+.brand-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.brand-logo { flex: none; width: 220px; height: 72px; }
+.brand-logo img { display: block; width: 100%; height: 100%; object-fit: contain; object-position: left center; }
+.brand-top + .who { margin-top: 10px; }
 .who { flex: 1; display: flex; flex-direction: column; }
 .who span, .folio span { font-size: 9pt; color: #555; }
 .folio { display: flex; flex-direction: column; text-align: right; }

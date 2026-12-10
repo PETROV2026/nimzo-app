@@ -414,13 +414,15 @@ function itemServiceTypeHtml(part: ReportPart, ctx: Context) {
 function coverHtml(input: ReportPdfInput, summary: ReportSummary, ctx: Context) {
   const { client, branch, system } = input.snapshot;
   const contact = [input.technician.phone, input.technician.email].filter(Boolean).join(', ');
-  const logo = input.images.logo
-    ? `<div class="logo"><img src="${e(input.images.logo)}" alt=""></div>`
-    : '';
+  const who = `<div class="who"><strong>${e(input.technician.name)}</strong><span>${e(contact)}</span></div>`;
+  const folio = `<div class="folio"><span>Reporte de servicio</span><strong>Folio ${e(input.folio)}</strong></div>`;
+  const brand = input.images.logo
+    ? `<div class="brand-top"><div class="brand-logo"><img src="${e(input.images.logo)}" alt="Logotipo"></div>${folio}</div>${who}`
+    : `<div class="brand-top">${who}${folio}</div>`;
   const address = [branch?.address, branch?.city, branch?.state].filter(Boolean).join(', ');
   const head = [...input.definition.report, ...(input.definition.header ?? [])];
   return `
-    <header class="brand">${logo}<div class="who"><strong>${e(input.technician.name)}</strong><span>${e(contact)}</span></div><div class="folio"><span>Reporte de servicio</span><strong>Folio ${e(input.folio)}</strong></div></header>
+    <header class="brand">${brand}</header>
     <h1>${e(input.formName)}</h1>
     ${input.formSubtitle ? `<p class="subtitle">${e(input.formSubtitle)}</p>` : ''}
     ${resultHtml(summary)}
