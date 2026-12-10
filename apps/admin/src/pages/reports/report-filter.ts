@@ -6,6 +6,7 @@ export const MIN_DATE = '2020-01-01';
 type ReportFilters = {
   folio: string;
   clientId: string | undefined;
+  packageId: string | undefined;
   formId: string;
   from: string;
   to: string;
@@ -30,6 +31,7 @@ function folioFilter(folio: string): CrudFilter {
 export function reportCrudFilters({
   folio,
   clientId,
+  packageId,
   formId,
   from,
   to,
@@ -38,6 +40,7 @@ export function reportCrudFilters({
   const term = folio.trim();
   if (term) filters.push(folioFilter(term));
   if (clientId) filters.push({ field: 'client_id', operator: 'eq', value: clientId });
+  if (packageId) filters.push({ field: 'service_package_id', operator: 'eq', value: packageId });
   if (/^\d+$/.test(formId))
     filters.push({ field: 'service_form_id', operator: 'eq', value: Number(formId) });
   if (from >= MIN_DATE)

@@ -1,11 +1,17 @@
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import Chip from '@mui/material/Chip';
 import Link from '@mui/material/Link';
 import Paper from '@mui/material/Paper';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { DataGrid, type GridColDef } from '@mui/x-data-grid';
-import { formatFolio, type Report } from '@nimzo/shared';
+import {
+  formatFolio,
+  type Report,
+  serviceFrequencyLabels,
+  type ServiceFrequency,
+} from '@nimzo/shared';
 import { useDataGrid } from '@refinedev/mui';
 import { useMemo } from 'react';
 import { Link as RouterLink, useNavigate } from 'react-router';
@@ -22,10 +28,12 @@ import { useDebouncedFilters } from '@/lib/use-debounced-filters';
 import { useClearParams, useDateParam, useIdParam, useTextParam } from '@/lib/use-list-params';
 
 import { formatSentAt } from './format';
+import type { ReportDetail } from './show';
 import { MIN_DATE, reportCrudFilters } from './report-filter';
 
-const filterKeys = ['folio', 'technician', 'client', 'form', 'from', 'to'] as const;
-const technicianClears = ['client'] as const;
+const filterKeys = ['folio', 'technician', 'client', 'package', 'form', 'from', 'to'] as const;
+const technicianClears = ['client', 'package'] as const;
+const clientClears = ['package'] as const;
 const dateLimits = { min: MIN_DATE, max: '9999-12-31' };
 
 type ReportRow = Report & {
@@ -33,13 +41,15 @@ type ReportRow = Report & {
   client: { name: string } | null;
   branch: { name: string } | null;
   form: { name: string; subtitle: string | null } | null;
+  package: ReportDetail['package'];
 };
 
 export function ReportList() {
   const gridProps = useCatalogGridProps();
   const navigate = useNavigate();
   const [technicianId, setTechnicianId] = useIdParam('technician', technicianClears);
-  const [clientId, setClientId] = useIdParam('client');
+  const [clientId, setClientId] = useIdParam('client', clientClears);
+  const [packageId, setPackageId] = useIdParam('package');
   const [formId, setFormId] = useTextParam('form');
   const [folio, setFolio] = useTextParam('folio');
   const [from, setFrom] = useDateParam('from');
@@ -50,7 +60,7 @@ export function ReportList() {
     resource: 'reports',
     meta: {
       select:
-        'id, folio, sent_at, client_id, branch_id, technician:profiles(full_name, email), client:clients(name), branch:branches(name), form:service_forms(name, subtitle)',
+        'id, folio, sent_at, client_id, branch_id, service_package_id, technician:profiles(full_name, email), client:clients(name), branch:branches(name), form:service_forms(name, subtitle), package:service_packages(frequency)',
     },
     sorters: { initial: [{ field: 'sent_at', order: 'desc' }] },
     pagination: { pageSize: 20 },
@@ -58,12 +68,18 @@ export function ReportList() {
 
   const filters = [
     ...technicianCrudFilter(technicianId),
-    ...reportCrudFilters({ folio, clientId, formId, from, to }),
+    ...reportCrudFilters({ folio, clientId, packageId, formId, from, to }),
   ];
   useDebouncedFilters({ setFilters, setCurrentPage }, filters);
 
   const clearFilters = useClearParams(filterKeys);
   const filtering = filters.length > 0;
+  const packageFrequency: ServiceFrequency | undefined = dataGridProps.rows.find(
+    (row) => row.service_package_id === packageId,
+  )?.package?.frequency;
+  const packageLabel = packageFrequency
+    ? `Paquete ${serviceFrequencyLabels[packageFrequency]}`
+    : 'Paquete';
   const clearButton = (
     <Button variant="outlined" onClick={clearFilters}>
       Limpiar filtros
@@ -149,8 +165,30 @@ export function ReportList() {
           </Box>
         ),
       },
+      {
+        field: 'package',
+        headerName: 'Paquete',
+        minWidth: 130,
+        sortable: false,
+        renderCell: ({ row }) => {
+          if (!row.package) return '—';
+          const label = serviceFrequencyLabels[row.package.frequency];
+          return (
+            <Chip
+              label={label}
+              size="small"
+              variant="outlined"
+              aria-label={`Ver reportes del paquete ${label}`}
+              onClick={(event) => {
+                event.stopPropagation();
+                setPackageId(row.service_package_id ?? undefined);
+              }}
+            />
+          );
+        },
+      },
     ],
-    [],
+    [setPackageId],
   );
 
   const emptyState = filtering ? (
@@ -193,6 +231,13 @@ export function ReportList() {
             technicianId={technicianId}
           />
           <ServiceFormFilter value={formId || undefined} onChange={(id) => setFormId(id ?? '')} />
+          {packageId && (
+            <Chip
+              label={packageLabel}
+              onDelete={() => setPackageId(undefined)}
+              sx={{ alignSelf: 'center' }}
+            />
+          )}
           <TextField
             type="date"
             label="Enviado desde"
