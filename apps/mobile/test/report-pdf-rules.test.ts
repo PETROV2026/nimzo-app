@@ -5,6 +5,8 @@ import {
   dataUrl,
   imageMimeType,
   localPhotoSources,
+  mapWithLimit,
+  pdfPhotoMaxSide,
   pdfAnswers,
   pdfSource,
 } from '../src/reports/report-pdf-rules.ts';
@@ -56,4 +58,29 @@ test('the PDF comes from the saved copy first, then the device, then the cloud',
   assert.equal(pdfSource({ hasLocalCopy: false, isDemo: true, online: false }), 'device');
   assert.equal(pdfSource({ hasLocalCopy: false, isDemo: false, online: true }), 'cloud');
   assert.equal(pdfSource({ hasLocalCopy: false, isDemo: false, online: false }), 'offline');
+});
+
+test('PDF photos keep enough pixels to print at 300 dpi', () => {
+  const printedWidthPx = 170;
+  const needed = Math.ceil((printedWidthPx / 96) * 300);
+  assert.ok(pdfPhotoMaxSide >= needed, `${pdfPhotoMaxSide} < ${needed}`);
+  assert.ok(pdfPhotoMaxSide <= 800);
+});
+
+test('work runs a few items at a time and keeps the order', async () => {
+  let running = 0;
+  let peak = 0;
+  const results = await mapWithLimit([30, 10, 20, 5, 15, 25], 3, async (delay, index) => {
+    running += 1;
+    peak = Math.max(peak, running);
+    await new Promise((resolve) => setTimeout(resolve, delay));
+    running -= 1;
+    return `${index}:${delay}`;
+  });
+  assert.deepEqual(results, ['0:30', '1:10', '2:20', '3:5', '4:15', '5:25']);
+  assert.equal(peak, 3);
+});
+
+test('work over no items returns no results', async () => {
+  assert.deepEqual(await mapWithLimit([], 3, async () => 'x'), []);
 });
