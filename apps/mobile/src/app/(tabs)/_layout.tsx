@@ -9,6 +9,7 @@ import { HeaderIconButton } from '@/components/header-icon-button';
 import { NavigationBar } from '@/components/navigation-bar';
 import { type Anchor, SectionHint, SectionMenu } from '@/components/section-menu';
 import { AnnouncementToast } from '@/components/announcement-toast';
+import { ReportSentDialog } from '@/components/report-sent-dialog';
 import { SyncToast } from '@/components/sync-toast';
 import { useToast } from '@/components/toast';
 import { FeedbackDialog } from '@/feedback/feedback-dialog';
@@ -119,6 +120,7 @@ export default function TabsLayout() {
       </Tabs>
       <SyncToast />
       <AnnouncementToast />
+      <ReportSentDialog />
       {feedbackScreen && technicianId ? (
         <FeedbackDialog
           technicianId={technicianId}
