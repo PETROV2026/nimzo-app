@@ -9,6 +9,7 @@ type ConfirmDialogProps = {
   message: string;
   note?: string;
   confirmLabel: string;
+  cancelLabel?: string;
   tone?: 'primary' | 'destructive';
   onConfirm: () => void;
   onClose: () => void;
@@ -22,6 +23,7 @@ export function ConfirmDialog({
   message,
   note,
   confirmLabel,
+  cancelLabel = 'Cancelar',
   tone = 'primary',
   onConfirm,
   onClose,
@@ -52,7 +54,12 @@ export function ConfirmDialog({
             ) : null}
             <View className="flex-row gap-3">
               <View className="flex-1">
-                <Button variant="secondary" label="Cancelar" onPress={onClose} disabled={loading} />
+                <Button
+                  variant="secondary"
+                  label={cancelLabel}
+                  onPress={onClose}
+                  disabled={loading}
+                />
               </View>
               <View className="flex-1">
                 <Button variant={tone} label={confirmLabel} onPress={onConfirm} loading={loading} />
