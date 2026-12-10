@@ -37,6 +37,7 @@ import {
   reopen,
   saveAnswers,
 } from '@/reports/reports-db';
+import { showReportSent } from '@/reports/report-sent';
 import { sendReport, type SendResult } from '@/reports/send-report';
 import { useReportDraft } from '@/reports/use-report-draft';
 import type { ServiceSelection } from '@/service-forms/new-service';
@@ -96,7 +97,7 @@ function useReportSender() {
       setSending(true);
       const result = await sendReport(report).finally(() => setSending(false));
       if (result.status === 'sent') {
-        announce(`Reporte enviado, folio ${formatFolio(result.folio)}`);
+        showReportSent(result.folio);
       } else {
         announce(...sendMessages[result.status]);
       }
