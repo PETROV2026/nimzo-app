@@ -5,6 +5,7 @@ import { TextField } from '@/components/text-field';
 import type { CheckStatus, CheckValue, FieldProps } from '@/forms/types';
 import { FieldRow, type RowTone } from './field-row';
 import { OptionButtons, type Option } from './option-buttons';
+import { checkAnswer } from '@/forms/check-value';
 import { cleanNumber, numberError, toNumber } from '@/forms/to-number';
 
 type CheckFieldProps = FieldProps<Extract<FormField, { type: 'check' }>, CheckValue>;
@@ -22,11 +23,11 @@ export function CheckField({ field, value, onChange, error, number }: CheckField
   const { measurement } = field;
   const decimal = measurement?.inputMode === 'decimal';
   const external = value?.value?.toString() ?? '';
-  if (toNumber(text, decimal) !== toNumber(external, decimal)) setText(external);
+  if (value && toNumber(text, decimal) !== toNumber(external, decimal)) setText(external);
+  const notApplicable = value?.status === 'na';
 
   function changeStatus(status?: CheckStatus) {
-    if (!status) onChange(undefined);
-    else onChange(status === 'na' ? { status } : { ...value, status });
+    onChange(checkAnswer(status, text, decimal));
   }
 
   return (
@@ -46,18 +47,19 @@ export function CheckField({ field, value, onChange, error, number }: CheckField
         />
       }
     >
-      {measurement && value && value.status !== 'na' ? (
+      {measurement ? (
         <View className="w-56">
           <TextField
             dense
             label={measurement.label}
-            error={numberError(text, decimal)}
+            error={notApplicable ? undefined : numberError(text, decimal)}
             inputMode={measurement.inputMode}
-            value={text}
+            editable={!notApplicable}
+            value={notApplicable ? '' : text}
             onChangeText={(next) => {
               const clean = cleanNumber(next);
               setText(clean);
-              onChange({ status: value.status, value: toNumber(clean, decimal) });
+              if (value) onChange(checkAnswer(value.status, clean, decimal));
             }}
             rightAccessory={
               measurement.unit ? (
