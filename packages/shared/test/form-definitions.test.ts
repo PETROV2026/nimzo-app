@@ -230,7 +230,7 @@ const administrativeRequired: Record<string, string[]> = {
   ],
   site_survey: ['survey_date'],
   work_order: ['request_date', 'requester_name', 'execution_date', 'requested_description'],
-  observations_report: ['execution_date'],
+  observations_report: ['execution_date', 'client_observations'],
 };
 
 for (const [code, expected] of Object.entries(administrativeRequired)) {

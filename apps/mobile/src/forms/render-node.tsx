@@ -1,6 +1,12 @@
 import { memo, type ReactNode, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
-import { useController, useFieldArray, useFormContext, useWatch } from 'react-hook-form';
+import {
+  useController,
+  useFieldArray,
+  useFormContext,
+  useFormState,
+  useWatch,
+} from 'react-hook-form';
 import { randomUUID } from 'expo-crypto';
 import {
   blankObservation,
@@ -44,6 +50,7 @@ import { TimeField } from '@/forms/fields/time-field';
 import { YesNoField } from '@/forms/fields/yes-no-field';
 import {
   FormScopeContext,
+  requiredMessage,
   useFormLayout,
   useFormReadOnly,
   useFormScope,
@@ -605,6 +612,11 @@ function ObservationsNode({ node }: { node: FormObservations }) {
   const { prefix } = useFormScope();
   const name = `${prefix}${node.id}`;
   const { fields, append, remove } = useFieldArray<EntryValues>({ name });
+  const { getFieldState, clearErrors } = useFormContext<FormValues>();
+  const { registerField } = useFormLayout();
+  const ref = useMemo(() => registerField(name), [registerField, name]);
+  const formState = useFormState<FormValues>({ name });
+  const noObservations = getFieldState(name, formState).error?.message === requiredMessage;
   const readOnly = useFormReadOnly();
   const [collapsed, setCollapsed] = useViewState<ReadonlySet<number>>(
     `${name}:collapsed`,
@@ -621,25 +633,42 @@ function ObservationsNode({ node }: { node: FormObservations }) {
   }
 
   return (
-    <View className="gap-4">
+    <View ref={ref} collapsable={false} className="gap-4">
       {fields.length === 0 && readOnly ? (
         <Text className="rounded-lg border border-dashed border-border-strong px-4 py-4 font-sans text-base text-muted">
           Sin observaciones.
         </Text>
       ) : fields.length === 0 ? (
-        <View className="items-center gap-2 rounded-2xl border border-dashed border-border-strong px-6 py-8">
-          <Icon name="clipboard-outline" size={36} color={colors.muted} />
-          <Text className="text-center font-sans-semibold text-base text-foreground">
-            Aún no hay observaciones en este reporte
+        <View
+          className={`items-center gap-2 rounded-2xl border border-dashed px-6 py-8 ${noObservations ? 'border-danger-strong' : 'border-border-strong'}`}
+        >
+          <Icon
+            name={noObservations ? 'alert-circle-outline' : 'clipboard-outline'}
+            size={36}
+            color={noObservations ? colors['danger-strong'] : colors.muted}
+          />
+          <Text
+            className={`text-center font-sans-semibold text-base ${noObservations ? 'text-danger-strong' : 'text-foreground'}`}
+          >
+            {noObservations
+              ? 'Agrega por lo menos una observación para terminar el reporte'
+              : 'Aún no hay observaciones en este reporte'}
           </Text>
           <Text className="max-w-[480px] text-center font-sans text-base text-muted">
             Agrega una por cada hallazgo: dónde está, qué tan grave es y cómo se corrige.
           </Text>
         </View>
       ) : (
-        <Text className="font-sans-medium text-base text-muted">
-          {fields.length === 1 ? '1 observación' : `${fields.length} observaciones`}
-        </Text>
+        <>
+          <Text className="font-sans-medium text-base text-muted">
+            {fields.length === 1 ? '1 observación' : `${fields.length} observaciones`}
+          </Text>
+          {noObservations ? (
+            <Text className="font-sans-semibold text-base text-danger-strong">
+              Llena por lo menos una observación para terminar el reporte.
+            </Text>
+          ) : null}
+        </>
       )}
       {fields.map((entry, index) => (
         <ObservationCard
@@ -664,7 +693,10 @@ function ObservationsNode({ node }: { node: FormObservations }) {
           <Button
             label="Agregar observación nueva"
             icon="add-circle-outline"
-            onPress={() => append(blankObservation(node.children))}
+            onPress={() => {
+              append(blankObservation(node.children));
+              clearErrors(name);
+            }}
           />
         </View>
       )}

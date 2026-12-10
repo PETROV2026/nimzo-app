@@ -31,7 +31,8 @@
       "children": [
         {
           "type": "observations",
-          "id": "client_observations"
+          "id": "client_observations",
+          "required": true
         }
       ]
     }

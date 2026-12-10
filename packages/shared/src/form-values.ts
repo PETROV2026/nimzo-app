@@ -102,6 +102,10 @@ function collectMissing(
     if (node.type === 'group') {
       collectMissing(node.children, scope, hidden, prefix, missing);
     } else if (isCollection(node)) {
+      if (node.type === 'observations' && node.required) {
+        if (!rowsOf(scope[node.id]).some((row) => !isBlank(row)))
+          missing.push(`${prefix}${node.id}`);
+      }
       rowsOf(scope[node.id]).forEach((row, index) => {
         const rowHidden = hiddenInNodes(node.children, row);
         collectMissing(node.children, row, rowHidden, `${prefix}${node.id}.${index}.`, missing);

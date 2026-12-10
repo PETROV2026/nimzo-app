@@ -186,6 +186,7 @@ export const observationsSchema = z
   .object({
     type: z.literal('observations'),
     id: fieldId,
+    required: z.boolean().optional(),
   })
   .transform((node) => ({ ...node, children: observationFields }));
 
