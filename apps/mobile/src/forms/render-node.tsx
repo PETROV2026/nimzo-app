@@ -279,6 +279,7 @@ function FieldNode({
   const observable = !bare && !look && (field.type === 'check' || field.type === 'yes_no');
   const key = useMemo(() => (observable ? keyOf(name) : undefined), [observable, keyOf, name]);
   const [pending, setPending] = useState<{ value: unknown; count: number } | null>(null);
+  const [asking, setAsking] = useState(false);
   const number = bare || look ? undefined : numbers.get(field.id);
 
   function apply(value: unknown) {
@@ -296,7 +297,7 @@ function FieldNode({
       }
     }
     apply(value);
-    if (key && enabled && opensOnChange(field, previous, value)) open(name, true);
+    if (key && enabled && opensOnChange(field, previous, value)) setAsking(true);
   }
 
   function removeObservations(value: unknown) {
@@ -343,6 +344,19 @@ function FieldNode({
           tone="destructive"
           onClose={() => setPending(null)}
           onConfirm={() => removeObservations(pending.value)}
+        />
+      ) : null}
+      {asking ? (
+        <ConfirmDialog
+          title="¿Agregar una observación?"
+          message="Esta respuesta indica una falla. Puedes describirla ahora o después con «Agregar observación», debajo de la pregunta."
+          confirmLabel="Agregar observación"
+          cancelLabel="Ahora no"
+          onClose={() => setAsking(false)}
+          onConfirm={() => {
+            setAsking(false);
+            open(name, true);
+          }}
         />
       ) : null}
     </View>
