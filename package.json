@@ -32,8 +32,8 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.17",
-    "prettier": "^3.10.1",
+    "prettier": "^3.10.2",
     "supabase": "^2.120.0",
-    "turbo": "^2.11.13"
+    "turbo": "^2.11.14"
   }
 }
