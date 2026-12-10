@@ -115,6 +115,27 @@ describe('service packages', () => {
     assert.equal((await asTech('delete from public.service_packages where id = $1', [ids.package])).affected ?? 0, 0);
   });
 
+  test('the app download reads packages and their forms with the form key, only for their owner', async () => {
+    const packagesSql = `select id, branch_id, frequency, is_active from public.service_packages
+      where technician_id = $1 order by id`;
+    const formsSql = `select f.id, f.package_id, f.system_id, s.code
+      from public.service_package_forms f
+      join public.service_forms s on s.id = f.service_form_id
+      where f.technician_id = $1 order by f.id`;
+    const ownPackages = await asTech(packagesSql, [TECH]);
+    assert.ok(ownPackages.ok, ownPackages.error);
+    assert.deepEqual(
+      ownPackages.rows.map((row) => [row.frequency, row.is_active]),
+      [['weekly', false]],
+    );
+    const ownForms = await asTech(formsSql, [TECH]);
+    assert.ok(ownForms.ok, ownForms.error);
+    assert.equal(ownForms.rows.length, 1);
+    assert.match(ownForms.rows[0].code, /^[a-z_]+$/);
+    assert.equal((await asOther(packagesSql, [TECH])).rows.length, 0);
+    assert.equal((await asOther(formsSql, [TECH])).rows.length, 0);
+  });
+
   test('anon cannot read packages', async () => {
     assert.equal((await runAs(db, 'anon', null, 'select id from public.service_packages')).ok, false);
     assert.equal((await runAs(db, 'anon', null, 'select id from public.service_package_forms')).ok, false);

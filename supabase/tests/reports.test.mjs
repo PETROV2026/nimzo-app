@@ -141,6 +141,24 @@ describe('reports', () => {
     assert.match(withForeignPackage.error, /service package must belong to the branch/);
   });
 
+  test('a report of a package visit is accepted with a package of its own branch', async () => {
+    const ownPackage = (
+      await db.query(`insert into public.service_packages (branch_id, frequency) values ($1, 'quarterly') returning id`, [
+        catalogA.branch,
+      ])
+    ).rows[0].id;
+    const row = reportRow(TECH_A, catalogA);
+    const result = await asTechA(
+      `insert into public.reports (${COLUMNS.join(', ')}, service_package_id)
+       values (${COLUMNS.map((_, index) => `$${index + 1}`).join(', ')}, $${COLUMNS.length + 1})
+       returning folio, service_package_id`,
+      [...COLUMNS.map((column) => row[column]), ownPackage],
+    );
+    assert.ok(result.ok, result.error);
+    assert.equal(result.rows[0].service_package_id, ownPackage);
+    assert.ok(result.rows[0].folio > 0);
+  });
+
   test('reports are sent by their own technician only', async () => {
     const forSomeoneElse = await insertReport(asTechA, reportRow(TECH_B, catalogB));
     assert.match(forSomeoneElse.error, /row-level security/);
