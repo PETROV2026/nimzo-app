@@ -1,5 +1,8 @@
 import {
+  type CompanyLogoBox,
   companyLogoBucket,
+  companyLogoContentBox,
+  companyLogoCropBox,
   companyLogoFit,
   companyLogoMaxBytes,
   companyLogoSourceProblem,
@@ -14,11 +17,25 @@ const extensions: Record<(typeof companyLogoTypes)[number], string> = {
 };
 
 const qualities = [0.9, 0.75, 0.6];
+const sampleMaxPixels = 400;
 
 export const companyLogoAccept = 'image/png,image/jpeg,image/webp';
 
 function canvasBlob(canvas: HTMLCanvasElement, quality: number) {
   return new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', quality));
+}
+
+function contentBox(bitmap: ImageBitmap): CompanyLogoBox | null {
+  const scale = Math.min(1, sampleMaxPixels / Math.max(bitmap.width, bitmap.height));
+  const sample = document.createElement('canvas');
+  sample.width = Math.round(bitmap.width * scale);
+  sample.height = Math.round(bitmap.height * scale);
+  const context = sample.getContext('2d', { willReadFrequently: true });
+  if (!context) return null;
+  context.drawImage(bitmap, 0, 0, sample.width, sample.height);
+  const { data } = context.getImageData(0, 0, sample.width, sample.height);
+  const box = companyLogoContentBox(data, sample.width, sample.height);
+  return box && companyLogoCropBox(box, sample, bitmap);
 }
 
 export async function prepareCompanyLogo(file: File): Promise<Blob | string> {
@@ -37,11 +54,14 @@ export async function prepareCompanyLogo(file: File): Promise<Blob | string> {
     bitmap.close();
     return problem;
   }
-  const size = companyLogoFit(bitmap.width, bitmap.height);
+  const area = contentBox(bitmap) ?? { x: 0, y: 0, width: bitmap.width, height: bitmap.height };
+  const size = companyLogoFit(area.width, area.height);
   const canvas = document.createElement('canvas');
   canvas.width = size.width;
   canvas.height = size.height;
-  canvas.getContext('2d')?.drawImage(bitmap, 0, 0, size.width, size.height);
+  canvas
+    .getContext('2d')
+    ?.drawImage(bitmap, area.x, area.y, area.width, area.height, 0, 0, size.width, size.height);
   bitmap.close();
   for (const quality of qualities) {
     const blob = await canvasBlob(canvas, quality);
