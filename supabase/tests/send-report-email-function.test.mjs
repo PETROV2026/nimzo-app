@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, test } from 'node:test';
 
-import { createHandler } from '../functions/send-report-email/handler.ts';
+import { createHandler, reportEmailEnabled } from '../functions/send-report-email/handler.ts';
 
 const TECH = '00000000-0000-0000-0000-0000000000e1';
 const OTHER_TECH = '00000000-0000-0000-0000-0000000000e2';
@@ -250,6 +250,26 @@ describe('send-report-email', () => {
     assert.deepEqual(calls, []);
   });
 
+  test('with sending paused the attempt is recorded and nobody is emailed', async () => {
+    const result = await call({ report_id: REPORT }, { options: { ...settings, enabled: false } });
+    assert.equal(result.status, 503);
+    assert.equal(result.body.status, 'paused');
+    assert.match(result.body.error, /en pausa/);
+    assert.deepEqual(sent(), []);
+    const [[, attempt, outcome]] = finished();
+    assert.equal(attempt, 1);
+    assert.equal(outcome.messageId, null);
+    assert.deepEqual(outcome.recipients, ['sucursal@cliente.test']);
+    assert.match(outcome.error, /paused/);
+  });
+
+  test('with sending paused a missing PDF is still reported', async () => {
+    pdf = null;
+    const result = await call({ report_id: REPORT }, { options: { ...settings, enabled: false } });
+    assert.equal(result.status, 503);
+    assert.match(finished()[0][2].error, /PDF/);
+  });
+
   test('with nobody to send to the attempt fails', async () => {
     const originalSnapshot = report.snapshot;
     report.snapshot = { client: { name: 'Sin correo' }, branch: { name: 'Sucursal' } };
@@ -262,4 +282,11 @@ describe('send-report-email', () => {
       report.snapshot = originalSnapshot;
     }
   });
+});
+
+test('emails are sent unless REPORT_EMAIL_ENABLED turns them off', () => {
+  assert.equal(reportEmailEnabled(undefined), true);
+  assert.equal(reportEmailEnabled(''), true);
+  assert.equal(reportEmailEnabled('true'), true);
+  for (const value of ['false', 'FALSE', ' 0 ', 'off', 'no']) assert.equal(reportEmailEnabled(value), false);
 });

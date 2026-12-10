@@ -1,6 +1,6 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
-import { createHandler, type EmailBackend } from './handler.ts';
+import { createHandler, type EmailBackend, reportEmailEnabled } from './handler.ts';
 import { bytesToBase64, reportPdfPath } from './report-email.ts';
 import { parseAllowedOrigins } from '../_shared/cors.ts';
 
@@ -132,6 +132,7 @@ Deno.serve(
     {
       fromAddress: Deno.env.get('REPORT_EMAIL_FROM') ?? null,
       copyAddress: Deno.env.get('REPORT_EMAIL_COPY') ?? null,
+      enabled: reportEmailEnabled(Deno.env.get('REPORT_EMAIL_ENABLED')),
     },
     { allowedOrigins: parseAllowedOrigins(Deno.env.get('ALLOWED_ORIGINS')) },
   ),
