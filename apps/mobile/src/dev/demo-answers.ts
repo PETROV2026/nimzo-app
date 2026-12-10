@@ -47,6 +47,7 @@ function demoNodes(nodes: readonly FormNode[]): Values {
           fill(node.children);
           break;
         case 'list':
+        case 'observations':
           values[node.id] = [demoNodes(node.children)];
           break;
         case 'table':
@@ -56,7 +57,6 @@ function demoNodes(nodes: readonly FormNode[]): Values {
           break;
         case 'note':
         case 'chart':
-        case 'observations':
           break;
         default: {
           const value = demoField(node, index);

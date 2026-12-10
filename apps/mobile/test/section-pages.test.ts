@@ -300,3 +300,29 @@ describe('currentTarget', () => {
     assert.equal(currentTarget(['service', 'pumps'], 'report', ['service', 'pumps']), 'service');
   });
 });
+
+test('an observations list with no observation takes the technician to its section', () => {
+  const definition = formDefinitionSchema.parse({
+    code: 'test_observations',
+    version: 1,
+    report: [{ id: 'execution_date', type: 'date', label: 'Fecha' }],
+    sections: [
+      {
+        id: 'observations',
+        title: 'Observaciones',
+        children: [{ type: 'observations', id: 'client_observations', required: true }],
+      },
+    ],
+  });
+  assert.deepEqual(
+    reviewFocus({
+      definition,
+      values: {},
+      missing: ['client_observations'],
+      order: [leadSectionId, 'report', 'observations', closingSectionId],
+      leadMissing: false,
+      closingMissing: false,
+    }),
+    { page: 'observations', field: 'client_observations' },
+  );
+});

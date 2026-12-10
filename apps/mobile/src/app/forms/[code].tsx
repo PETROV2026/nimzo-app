@@ -4,6 +4,7 @@ import {
   formTitle,
   type FormValues,
   hasAnswer,
+  missingRequired,
   visibleValues,
 } from '@nimzo/shared';
 import { router, Stack, useLocalSearchParams, useNavigation, usePreventRemove } from 'expo-router';
@@ -138,6 +139,9 @@ function FinishedReport({ report, onReopen }: { report: LocalReport; onReopen: (
     );
   }
 
+  const incomplete =
+    report.status !== 'sent' && missingRequired(definition, report.answers).length > 0;
+
   return (
     <>
       <FormRenderer
@@ -155,12 +159,14 @@ function FinishedReport({ report, onReopen }: { report: LocalReport; onReopen: (
                 message={
                   report.sendError
                     ? `El servidor rechazó este reporte. ${report.sendError} Reábrelo para corregirlo.`
-                    : 'Este reporte ya está terminado. Para cambiarlo, reábrelo.'
+                    : incomplete
+                      ? 'A este reporte le falta información obligatoria para enviarse. Reábrelo para completarlo.'
+                      : 'Este reporte ya está terminado. Para cambiarlo, reábrelo.'
                 }
                 actionLabel="Reabrir"
                 onAction={() => setConfirming(true)}
               />
-              {report.sendError ? null : (
+              {report.sendError || incomplete ? null : (
                 <Button
                   icon="send-outline"
                   label="Enviar"

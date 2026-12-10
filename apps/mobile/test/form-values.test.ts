@@ -333,3 +333,35 @@ test('question observations are saved with the rest of the answers', () => {
   };
   assert.deepEqual(visibleValues(form, values), values);
 });
+
+test('a required observations list needs at least one observation with content', () => {
+  const form = definition([{ type: 'observations', id: 'client_observations', required: true }]);
+  assert.deepEqual(missingRequired(form, {}), ['client_observations']);
+  assert.deepEqual(missingRequired(form, { client_observations: [] }), ['client_observations']);
+  assert.deepEqual(missingRequired(form, { client_observations: [{ status: null, photos: [] }] }), [
+    'client_observations',
+  ]);
+  assert.deepEqual(
+    missingRequired(form, { client_observations: [{ observation: 'Fuga en la válvula' }] }),
+    [],
+  );
+});
+
+test('an observations list that is not required can stay empty', () => {
+  const form = definition([{ type: 'observations', id: 'client_observations' }]);
+  assert.deepEqual(missingRequired(form, {}), []);
+});
+
+test('the observations report cannot be finished without an observation', () => {
+  const form = load('observations_report');
+  assert.deepEqual(missingRequired(form, { execution_date: '2026-12-10' }), [
+    'client_observations',
+  ]);
+  assert.deepEqual(
+    missingRequired(form, {
+      execution_date: '2026-12-10',
+      client_observations: [{ observation: 'Extintor sin presión', classification: 'impairment' }],
+    }),
+    [],
+  );
+});
