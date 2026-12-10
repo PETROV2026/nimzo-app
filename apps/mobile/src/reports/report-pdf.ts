@@ -14,6 +14,7 @@ import {
 import { FunctionsHttpError } from '@supabase/supabase-js';
 import { randomUUID } from 'expo-crypto';
 import { Directory, File, Paths } from 'expo-file-system';
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import type { Profile } from '@/auth/session-provider';
@@ -27,7 +28,9 @@ import {
   dataUrl,
   imageMimeType,
   localPhotoSources,
+  mapWithLimit,
   pdfAnswers,
+  pdfPhotoMaxSide,
   pdfSource,
 } from '@/reports/report-pdf-rules';
 import { emailStatusFromReply, type ReportEmailStatus } from '@/reports/report-email-rules';
@@ -54,6 +57,7 @@ type PdfContent = {
 };
 
 const letter = { width: 612, height: 792 };
+const photoBatch = 3;
 
 function savedDirectory() {
   const directory = new Directory(Paths.document, 'report-pdfs');
@@ -121,12 +125,41 @@ async function cloudImage(bucket: string, path: string | null) {
   }
 }
 
+async function pdfPhoto(uri: string) {
+  if (!new File(uri).exists) return null;
+  try {
+    const context = ImageManipulator.manipulate(uri, {
+      maxWidth: pdfPhotoMaxSide,
+      maxHeight: pdfPhotoMaxSide,
+    });
+    const image = await context.renderAsync().finally(() => context.release());
+    const saved = await image
+      .saveAsync({ format: SaveFormat.JPEG, compress: 0.7, base64: true })
+      .finally(() => image.release());
+    new File(saved.uri).delete();
+    if (saved.base64) return dataUrl('image/jpeg', saved.base64);
+  } catch {
+    return deviceImage(uri);
+  }
+  return deviceImage(uri);
+}
+
+async function cloudPhoto(path: string) {
+  const file = await download(reportFilesBucket, path);
+  if (!file) return null;
+  try {
+    return await pdfPhoto(file.uri);
+  } finally {
+    file.delete();
+  }
+}
+
 async function deviceContent(report: LocalReport, folio: number, technician: Technician) {
   const folder = reportFolder(report);
-  const photos = await Promise.all(
-    localPhotoSources(report.answers, folder).map(
-      async ({ path, uri }) => [path, await deviceImage(uri)] as const,
-    ),
+  const photos = await mapWithLimit(
+    localPhotoSources(report.answers, folder),
+    photoBatch,
+    async ({ path, uri }) => [path, await pdfPhoto(uri)] as const,
   );
   return {
     formCode: report.formCode,
@@ -159,8 +192,10 @@ async function cloudContent(report: LocalReport, technician: Technician): Promis
   );
   if (error) throw error;
   const paths = reportPhotoPaths(data.answers, `${reportFolder(report)}/`);
-  const photos = await Promise.all(
-    paths.map(async (path) => [path, await cloudImage(reportFilesBucket, path)] as const),
+  const photos = await mapWithLimit(
+    paths,
+    photoBatch,
+    async (path) => [path, await cloudPhoto(path)] as const,
   );
   return {
     formCode: data.form_code,
