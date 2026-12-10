@@ -2,6 +2,7 @@ import { formDefinitionFor, formTitle, serviceFrequencyLabels } from '@nimzo/sha
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
+import { useSession } from '@/auth/session-provider';
 import type { LocalBranch } from '@/clients/branches-db';
 import type { LocalSystem } from '@/clients/systems-db';
 import { useClients } from '@/clients/use-clients';
@@ -148,6 +149,9 @@ export function BranchPackages({
 }: BranchPackagesProps) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [visit, setVisit] = useState<Visit | null>(null);
+  const session = useSession();
+  const profileSignaturePath =
+    session.status === 'signed-in' ? (session.profile?.signaturePath ?? null) : null;
   const catalog = useServiceForms();
   const drafts = useReports(technicianId, 'draft');
   const client = useClients(technicianId).find((item) => item.id === branch.clientId);
@@ -178,6 +182,7 @@ export function BranchPackages({
       branch,
       packageId: visit.packageId,
       reports: visit.plan.create,
+      profileSignaturePath,
     });
     const created = String(visit.plan.create.length);
     router.navigate({ pathname: '/services', params: { section: 'active', created } });
