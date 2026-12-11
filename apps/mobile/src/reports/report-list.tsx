@@ -8,6 +8,7 @@ import {
 import { router } from 'expo-router';
 import { memo, type ReactElement, useMemo, useState } from 'react';
 import { FlatList, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { useSinglePress } from '@/lib/use-single-press';
 import { announce } from '@/components/announcement-toast';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { LoadingOverlay } from '@/components/loading-overlay';
@@ -41,7 +42,8 @@ const emptyStates: Record<ReportStatus, { icon: IconName; title: string; descrip
   pending: {
     icon: 'hourglass-outline',
     title: 'No tienes reportes pendientes',
-    description: 'Los reportes terminados y firmados aparecen aquí, listos para enviar.',
+    description:
+      'Si un reporte terminado no se puede enviar por falta de conexión, este se queda aquí para que lo envíes después.',
   },
   sent: {
     icon: 'time-outline',
@@ -135,6 +137,7 @@ type ReportCardProps = {
   search: string;
   onDelete: (report: LocalReport) => void;
   onShare: (report: LocalReport) => void;
+  onOpen: (report: LocalReport) => void;
 };
 
 const ReportCard = memo(function ReportCard({
@@ -143,6 +146,7 @@ const ReportCard = memo(function ReportCard({
   search,
   onDelete,
   onShare,
+  onOpen,
 }: ReportCardProps) {
   const title = titleOf(form);
   const status = useCardStatus(report);
@@ -211,12 +215,7 @@ const ReportCard = memo(function ReportCard({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={label}
-          onPress={() =>
-            router.push({
-              pathname: '/forms/[code]',
-              params: { code: report.formCode, report: report.id },
-            })
-          }
+          onPress={() => onOpen(report)}
           className="min-h-28 flex-1 flex-row items-center gap-4 py-4 pl-4 pr-2 active:bg-surface"
         >
           {body}
@@ -289,6 +288,17 @@ export function ReportList({ reports, empty, search = '', header }: ReportListPr
   );
   const rows = reportRows(shown, columns);
 
+  const singlePress = useSinglePress();
+
+  function open(report: LocalReport) {
+    singlePress(() =>
+      router.push({
+        pathname: '/forms/[code]',
+        params: { code: report.formCode, report: report.id },
+      }),
+    );
+  }
+
   function remove(report: LocalReport) {
     setDeleting(null);
     if (deleteDraft(report.id)) announce('Reporte eliminado');
@@ -332,6 +342,7 @@ export function ReportList({ reports, empty, search = '', header }: ReportListPr
                 search={search}
                 onDelete={setDeleting}
                 onShare={share}
+                onOpen={open}
               />
             ))}
             {item.length < columns ? <View className="flex-1" /> : null}

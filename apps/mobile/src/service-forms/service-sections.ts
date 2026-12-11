@@ -29,7 +29,7 @@ export const serviceSections: readonly ServiceSectionInfo[] = [
     label: 'Pendientes',
     icon: 'hourglass-outline',
     description:
-      'Los reportes terminados y firmados, listos para enviar. Ábrelos y toca Enviar; sin conexión esperan aquí hasta que haya internet.',
+      'Los reportes terminados que no se pudieron enviar por falta de conexión. Ábrelos y toca Enviar cuando haya internet.',
   },
   {
     value: 'history',
