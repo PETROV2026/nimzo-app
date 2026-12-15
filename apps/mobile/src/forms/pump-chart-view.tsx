@@ -1,6 +1,6 @@
 import { Canvas, Circle, DashPathEffect, Path, Skia } from '@shopify/react-native-skia';
 import { useMemo, useState } from 'react';
-import { Modal, Text, View } from 'react-native';
+import { Modal, Pressable, Text, View } from 'react-native';
 import { useController, useWatch } from 'react-hook-form';
 import { DialogHeader } from '@/components/dialog-header';
 import { TextAction } from '@/components/text-action';
@@ -39,6 +39,61 @@ const series = {
   factory: { label: pumpChartSeries.factory.label, color: colors.foreground },
   acceptance: { label: pumpChartSeries.acceptance.label, color: colors.danger },
 };
+
+const touchRadius = 28;
+
+type ChartTarget = {
+  key: string;
+  series: keyof typeof series;
+  x: number;
+  y: number;
+  run?: RunResult;
+};
+
+function chartTargets(data: PumpChartData): ChartTarget[] {
+  return [
+    ...data.factory.map((point, index) => ({
+      key: `f-${index}`,
+      series: 'factory' as const,
+      x: point.x,
+      y: point.y,
+    })),
+    ...data.test.map((point, index) => ({
+      key: `t-${index}`,
+      series: 'test' as const,
+      x: point.x,
+      y: point.y,
+    })),
+    ...data.runs.map((run) => ({
+      key: `a-${run.id}`,
+      series: 'adjusted' as const,
+      x: run.adjustedFlow,
+      y: run.adjusted,
+      run,
+    })),
+  ];
+}
+
+function PointInfo({ target }: { target: ChartTarget }) {
+  const { run } = target;
+  return (
+    <>
+      <Text className="font-sans-semibold text-sm text-background">
+        {run ? run.label : series[target.series].label}
+      </Text>
+      {run ? (
+        <Text className="font-sans text-xs text-background">{series.adjusted.label}</Text>
+      ) : null}
+      <Text className="font-sans text-sm text-background">Flujo: {format(target.x)} GPM</Text>
+      <Text className="font-sans text-sm text-background">Presión: {format(target.y)} PSI</Text>
+      {run && run.passed !== undefined ? (
+        <Text className="font-sans-semibold text-sm text-background">
+          {run.passed ? 'Cumple' : 'No cumple'}
+        </Text>
+      ) : null}
+    </>
+  );
+}
 
 function LegendLine({ color, dashed }: { color: string; dashed?: boolean }) {
   return (
@@ -188,6 +243,24 @@ function ChartPlot({ data, large }: { data: PumpChartData; large?: boolean }) {
     };
   }, [data, plotHeight, plotWidth]);
 
+  const [selected, setSelected] = useState<string | null>(null);
+  const targets = useMemo(() => chartTargets(data), [data]);
+  const picked = targets.find((target) => target.key === selected);
+
+  function select(x: number, y: number) {
+    if (!drawing) return;
+    let best: ChartTarget | undefined;
+    let bestDistance = touchRadius;
+    for (const target of targets) {
+      const distance = Math.hypot(drawing.px(target.x) - x, drawing.py(target.y) - y);
+      if (distance < bestDistance) {
+        best = target;
+        bestDistance = distance;
+      }
+    }
+    setSelected(best && best.key !== selected ? best.key : null);
+  }
+
   return (
     <View
       onLayout={(event) => {
@@ -200,66 +273,86 @@ function ChartPlot({ data, large }: { data: PumpChartData; large?: boolean }) {
     >
       {drawing ? (
         <>
-          <Canvas style={{ flex: 1 }}>
-            <Path path={drawing.grid} style="stroke" strokeWidth={1} color={colors.border} />
-            <Path
-              path={drawing.axes}
-              style="stroke"
-              strokeWidth={2}
-              color={colors['border-strong']}
-            />
-            <Path
-              path={drawing.acceptance}
-              style="stroke"
-              strokeWidth={2.5}
-              color={series.acceptance.color}
-            >
-              <DashPathEffect intervals={[10, 8]} />
-            </Path>
-            <Path
-              path={drawing.factory}
-              style="stroke"
-              strokeWidth={2.5}
-              color={series.factory.color}
-            />
-            {data.factory.map((point) => (
-              <Circle
-                key={`f-${point.x}`}
-                cx={drawing.px(point.x)}
-                cy={drawing.py(point.y)}
-                r={4.5}
+          <Pressable
+            className="flex-1"
+            onPress={(event) => select(event.nativeEvent.locationX, event.nativeEvent.locationY)}
+          >
+            <Canvas style={{ flex: 1 }}>
+              <Path path={drawing.grid} style="stroke" strokeWidth={1} color={colors.border} />
+              <Path
+                path={drawing.axes}
+                style="stroke"
+                strokeWidth={2}
+                color={colors['border-strong']}
+              />
+              <Path
+                path={drawing.acceptance}
+                style="stroke"
+                strokeWidth={2.5}
+                color={series.acceptance.color}
+              >
+                <DashPathEffect intervals={[10, 8]} />
+              </Path>
+              <Path
+                path={drawing.factory}
+                style="stroke"
+                strokeWidth={2.5}
                 color={series.factory.color}
               />
-            ))}
-            <Path path={drawing.test} style="stroke" strokeWidth={2.5} color={series.test.color} />
-            {data.test.map((point, index) => (
-              <Circle
-                key={`t-${index}`}
-                cx={drawing.px(point.x)}
-                cy={drawing.py(point.y)}
-                r={4.5}
-                color={series.test.color}
-              />
-            ))}
-            <Path
-              path={drawing.adjusted}
-              style="stroke"
-              strokeWidth={3}
-              color={series.adjusted.color}
-            />
-            {data.runs
-              .slice()
-              .sort((a, b) => a.adjustedFlow - b.adjustedFlow)
-              .map((run) => (
+              {data.factory.map((point) => (
                 <Circle
-                  key={`a-${run.id}`}
-                  cx={drawing.px(run.adjustedFlow)}
-                  cy={drawing.py(run.adjusted)}
-                  r={6.5}
-                  color={run.passed === false ? colors['danger-strong'] : series.adjusted.color}
+                  key={`f-${point.x}`}
+                  cx={drawing.px(point.x)}
+                  cy={drawing.py(point.y)}
+                  r={4.5}
+                  color={series.factory.color}
                 />
               ))}
-          </Canvas>
+              <Path
+                path={drawing.test}
+                style="stroke"
+                strokeWidth={2.5}
+                color={series.test.color}
+              />
+              {data.test.map((point, index) => (
+                <Circle
+                  key={`t-${index}`}
+                  cx={drawing.px(point.x)}
+                  cy={drawing.py(point.y)}
+                  r={4.5}
+                  color={series.test.color}
+                />
+              ))}
+              <Path
+                path={drawing.adjusted}
+                style="stroke"
+                strokeWidth={3}
+                color={series.adjusted.color}
+              />
+              {data.runs
+                .slice()
+                .sort((a, b) => a.adjustedFlow - b.adjustedFlow)
+                .map((run) => (
+                  <Circle
+                    key={`a-${run.id}`}
+                    cx={drawing.px(run.adjustedFlow)}
+                    cy={drawing.py(run.adjusted)}
+                    r={6.5}
+                    color={run.passed === false ? colors['danger-strong'] : series.adjusted.color}
+                  />
+                ))}
+              {picked ? (
+                <Circle
+                  cx={drawing.px(picked.x)}
+                  cy={drawing.py(picked.y)}
+                  r={11}
+                  style="stroke"
+                  strokeWidth={3}
+                  color={colors.foreground}
+                />
+              ) : null}
+            </Canvas>
+          </Pressable>
           <View pointerEvents="none" className="absolute inset-0">
             {drawing.yTicks.map((tick) => (
               <Text
@@ -291,6 +384,20 @@ function ChartPlot({ data, large }: { data: PumpChartData; large?: boolean }) {
             >
               Presión neta (PSI)
             </Text>
+            {picked ? (
+              <View
+                className="absolute w-48 gap-0.5 rounded-lg bg-foreground px-3 py-2"
+                style={{
+                  left: Math.min(Math.max(0, drawing.px(picked.x) - 96), size.width - 192),
+                  top:
+                    drawing.py(picked.y) > 110
+                      ? drawing.py(picked.y) - 104
+                      : drawing.py(picked.y) + 18,
+                }}
+              >
+                <PointInfo target={picked} />
+              </View>
+            ) : null}
           </View>
         </>
       ) : null}
@@ -325,7 +432,7 @@ function ChartDialog({
 
   return (
     <Modal transparent animationType="fade" onRequestClose={onClose}>
-      <View className="flex-1 bg-foreground/40 p-6">
+      <View className="flex-1 bg-canvas p-6">
         <View
           className="flex-1"
           onLayout={(event) => {
