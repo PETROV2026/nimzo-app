@@ -2,12 +2,18 @@ import { useState, type ReactNode, type Ref } from 'react';
 import { Text, TextInput, View, type TextInputInstance, type TextInputProps } from 'react-native';
 import { colors } from '@/theme/colors';
 
+const surfaceClasses = {
+  background: 'bg-background',
+  canvas: 'bg-canvas',
+  surface: 'bg-surface',
+} as const;
+
 type TextFieldProps = TextInputProps & {
   label?: string;
   error?: string;
   rightAccessory?: ReactNode;
   dense?: boolean;
-  surface?: 'background' | 'canvas';
+  surface?: keyof typeof surfaceClasses;
   ref?: Ref<TextInputInstance>;
 };
 
@@ -25,8 +31,7 @@ export function TextField({
   const [focused, setFocused] = useState(false);
   const disabled = inputProps.editable === false;
   const floating = Boolean(error && label);
-  const surfaceClass = surface === 'canvas' ? 'bg-canvas' : 'bg-background';
-  const backgroundClass = disabled ? 'bg-surface' : surfaceClass;
+  const backgroundClass = disabled ? 'bg-surface' : surfaceClasses[surface];
 
   const borderClass = error
     ? 'border-danger'
