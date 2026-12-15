@@ -1,6 +1,7 @@
 import { useState, type ReactNode, type Ref } from 'react';
 import { Text, TextInput, View, type TextInputInstance, type TextInputProps } from 'react-native';
 import { colors } from '@/theme/colors';
+import { withoutEmojis } from '@/lib/without-emojis';
 
 const surfaceClasses = {
   background: 'bg-background',
@@ -26,6 +27,7 @@ export function TextField({
   ref,
   onFocus,
   onBlur,
+  onChangeText,
   ...inputProps
 }: TextFieldProps) {
   const [focused, setFocused] = useState(false);
@@ -75,6 +77,7 @@ export function TextField({
             setFocused(false);
             onBlur?.(event);
           }}
+          onChangeText={(text) => onChangeText?.(withoutEmojis(text))}
           {...inputProps}
         />
         {rightAccessory}
