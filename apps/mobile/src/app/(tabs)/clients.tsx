@@ -214,7 +214,7 @@ export default function ClientsScreen() {
           initialNumToRender={8}
           maxToRenderPerBatch={6}
           windowSize={5}
-          contentContainerClassName="gap-4 px-4 pb-32 pt-1"
+          contentContainerClassName="gap-4 px-4 pb-32 pt-4"
           onLayout={(event) => setGridWidth(event.nativeEvent.layout.width - 32)}
           ListEmptyComponent={
             gridWidth > 0 ? (

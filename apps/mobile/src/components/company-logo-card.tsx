@@ -1,7 +1,8 @@
 import { companyLogoBucket, companyLogoSourceProblem } from '@nimzo/shared';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
-import { type ReactNode, useEffect, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import type { LogoFile } from '@/auth/session-provider';
 import { Button } from '@/components/button';
@@ -97,6 +98,7 @@ export function CompanyLogoCard({ path, online, canEdit, onSave, onSaved }: Comp
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
   const [confirming, setConfirming] = useState(false);
+  useFocusEffect(useCallback(() => () => setProblem(undefined), []));
 
   async function save(logo: LogoFile | null) {
     setBusy(true);

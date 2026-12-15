@@ -426,6 +426,7 @@ export function ItemsNode({ definition }: { definition: FormDefinition }) {
             <View className="min-w-64 flex-1">
               <TextField
                 label={items.keyLabel}
+                surface="surface"
                 value={key}
                 error={problem}
                 onChangeText={(text) => {

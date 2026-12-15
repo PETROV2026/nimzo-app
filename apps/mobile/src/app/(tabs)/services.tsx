@@ -2,6 +2,7 @@ import { formTitle, matchesSearch, type ReportStatus } from '@nimzo/shared';
 import { useCallback, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { useSinglePress } from '@/lib/use-single-press';
 import { EmptyState } from '@/components/empty-state';
 import { HeaderSearchButton, useHeaderSearch } from '@/components/header-search';
 import { SegmentedControl } from '@/components/segmented-control';
@@ -86,6 +87,7 @@ export default function ServicesScreen() {
   const session = useSession();
   const technicianId = session.status === 'signed-in' ? session.session.user.id : '';
   const counts = useReportCounts(technicianId);
+  const singlePress = useSinglePress();
   const reportStatus = reportStatuses[current];
   const hasReports = reportStatus !== undefined && counts[reportStatus] > 0;
 
@@ -124,7 +126,9 @@ export default function ServicesScreen() {
             search={headerSearch.term}
             columns={columns}
             onPick={(form) =>
-              router.push({ pathname: '/forms/[code]', params: { code: form.code } })
+              singlePress(() =>
+                router.push({ pathname: '/forms/[code]', params: { code: form.code } }),
+              )
             }
           />
         </ScrollView>
