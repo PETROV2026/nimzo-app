@@ -36,6 +36,7 @@ type SignaturesBlockProps = {
   onChange?: (value: SignaturesValue) => void;
   errors?: SignaturesErrors;
   onDrawingChange?: (drawing: boolean) => void;
+  signaturesLocked?: boolean;
 };
 
 const supervisorNameLabel = 'Nombre del supervisor/cliente que revisó el servicio';
@@ -45,16 +46,18 @@ export function SignaturesBlock({
   onChange,
   errors,
   onDrawingChange,
+  signaturesLocked = false,
 }: SignaturesBlockProps) {
   const nameError = value.supervisorName.trim() ? undefined : errors?.supervisorName;
   const update =
     onChange && ((patch: Partial<SignaturesValue>) => onChange({ ...value, ...patch }));
+  const sign = signaturesLocked ? undefined : update;
 
   return (
     <View className="gap-10">
       <View className="gap-5">
         <TextField
-          label="Firma del supervisor/cliente"
+          label={`${supervisorNameLabel} *`}
           accessibilityLabel={supervisorNameLabel}
           placeholder="Escribe el nombre completo"
           autoCapitalize="words"
@@ -67,7 +70,7 @@ export function SignaturesBlock({
         <SignaturePad
           label="Firma del supervisor/cliente"
           value={value.supervisorSignature}
-          onChange={update && ((supervisorSignature) => update({ supervisorSignature }))}
+          onChange={sign && ((supervisorSignature) => sign({ supervisorSignature }))}
           error={errors?.supervisorSignature}
           onDrawingChange={onDrawingChange}
         />
@@ -75,7 +78,7 @@ export function SignaturesBlock({
       <SignaturePad
         label="Firma del técnico"
         value={value.technicianSignature}
-        onChange={update && ((technicianSignature) => update({ technicianSignature }))}
+        onChange={sign && ((technicianSignature) => sign({ technicianSignature }))}
         error={errors?.technicianSignature}
         onDrawingChange={onDrawingChange}
       />

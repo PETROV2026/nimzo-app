@@ -11,6 +11,7 @@ import {
   markEditedAfterSigning,
   saveAnswers,
   saveSignatures,
+  saveSupervisorName,
 } from '@/reports/reports-db';
 
 const saveDelayMs = 600;
@@ -49,6 +50,7 @@ export function useReportDraft({
     initial?.editedAfterSigning ?? false,
   );
   const editedRef = useRef(editedAfterSigning);
+  const signaturesLocked = initial?.signaturesLocked ?? false;
   const signaturesRef = useRef(signatures);
   const currentValues = useRef<FormValues>(initial?.answers ?? {});
   const signedAnswers = useRef<FormValues>(initial?.answers ?? {});
@@ -85,6 +87,12 @@ export function useReportDraft({
     setEditedAfterSigning(edited);
   }, []);
 
+  const markEdited = useCallback(() => {
+    if (editedRef.current) return;
+    setEdited(true);
+    if (reportRef.current) markEditedAfterSigning(reportRef.current);
+  }, [setEdited]);
+
   useEffect(() => {
     if (!definition || editingTarget || !target || !technicianId) return;
     if (reportRef.current && sameTarget(savedTarget.current, target)) return;
@@ -92,6 +100,7 @@ export function useReportDraft({
     if (!resolved) return;
     if (reportRef.current) {
       changeTarget(reportRef.current, resolved);
+      if (signaturesRef.current && isSealed(signaturesRef.current)) markEdited();
     } else {
       const id = createReport({
         technicianId,
@@ -111,6 +120,7 @@ export function useReportDraft({
     definition,
     editingTarget,
     flush,
+    markEdited,
     profileSignaturePath,
     storeSignatures,
     systems,
@@ -133,37 +143,43 @@ export function useReportDraft({
       latest.current = values;
       currentValues.current = values;
       const signed = signaturesRef.current !== null && isSealed(signaturesRef.current);
-      if (signed && !editedRef.current && !sameAnswers(signedAnswers.current, values)) {
-        setEdited(true);
-        if (reportRef.current) markEditedAfterSigning(reportRef.current);
-      }
+      if (signed && !sameAnswers(signedAnswers.current, values)) markEdited();
       if (!reportRef.current) return;
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(flush, saveDelayMs);
     },
-    [flush, setEdited],
+    [flush, markEdited],
   );
 
   const changeSignatures = useCallback(
     (next: SignaturesValue) => {
-      const newlySealed =
-        isSealed(next) && !(signaturesRef.current && isSealed(signaturesRef.current));
-      if (newlySealed) {
-        Keyboard.dismiss();
-        signedAnswers.current = copyOf(currentValues.current);
-        flush();
+      const previous = signaturesRef.current;
+      if (signaturesLocked) {
+        if (!previous || !reportRef.current) return;
+        const renamed = { ...previous, supervisorName: next.supervisorName };
+        signaturesRef.current = renamed;
+        setSignatures(renamed);
+        saveSupervisorName(reportRef.current, renamed.supervisorName);
+        return;
+      }
+      if (next.supervisorSignature !== previous?.supervisorSignature) {
+        if (isSealed(next)) {
+          Keyboard.dismiss();
+          signedAnswers.current = copyOf(currentValues.current);
+          flush();
+        }
         setEdited(false);
       }
       storeSignatures(next);
     },
-    [flush, setEdited, storeSignatures],
+    [flush, setEdited, signaturesLocked, storeSignatures],
   );
 
   return {
     reportId,
     signatures,
     sealed: Boolean(signatures && isSealed(signatures)),
-    signaturesLocked: initial?.signaturesLocked ?? false,
+    signaturesLocked,
     editedAfterSigning,
     saveValues,
     changeSignatures,

@@ -197,9 +197,8 @@ function FinishedReport({ report, onReopen }: { report: LocalReport; onReopen: (
       {confirming ? (
         <ConfirmDialog
           title="¿Reabrir el reporte?"
-          message="Podrás cambiar las respuestas. Las firmas se conservan y ya no se pueden cambiar."
+          message="Podrás cambiar las respuestas y el nombre del supervisor/cliente. Las firmas se conservan y ya no se pueden cambiar."
           confirmLabel="Reabrir"
-          tone="destructive"
           onClose={() => setConfirming(false)}
           onConfirm={() => {
             setConfirming(false);
@@ -367,7 +366,8 @@ function ReportForm({ params, initial }: { params: ServiceParams; initial: Local
             children: signatures ? (
               <SignaturesBlock
                 value={signatures}
-                onChange={draft.signaturesLocked ? undefined : draft.changeSignatures}
+                onChange={draft.changeSignatures}
+                signaturesLocked={draft.signaturesLocked}
                 errors={signatureErrors ? validateSignatures(signatures) : undefined}
                 onDrawingChange={setDrawing}
               />

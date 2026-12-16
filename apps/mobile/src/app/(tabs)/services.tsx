@@ -11,8 +11,7 @@ import { ServiceFormCard } from '@/components/service-forms/service-form-card';
 import { Toast } from '@/components/toast';
 import { createdLabel } from '@/service-packages/package-rules';
 import { useSession } from '@/auth/session-provider';
-import { StatusReportList } from '@/reports/report-list';
-import { useReportCounts } from '@/reports/reports-db';
+import { StatusReportList, useStatusReports } from '@/reports/report-list';
 import { type LocalServiceForm, useServiceForms } from '@/service-forms/service-forms-db';
 import { type ServiceSection, serviceSections } from '@/service-forms/service-sections';
 
@@ -86,10 +85,10 @@ export default function ServicesScreen() {
   const columns = width >= 1000 ? 4 : 3;
   const session = useSession();
   const technicianId = session.status === 'signed-in' ? session.session.user.id : '';
-  const counts = useReportCounts(technicianId);
   const singlePress = useSinglePress();
   const reportStatus = reportStatuses[current];
-  const hasReports = reportStatus !== undefined && counts[reportStatus] > 0;
+  const reports = useStatusReports(technicianId, reportStatus);
+  const hasReports = reports.length > 0;
 
   return (
     <>
@@ -111,11 +110,7 @@ export default function ServicesScreen() {
         />
       </View>
       {reportStatus ? (
-        <StatusReportList
-          technicianId={technicianId}
-          status={reportStatus}
-          search={headerSearch.term}
-        />
+        <StatusReportList reports={reports} status={reportStatus} search={headerSearch.term} />
       ) : (
         <ScrollView
           keyboardShouldPersistTaps="handled"

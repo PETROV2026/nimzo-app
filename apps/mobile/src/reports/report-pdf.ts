@@ -53,6 +53,7 @@ type PdfContent = {
   signedAt: string;
   snapshot: ReportPdfSnapshot;
   supervisorName: string;
+  editedAfterSigning: boolean;
   images: ReportPdfImages;
 };
 
@@ -168,6 +169,7 @@ async function deviceContent(report: LocalReport, folio: number, technician: Tec
     signedAt: report.signedAt ?? report.updatedAt,
     snapshot: (report.snapshot ?? {}) as ReportPdfSnapshot,
     supervisorName: report.signatures.supervisorName,
+    editedAfterSigning: report.editedAfterSigning,
     images: {
       logo: await cloudImage(companyLogoBucket, technician.logoPath),
       supervisorSignature: await deviceImage(report.signatures.supervisorSignature),
@@ -204,6 +206,7 @@ async function cloudContent(report: LocalReport, technician: Technician): Promis
     signedAt: data.signed_at,
     snapshot: data.snapshot as ReportPdfSnapshot,
     supervisorName: data.supervisor_name,
+    editedAfterSigning: false,
     images: {
       logo: await cloudImage(companyLogoBucket, technician.logoPath),
       supervisorSignature: await cloudImage(reportFilesBucket, data.supervisor_signature_path),
@@ -229,6 +232,7 @@ async function printContent(content: PdfContent, technician: Technician, target:
     snapshot: content.snapshot,
     technician,
     supervisorName: content.supervisorName,
+    editedAfterSigning: content.editedAfterSigning,
     images: content.images,
   });
   const { base64 } = await Print.printToFileAsync({ html, ...letter, base64: true });

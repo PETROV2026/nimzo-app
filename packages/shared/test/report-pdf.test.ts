@@ -174,6 +174,16 @@ test('a table names its row column with rowHeader', () => {
   assert.ok(tableHtml.includes('<th>Punto de prueba</th><th>Flujo (GPM)</th>'));
 });
 
+test('a report changed after the supervisor signed says so above the signatures', () => {
+  assert.ok(!html.includes('class="edited"'));
+  const edited = reportPdfHtml({ ...input, editedAfterSigning: true });
+  const notice = edited.indexOf(
+    '<p class="edited">Este reporte se modificó después de que firmó el supervisor/cliente.</p>',
+  );
+  assert.ok(notice > -1);
+  assert.ok(notice < edited.indexOf('<div class="signature-grid">'));
+});
+
 test('the signatures end without the sent banner', () => {
   assert.ok(!html.includes('Enviado el'));
   assert.ok(!html.includes('class="sealed"'));

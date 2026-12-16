@@ -197,6 +197,7 @@ test('a report waits for the supervisor only when everything else is done', () =
   };
   assert.equal(awaitsSupervisor(report, 0), true);
   assert.equal(awaitsSupervisor(report, 2), false);
+  assert.equal(awaitsSupervisor(report, null), false);
   assert.equal(awaitsSupervisor({ ...report, status: 'pending' }, 0), false);
   assert.equal(
     awaitsSupervisor(

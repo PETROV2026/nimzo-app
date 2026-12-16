@@ -291,6 +291,18 @@ export function saveSignatures(id: string, signatures: SignaturesValue) {
   return true;
 }
 
+export function saveSupervisorName(id: string, name: string) {
+  const result = db.runSync(
+    "update reports set supervisor_name = ?, updated_at = ? where id = ? and status = 'draft'",
+    name.trim() || null,
+    now(),
+    id,
+  );
+  if (result.changes === 0) return false;
+  notifyReports('draft');
+  return true;
+}
+
 export function markEditedAfterSigning(id: string) {
   const result = db.runSync(
     "update reports set edited_after_signing = 1, updated_at = ? where id = ? and status = 'draft'",

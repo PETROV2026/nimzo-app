@@ -81,7 +81,7 @@ export function isSealed(signatures: SignaturesValue) {
 
 export function awaitsSupervisor(
   report: Pick<LocalReport, 'status' | 'snapshot' | 'signatures'>,
-  missing: number,
+  missing: number | null,
 ) {
   const { supervisorSignature, technicianSignature } = report.signatures;
   return (
