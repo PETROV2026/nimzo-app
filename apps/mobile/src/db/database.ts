@@ -176,6 +176,11 @@ const migrations = [
   create index if not exists service_package_forms_package_idx
     on service_package_forms (technician_id, package_id);
   `,
+  `
+  alter table reports add column signatures_locked integer not null default 0;
+  alter table reports add column edited_after_signing integer not null default 0;
+  update reports set signatures_locked = 1 where status = 'pending';
+  `,
 ];
 
 export const db = openDatabaseSync('nimzo.db');
