@@ -690,7 +690,7 @@ function ObservationsNode({ node }: { node: FormObservations }) {
           fields={node.children}
           name={`${name}.${index}`}
           number={index + 1}
-          open={!collapsed.has(index)}
+          open={!collapsed.has(index) || getFieldState(`${name}.${index}`, formState).invalid}
           onToggle={() => toggle(index)}
           onRemove={
             readOnly

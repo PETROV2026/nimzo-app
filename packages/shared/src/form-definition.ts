@@ -154,6 +154,7 @@ export const observationFields: FormField[] = [
     id: 'status',
     type: 'choice',
     label: 'Estado',
+    required: true,
     options: [
       { value: 'open', label: 'Abierta' },
       { value: 'closed', label: 'Cerrada' },
@@ -173,7 +174,7 @@ export const observationFields: FormField[] = [
   { id: 'photos', type: 'photos', label: 'Fotos', count: 4 },
 ];
 
-const questionObservationRequired = ['observation', 'classification', 'status'];
+const questionObservationRequired = ['observation', 'classification'];
 
 export const questionObservationFields: FormField[] = observationFields.map((field) =>
   questionObservationRequired.includes(field.id) ? { ...field, required: true } : field,

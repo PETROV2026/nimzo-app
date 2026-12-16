@@ -342,7 +342,30 @@ test('a required observations list needs at least one observation with content',
     'client_observations',
   ]);
   assert.deepEqual(
-    missingRequired(form, { client_observations: [{ observation: 'Fuga en la válvula' }] }),
+    missingRequired(form, {
+      client_observations: [{ observation: 'Fuga en la válvula', status: 'open' }],
+    }),
+    [],
+  );
+});
+
+test('an observation with content needs its status', () => {
+  const form = definition([{ type: 'observations', id: 'client_observations' }]);
+  assert.deepEqual(missingRequired(form, { client_observations: [{ observation: 'Fuga' }] }), [
+    'client_observations.0.status',
+  ]);
+  assert.deepEqual(
+    missingRequired(form, {
+      client_observations: [{ observation: 'Fuga', status: 'not_applicable' }],
+    }),
+    [],
+  );
+});
+
+test('a blank observation asks for nothing', () => {
+  const form = definition([{ type: 'observations', id: 'client_observations' }]);
+  assert.deepEqual(
+    missingRequired(form, { client_observations: [{ status: null, photos: [] }] }),
     [],
   );
 });
@@ -360,7 +383,9 @@ test('the observations report cannot be finished without an observation', () => 
   assert.deepEqual(
     missingRequired(form, {
       execution_date: '2026-12-10',
-      client_observations: [{ observation: 'Extintor sin presión', classification: 'impairment' }],
+      client_observations: [
+        { observation: 'Extintor sin presión', classification: 'impairment', status: 'open' },
+      ],
     }),
     [],
   );

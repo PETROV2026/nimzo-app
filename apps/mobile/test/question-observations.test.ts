@@ -200,6 +200,7 @@ test('blank and incomplete entries', () => {
   assert.equal(isIncomplete({ question: 'a', observation: 'Fuga' }), true);
   assert.equal(isIncomplete({ question: 'a', classification: 'impairment' }), true);
   assert.equal(isIncomplete(observation('a')), false);
+  assert.equal(isIncomplete(observation('a', { status: undefined })), true);
 });
 
 describe('hidden questions lose their observations', () => {

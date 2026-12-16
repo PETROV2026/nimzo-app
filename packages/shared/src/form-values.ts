@@ -107,6 +107,7 @@ function collectMissing(
           missing.push(`${prefix}${node.id}`);
       }
       rowsOf(scope[node.id]).forEach((row, index) => {
+        if (node.type === 'observations' && isBlank(row)) return;
         const rowHidden = hiddenInNodes(node.children, row);
         collectMissing(node.children, row, rowHidden, `${prefix}${node.id}.${index}.`, missing);
       });
