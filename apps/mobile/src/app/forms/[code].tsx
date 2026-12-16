@@ -26,6 +26,7 @@ import {
   useServiceTargetComplete,
 } from '@/components/service-forms/service-client-section';
 import { FormRenderer } from '@/forms/form-renderer';
+import { FilterButton, useHistoryFilters } from '@/forms/observation-history-filters';
 import { ObservationHistoryList, useObservationHistory } from '@/forms/observation-history-panel';
 import { SignaturesBlock, validateSignatures } from '@/forms/signatures-block';
 import { useOnline } from '@/lib/use-online';
@@ -268,6 +269,7 @@ function ReportForm({ params, initial }: { params: ServiceParams; initial: Local
   const historyBranchId =
     definition?.code === 'observations_report' && technicianId ? target?.branchId : undefined;
   const history = useObservationHistory(technicianId, historyBranchId, draft.reportId);
+  const historyFilters = useHistoryFilters(history.visits);
   const extraSections = useMemo(
     () =>
       history.visits.length > 0
@@ -278,11 +280,17 @@ function ReportForm({ params, initial }: { params: ServiceParams; initial: Local
               title: 'Observaciones anteriores',
               icon: 'time-outline' as const,
               note: history.note,
-              content: <ObservationHistoryList visits={history.visits} />,
+              aside: historyFilters.available ? (
+                <FilterButton
+                  count={historyFilters.active}
+                  onPress={() => historyFilters.setEditing(true)}
+                />
+              ) : undefined,
+              content: <ObservationHistoryList filtering={historyFilters} />,
             },
           ]
         : undefined,
-    [history],
+    [history, historyFilters],
   );
 
   usePreventRemove(answered && !draft.reportId, ({ repeat }) => setLeaving(() => repeat));
