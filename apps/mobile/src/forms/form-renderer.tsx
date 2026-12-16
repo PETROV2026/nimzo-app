@@ -97,7 +97,7 @@ export type LeadSection = LeadTarget & {
   onMissing?: () => void;
 };
 
-export type ExtraSection = ExtraTarget & { note?: string; content: ReactNode };
+export type ExtraSection = ExtraTarget & { note?: string; aside?: ReactNode; content: ReactNode };
 
 const legend = [
   { label: 'OK', meaning: 'Correcto', box: 'bg-primary-strong', text: 'text-on-primary' },
@@ -256,7 +256,13 @@ const SectionPage = memo(function SectionPage({
   const extra = extraSections?.find((item) => item.id === id);
   if (extra) {
     return (
-      <SectionCard id={extra.id} title={extra.title} icon={extra.icon} note={extra.note}>
+      <SectionCard
+        id={extra.id}
+        title={extra.title}
+        icon={extra.icon}
+        note={extra.note}
+        aside={extra.aside}
+      >
         {extra.content}
       </SectionCard>
     );

@@ -3,21 +3,16 @@ import { Pressable, Text, View } from 'react-native';
 import { formDefinitionFor, formTitle, observationFields } from '@nimzo/shared';
 import { Icon } from '@/components/icon';
 import {
-  FilterButton,
+  ActiveFilters,
+  type HistoryFiltering,
   HistoryFiltersDialog,
-  hasFilterChoices,
+  NoMatches,
 } from '@/forms/observation-history-filters';
 import { ObservationPreviewDialog, severityMarks } from '@/forms/observation-preview-dialog';
-import { TextAction } from '@/components/text-action';
 import {
-  activeFilterCount,
-  filterVisits,
   type HistoryEntry,
-  type HistoryFilters,
   type HistoryGroup,
-  historyCount,
   historyDate,
-  historyFilterChoices,
   historyGroups,
   historyStamp,
   historySummary,
@@ -28,7 +23,7 @@ import {
   severityTone,
   withContent,
 } from '@/reports/history-view';
-import { type HistoryVisit, observationHistory } from '@/reports/observation-history';
+import { observationHistory } from '@/reports/observation-history';
 import { readBranchReports } from '@/reports/reports-db';
 import { useServiceForms } from '@/service-forms/service-forms-db';
 import { colors } from '@/theme';
@@ -161,43 +156,16 @@ function HistoryGroupList({
   );
 }
 
-function filteredNote(shown: number, total: number) {
-  return `${shown} de ${total} ${total === 1 ? 'observación' : 'observaciones'}`;
-}
-
-export function ObservationHistoryList({ visits }: { visits: HistoryVisit[] }) {
+export function ObservationHistoryList({ filtering }: { filtering: HistoryFiltering }) {
   const [preview, setPreview] = useState<HistoryEntry | null>(null);
-  const [filters, setFilters] = useState<HistoryFilters>({});
-  const [filtering, setFiltering] = useState(false);
-  const choices = useMemo(() => historyFilterChoices(observationFields, visits), [visits]);
-  const filtered = useMemo(() => filterVisits(visits, filters), [visits, filters]);
-  const { shown, truncated } = recentVisits(filtered);
+  const { shown, truncated } = recentVisits(filtering.filtered);
   const groups = useMemo(() => historyGroups(shown), [shown]);
-  const active = activeFilterCount(filters);
 
   return (
     <View className="gap-6">
-      {hasFilterChoices(choices) ? (
-        <View className="flex-row flex-wrap items-center gap-x-4 gap-y-2">
-          <FilterButton count={active} onPress={() => setFiltering(true)} />
-          {active > 0 ? (
-            <>
-              <Text className="font-sans text-base text-muted">
-                {filteredNote(historyCount(filtered), historyCount(visits))}
-              </Text>
-              <TextAction
-                label="Limpiar filtros"
-                icon="close-circle-outline"
-                onPress={() => setFilters({})}
-              />
-            </>
-          ) : null}
-        </View>
-      ) : null}
-      {active > 0 && groups.length === 0 ? (
-        <Text className="font-sans text-base text-muted">
-          Ninguna observación coincide con los filtros.
-        </Text>
+      <ActiveFilters filtering={filtering} />
+      {filtering.active > 0 && groups.length === 0 ? (
+        <NoMatches onClear={() => filtering.setFilters({})} />
       ) : null}
       {groups.map((group) => (
         <HistoryGroupList key={group.status} group={group} onOpen={setPreview} />
@@ -210,17 +178,7 @@ export function ObservationHistoryList({ visits }: { visits: HistoryVisit[] }) {
       {preview ? (
         <ObservationPreviewDialog entry={preview} onClose={() => setPreview(null)} />
       ) : null}
-      {filtering ? (
-        <HistoryFiltersDialog
-          choices={choices}
-          filters={filters}
-          onApply={(next) => {
-            setFilters(next);
-            setFiltering(false);
-          }}
-          onClose={() => setFiltering(false)}
-        />
-      ) : null}
+      {filtering.editing ? <HistoryFiltersDialog filtering={filtering} /> : null}
     </View>
   );
 }
