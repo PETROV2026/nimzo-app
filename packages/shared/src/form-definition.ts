@@ -157,6 +157,7 @@ export const observationFields: FormField[] = [
     options: [
       { value: 'open', label: 'Abierta' },
       { value: 'closed', label: 'Cerrada' },
+      { value: 'not_applicable', label: 'No aplica' },
     ],
   },
   {

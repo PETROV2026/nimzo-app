@@ -488,7 +488,7 @@ const observationTones: Record<string, Partial<Record<string, OptionTone>>> = {
     critical_deficiency: 'danger',
     impairment: 'destructive',
   },
-  status: { open: 'neutral', closed: 'primary' },
+  status: { open: 'neutral', closed: 'primary', not_applicable: 'neutral' },
   quote_required: { no: 'neutral' },
 };
 
