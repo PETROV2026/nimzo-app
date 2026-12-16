@@ -12,6 +12,7 @@ type StatusInput = {
   hasTarget: boolean;
   missing: number;
   signed: boolean;
+  awaitingSupervisor?: boolean;
   rejected?: boolean;
 };
 
@@ -20,6 +21,7 @@ export function reportCardStatus({
   hasTarget,
   missing,
   signed,
+  awaitingSupervisor,
   rejected,
 }: StatusInput): ReportCardStatus {
   if (status === 'sent') return { tone: 'ready', label: 'Enviado' };
@@ -32,6 +34,7 @@ export function reportCardStatus({
   if (missing > 0) {
     return { tone: 'todo', label: missing === 1 ? 'Falta 1 campo' : `Faltan ${missing} campos` };
   }
+  if (awaitingSupervisor) return { tone: 'waiting', label: 'Falta firma del supervisor/cliente' };
   if (!signed) return { tone: 'todo', label: 'Faltan las firmas' };
   return { tone: 'ready', label: 'Listo para terminar' };
 }
