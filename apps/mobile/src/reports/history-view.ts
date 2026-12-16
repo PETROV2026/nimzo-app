@@ -90,26 +90,31 @@ export type HistoryEntry = {
   reportId: string;
 };
 
+export type HistoryStatus = 'open' | 'closed' | 'not_applicable' | 'none';
+
+const historyStatuses: HistoryStatus[] = ['open', 'closed', 'not_applicable', 'none'];
+
 export type HistoryGroup = {
-  status: 'open' | 'closed' | 'none';
+  status: HistoryStatus;
   title: string;
   entries: HistoryEntry[];
 };
 
-const groupTitles: Record<HistoryGroup['status'], string> = {
+const groupTitles: Record<HistoryStatus, string> = {
   open: 'Siguen abiertas',
   closed: 'Cerradas',
+  not_applicable: 'No aplica',
   none: 'Sin estado',
 };
 
-function groupOf(observation: HistoryObservation): HistoryGroup['status'] {
-  return observation.status === 'open' || observation.status === 'closed'
-    ? observation.status
-    : 'none';
+function groupOf(observation: HistoryObservation): HistoryStatus {
+  return (
+    historyStatuses.find((status) => status !== 'none' && status === observation.status) ?? 'none'
+  );
 }
 
 export function historyGroups(visits: HistoryVisit[]): HistoryGroup[] {
-  const groups: HistoryGroup[] = (['open', 'closed', 'none'] as const).map((status) => ({
+  const groups: HistoryGroup[] = historyStatuses.map((status) => ({
     status,
     title: groupTitles[status],
     entries: [],
@@ -172,4 +177,134 @@ export function historyDetails(fields: FormField[], observation: HistoryObservat
     },
   ];
   return rows.flatMap((row) => (row.value ? [{ label: row.label, value: row.value }] : []));
+}
+
+export type HistoryPeriod = 'month' | 'quarter' | 'year';
+
+export type HistoryFilters = {
+  status?: HistoryStatus;
+  classification?: string;
+  form?: string;
+  quote?: 'yes' | 'no';
+  photos?: 'with' | 'without';
+  period?: HistoryPeriod;
+};
+
+export type FilterChoice<T extends string = string> = { value: T; label: string };
+
+export type HistoryFilterChoices = {
+  status: FilterChoice<HistoryStatus>[];
+  classification: FilterChoice[];
+  form: FilterChoice[];
+  quote: FilterChoice<'yes' | 'no'>[];
+  photos: FilterChoice<'with' | 'without'>[];
+  period: FilterChoice<HistoryPeriod>[];
+};
+
+const dayMs = 24 * 60 * 60 * 1000;
+
+const periodDays: Record<HistoryPeriod, number> = { month: 30, quarter: 90, year: 365 };
+
+const periodLabels: Record<HistoryPeriod, string> = {
+  month: 'Último mes',
+  quarter: 'Últimos 3 meses',
+  year: 'Último año',
+};
+
+const statusLabels: Record<HistoryStatus, string> = {
+  open: 'Abierta',
+  closed: 'Cerrada',
+  not_applicable: 'No aplica',
+  none: 'Sin estado',
+};
+
+function withinPeriod(iso: string, period: HistoryPeriod, now: Date) {
+  const time = new Date(iso).getTime();
+  return !Number.isNaN(time) && time >= now.getTime() - periodDays[period] * dayMs;
+}
+
+function photosOf(observation: HistoryObservation) {
+  return observation.photos.length > 0 ? 'with' : 'without';
+}
+
+function matches(observation: HistoryObservation, formTitle: string, filters: HistoryFilters) {
+  return (
+    (!filters.status || groupOf(observation) === filters.status) &&
+    (!filters.classification || observation.classification === filters.classification) &&
+    (!filters.form || formTitle === filters.form) &&
+    (!filters.quote || observation.quoteRequired === filters.quote) &&
+    (!filters.photos || photosOf(observation) === filters.photos)
+  );
+}
+
+export function filterVisits(visits: HistoryVisit[], filters: HistoryFilters, now = new Date()) {
+  if (activeFilterCount(filters) === 0) return visits;
+  return visits.flatMap((visit) => {
+    if (filters.period && !withinPeriod(visit.date, filters.period, now)) return [];
+    const observations = visit.observations.filter((observation) =>
+      matches(observation, visit.formTitle, filters),
+    );
+    return observations.length ? [{ ...visit, observations }] : [];
+  });
+}
+
+export function activeFilterCount(filters: HistoryFilters) {
+  return Object.values(filters).filter((value) => value !== undefined).length;
+}
+
+function offered<T extends string>(choices: FilterChoice<T>[]) {
+  return choices.length > 1 ? choices : [];
+}
+
+export function historyFilterChoices(
+  fields: FormField[],
+  visits: HistoryVisit[],
+  now = new Date(),
+): HistoryFilterChoices {
+  const entries = visits.flatMap((visit) =>
+    visit.observations.map((observation) => ({ observation, formTitle: visit.formTitle })),
+  );
+  const present = (values: (string | undefined)[]) => new Set(values.filter(Boolean));
+  const statuses = present(entries.map((entry) => groupOf(entry.observation)));
+  const classifications = present(entries.map((entry) => entry.observation.classification));
+  const quotes = present(entries.map((entry) => entry.observation.quoteRequired));
+  const photos = present(entries.map((entry) => photosOf(entry.observation)));
+  const forms = [...present(entries.map((entry) => entry.formTitle))] as string[];
+  const classificationField = fields.find((field) => field.id === 'classification');
+  const classificationOptions =
+    classificationField?.type === 'choice' ? classificationField.options : [];
+  const periods = (Object.keys(periodDays) as HistoryPeriod[]).filter(
+    (period) =>
+      visits.some((visit) => withinPeriod(visit.date, period, now)) &&
+      visits.some((visit) => !withinPeriod(visit.date, period, now)),
+  );
+
+  return {
+    status: offered(
+      historyStatuses
+        .filter((status) => statuses.has(status))
+        .map((status) => ({ value: status, label: statusLabels[status] })),
+    ),
+    classification: offered(
+      classificationOptions
+        .filter((option) => classifications.has(option.value))
+        .map((option) => ({ value: option.value, label: option.label })),
+    ),
+    form: offered(
+      forms
+        .sort((a, b) => a.localeCompare(b, 'es'))
+        .map((title) => ({ value: title, label: title })),
+    ),
+    quote: offered(
+      (['yes', 'no'] as const)
+        .filter((value) => quotes.has(value))
+        .map((value) => ({ value, label: value === 'yes' ? 'Sí' : 'No' })),
+    ),
+    photos: offered(
+      (['with', 'without'] as const)
+        .filter((value) => photos.has(value))
+        .map((value) => ({ value, label: value === 'with' ? 'Con fotos' : 'Sin fotos' })),
+    ),
+    period: offered(periods.map((period) => ({ value: period, label: periodLabels[period] }))),
+  };
 }

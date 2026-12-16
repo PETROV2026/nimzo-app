@@ -154,9 +154,11 @@ export const observationFields: FormField[] = [
     id: 'status',
     type: 'choice',
     label: 'Estado',
+    required: true,
     options: [
       { value: 'open', label: 'Abierta' },
       { value: 'closed', label: 'Cerrada' },
+      { value: 'not_applicable', label: 'No aplica' },
     ],
   },
   {

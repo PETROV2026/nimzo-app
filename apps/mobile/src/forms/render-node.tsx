@@ -488,7 +488,7 @@ const observationTones: Record<string, Partial<Record<string, OptionTone>>> = {
     critical_deficiency: 'danger',
     impairment: 'destructive',
   },
-  status: { open: 'neutral', closed: 'primary' },
+  status: { open: 'neutral', closed: 'primary', not_applicable: 'neutral' },
   quote_required: { no: 'neutral' },
 };
 
@@ -690,7 +690,7 @@ function ObservationsNode({ node }: { node: FormObservations }) {
           fields={node.children}
           name={`${name}.${index}`}
           number={index + 1}
-          open={!collapsed.has(index)}
+          open={!collapsed.has(index) || getFieldState(`${name}.${index}`, formState).invalid}
           onToggle={() => toggle(index)}
           onRemove={
             readOnly

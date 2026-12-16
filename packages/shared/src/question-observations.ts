@@ -1,10 +1,11 @@
-import type {
-  FormDefinition,
-  FormField,
-  FormItems,
-  FormList,
-  FormNode,
-  FormObservations,
+import {
+  type FormDefinition,
+  type FormField,
+  type FormItems,
+  type FormList,
+  type FormNode,
+  type FormObservations,
+  questionObservationFields,
 } from './form-definition.ts';
 
 import {
@@ -215,8 +216,12 @@ export function isBlank(entry: FormValues) {
   return !hasAnswer({ ...entry, question: undefined });
 }
 
+const requiredIds = questionObservationFields
+  .filter((field) => field.required)
+  .map((field) => field.id);
+
 export function isIncomplete(entry: FormValues) {
-  return !isBlank(entry) && (isEmptyValue(entry.observation) || isEmptyValue(entry.classification));
+  return !isBlank(entry) && requiredIds.some((id) => isEmptyValue(entry[id]));
 }
 
 function withIdsIn(nodes: FormNode[], scope: FormValues, newId: () => string): FormValues {

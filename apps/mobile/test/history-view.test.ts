@@ -3,12 +3,15 @@ import { describe, test } from 'node:test';
 
 import { observationFields } from '../../../packages/shared/src/form-definition.ts';
 import {
+  activeFilterCount,
+  filterVisits,
   historyCount,
   historyDetails,
   historyGroups,
   historyStamp,
   historySummary,
   historyDate,
+  historyFilterChoices,
   historyTitles,
   maxHistoryVisits,
   optionLabel,
@@ -202,5 +205,182 @@ describe('history view', () => {
         { label: 'Fecha de cierre', value: '3 de febrero de 2026' },
       ],
     );
+  });
+
+  test('"No aplica" is a status with its own group', () => {
+    assert.equal(optionLabel(observationFields, 'status', 'not_applicable'), 'No aplica');
+    const groups = historyGroups([
+      {
+        reportId: 'r',
+        date: '2026-11-20T12:00:00.000Z',
+        formTitle: 'Prueba',
+        observations: [
+          { source: 'report', observation: 'A', photos: [] },
+          { source: 'report', status: 'not_applicable', observation: 'B', photos: [] },
+          { source: 'report', status: 'closed', observation: 'C', photos: [] },
+        ],
+      },
+    ]);
+    assert.deepEqual(
+      groups.map((group) => group.title),
+      ['Cerradas', 'No aplica', 'Sin estado'],
+    );
+  });
+});
+
+describe('history filters', () => {
+  const now = new Date('2026-12-16T12:00:00.000Z');
+  const visits: HistoryVisit[] = [
+    {
+      reportId: 'v1',
+      date: '2026-12-10T12:00:00.000Z',
+      formTitle: 'Bomba diésel · Mensual',
+      observations: [
+        {
+          source: 'report',
+          status: 'open',
+          classification: 'critical_deficiency',
+          quoteRequired: 'yes',
+          observation: 'A',
+          photos: ['a.jpg'],
+        },
+        {
+          source: 'question',
+          status: 'closed',
+          classification: 'noncritical_deficiency',
+          quoteRequired: 'no',
+          observation: 'B',
+          photos: [],
+        },
+      ],
+    },
+    {
+      reportId: 'v2',
+      date: '2026-08-01T12:00:00.000Z',
+      formTitle: 'Reporte de observaciones',
+      observations: [
+        {
+          source: 'report',
+          status: 'not_applicable',
+          classification: 'impairment',
+          observation: 'C',
+          photos: [],
+        },
+        { source: 'legacy', observation: 'D', photos: [] },
+      ],
+    },
+    {
+      reportId: 'v3',
+      date: '2025-10-01T12:00:00.000Z',
+      formTitle: 'Bomba diésel · Mensual',
+      observations: [
+        {
+          source: 'report',
+          status: 'open',
+          classification: 'critical_deficiency',
+          observation: 'E',
+          photos: [],
+        },
+      ],
+    },
+  ];
+
+  function texts(result: HistoryVisit[]) {
+    return result.flatMap((visit) => visit.observations.map((item) => item.observation));
+  }
+
+  test('no filters keep every visit', () => {
+    assert.deepEqual(filterVisits(visits, {}, now), visits);
+  });
+
+  test('the status filter keeps one status, including no status', () => {
+    assert.deepEqual(texts(filterVisits(visits, { status: 'open' }, now)), ['A', 'E']);
+    assert.deepEqual(texts(filterVisits(visits, { status: 'not_applicable' }, now)), ['C']);
+    assert.deepEqual(texts(filterVisits(visits, { status: 'none' }, now)), ['D']);
+  });
+
+  test('the classification filter keeps one classification', () => {
+    assert.deepEqual(texts(filterVisits(visits, { classification: 'critical_deficiency' }, now)), [
+      'A',
+      'E',
+    ]);
+  });
+
+  test('the form filter keeps one form and drops the visits left empty', () => {
+    const result = filterVisits(visits, { form: 'Reporte de observaciones' }, now);
+    assert.deepEqual(texts(result), ['C', 'D']);
+    assert.deepEqual(
+      result.map((visit) => visit.reportId),
+      ['v2'],
+    );
+  });
+
+  test('the quote filter keeps the observations that need a quote or not', () => {
+    assert.deepEqual(texts(filterVisits(visits, { quote: 'yes' }, now)), ['A']);
+    assert.deepEqual(texts(filterVisits(visits, { quote: 'no' }, now)), ['B']);
+  });
+
+  test('the photos filter keeps observations with or without photos', () => {
+    assert.deepEqual(texts(filterVisits(visits, { photos: 'with' }, now)), ['A']);
+    assert.deepEqual(texts(filterVisits(visits, { photos: 'without' }, now)), ['B', 'C', 'D', 'E']);
+  });
+
+  test('the period filter keeps the recent visits', () => {
+    assert.deepEqual(texts(filterVisits(visits, { period: 'month' }, now)), ['A', 'B']);
+    assert.deepEqual(texts(filterVisits(visits, { period: 'quarter' }, now)), ['A', 'B']);
+    assert.deepEqual(texts(filterVisits(visits, { period: 'year' }, now)), ['A', 'B', 'C', 'D']);
+  });
+
+  test('filters add up', () => {
+    assert.deepEqual(texts(filterVisits(visits, { status: 'open', period: 'year' }, now)), ['A']);
+  });
+
+  test('the count says how many filters are on', () => {
+    assert.equal(activeFilterCount({}), 0);
+    assert.equal(activeFilterCount({ status: 'open', period: 'year' }), 2);
+  });
+
+  test('the choices offer only the values the history has', () => {
+    assert.deepEqual(historyFilterChoices(observationFields, visits, now), {
+      status: [
+        { value: 'open', label: 'Abierta' },
+        { value: 'closed', label: 'Cerrada' },
+        { value: 'not_applicable', label: 'No aplica' },
+        { value: 'none', label: 'Sin estado' },
+      ],
+      classification: [
+        { value: 'noncritical_deficiency', label: 'Deficiencia no crítica' },
+        { value: 'critical_deficiency', label: 'Deficiencia crítica' },
+        { value: 'impairment', label: 'Fuera de servicio' },
+      ],
+      form: [
+        { value: 'Bomba diésel · Mensual', label: 'Bomba diésel · Mensual' },
+        { value: 'Reporte de observaciones', label: 'Reporte de observaciones' },
+      ],
+      quote: [
+        { value: 'yes', label: 'Sí' },
+        { value: 'no', label: 'No' },
+      ],
+      photos: [
+        { value: 'with', label: 'Con fotos' },
+        { value: 'without', label: 'Sin fotos' },
+      ],
+      period: [
+        { value: 'month', label: 'Último mes' },
+        { value: 'quarter', label: 'Últimos 3 meses' },
+        { value: 'year', label: 'Último año' },
+      ],
+    });
+  });
+
+  test('a filter that would not change the list is not offered', () => {
+    assert.deepEqual(historyFilterChoices(observationFields, [visit('x', 1)], now), {
+      status: [],
+      classification: [],
+      form: [],
+      quote: [],
+      photos: [],
+      period: [],
+    });
   });
 });

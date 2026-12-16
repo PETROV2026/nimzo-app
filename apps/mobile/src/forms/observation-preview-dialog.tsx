@@ -110,7 +110,13 @@ export function ObservationPreviewDialog({
               {status ? (
                 <View className="flex-row items-center gap-2">
                   <Icon
-                    name={observation.status === 'closed' ? 'checkmark-circle' : 'ellipse-outline'}
+                    name={
+                      observation.status === 'closed'
+                        ? 'checkmark-circle'
+                        : observation.status === 'not_applicable'
+                          ? 'remove-circle-outline'
+                          : 'ellipse-outline'
+                    }
                     size={18}
                     color={
                       observation.status === 'closed' ? colors['primary-strong'] : colors.muted

@@ -65,10 +65,10 @@ test('the closing date only shows for a closed observation', () => {
   });
 });
 
-test('no observation field is required', () => {
-  assert.equal(
-    observationFields.some((field) => field.required),
-    false,
+test('the status is the only required field of a report observation', () => {
+  assert.deepEqual(
+    observationFields.filter((field) => field.required).map((field) => field.id),
+    ['status'],
   );
 });
 
@@ -87,7 +87,7 @@ test('a question observation has the same fields as the observation report', () 
   );
 });
 
-test('question observation fields require text and classification', () => {
+test('question observation fields require text, classification and status', () => {
   assert.deepEqual(
     questionObservationFields.map((f) => [f.id, f.required ?? false]),
     [
@@ -95,7 +95,7 @@ test('question observation fields require text and classification', () => {
       ['component', false],
       ['location', false],
       ['classification', true],
-      ['status', false],
+      ['status', true],
       ['closed_on', false],
       ['quote_required', false],
       ['observation', true],
@@ -103,10 +103,6 @@ test('question observation fields require text and classification', () => {
       ['corrective_action', false],
       ['photos', false],
     ],
-  );
-  assert.equal(
-    observationFields.some((field) => field.required),
-    false,
   );
 });
 
