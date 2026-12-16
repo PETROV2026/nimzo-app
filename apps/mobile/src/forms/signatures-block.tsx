@@ -13,8 +13,12 @@ export type SignaturesErrors = Partial<Record<keyof SignaturesValue, string>>;
 
 export function validateSignatures(value: SignaturesValue): SignaturesErrors {
   return {
-    supervisorName: value.supervisorName.trim() ? undefined : 'Ingresa el nombre del supervisor.',
-    supervisorSignature: value.supervisorSignature ? undefined : 'Falta la firma del supervisor.',
+    supervisorName: value.supervisorName.trim()
+      ? undefined
+      : 'Ingresa el nombre del supervisor/cliente.',
+    supervisorSignature: value.supervisorSignature
+      ? undefined
+      : 'Falta la firma del supervisor/cliente.',
     technicianSignature: value.technicianSignature ? undefined : 'Falta la firma del técnico.',
   };
 }
@@ -34,7 +38,7 @@ type SignaturesBlockProps = {
   onDrawingChange?: (drawing: boolean) => void;
 };
 
-const supervisorNameLabel = 'Nombre del supervisor que revisó el servicio';
+const supervisorNameLabel = 'Nombre del supervisor/cliente que revisó el servicio';
 
 export function SignaturesBlock({
   value,
@@ -50,7 +54,7 @@ export function SignaturesBlock({
     <View className="gap-10">
       <View className="gap-5">
         <TextField
-          label={`${supervisorNameLabel} *`}
+          label="Firma del supervisor/cliente"
           accessibilityLabel={supervisorNameLabel}
           placeholder="Escribe el nombre completo"
           autoCapitalize="words"
@@ -61,7 +65,7 @@ export function SignaturesBlock({
           error={nameError}
         />
         <SignaturePad
-          label="Firma del supervisor"
+          label="Firma del supervisor/cliente"
           value={value.supervisorSignature}
           onChange={update && ((supervisorSignature) => update({ supervisorSignature }))}
           error={errors?.supervisorSignature}

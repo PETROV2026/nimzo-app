@@ -118,7 +118,7 @@ export function ReportShow() {
                   {
                     path: report.supervisor_signature_path,
                     name: report.supervisor_name,
-                    role: 'Supervisor',
+                    role: 'Supervisor/Cliente',
                   },
                   {
                     path: report.technician_signature_path,
