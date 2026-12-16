@@ -4,6 +4,7 @@ import { describe, test } from 'node:test';
 import { observationFields } from '../../../packages/shared/src/form-definition.ts';
 import {
   activeFilterCount,
+  filterTags,
   filterVisits,
   historyCount,
   historyDetails,
@@ -306,12 +307,13 @@ describe('history filters', () => {
     ]);
   });
 
-  test('the form filter keeps one form and drops the visits left empty', () => {
-    const result = filterVisits(visits, { form: 'Reporte de observaciones' }, now);
-    assert.deepEqual(texts(result), ['C', 'D']);
+  test('the year filter keeps the visits of that year and drops the others', () => {
+    assert.deepEqual(texts(filterVisits(visits, { date: '2026' }, now)), ['A', 'B', 'C', 'D']);
+    const result = filterVisits(visits, { date: '2025' }, now);
+    assert.deepEqual(texts(result), ['E']);
     assert.deepEqual(
       result.map((visit) => visit.reportId),
-      ['v2'],
+      ['v3'],
     );
   });
 
@@ -325,19 +327,18 @@ describe('history filters', () => {
     assert.deepEqual(texts(filterVisits(visits, { photos: 'without' }, now)), ['B', 'C', 'D', 'E']);
   });
 
-  test('the period filter keeps the recent visits', () => {
-    assert.deepEqual(texts(filterVisits(visits, { period: 'month' }, now)), ['A', 'B']);
-    assert.deepEqual(texts(filterVisits(visits, { period: 'quarter' }, now)), ['A', 'B']);
-    assert.deepEqual(texts(filterVisits(visits, { period: 'year' }, now)), ['A', 'B', 'C', 'D']);
+  test('the recent dates keep the visits of the last month or three months', () => {
+    assert.deepEqual(texts(filterVisits(visits, { date: 'month' }, now)), ['A', 'B']);
+    assert.deepEqual(texts(filterVisits(visits, { date: 'quarter' }, now)), ['A', 'B']);
   });
 
   test('filters add up', () => {
-    assert.deepEqual(texts(filterVisits(visits, { status: 'open', period: 'year' }, now)), ['A']);
+    assert.deepEqual(texts(filterVisits(visits, { status: 'open', date: '2026' }, now)), ['A']);
   });
 
   test('the count says how many filters are on', () => {
     assert.equal(activeFilterCount({}), 0);
-    assert.equal(activeFilterCount({ status: 'open', period: 'year' }), 2);
+    assert.equal(activeFilterCount({ status: 'open', date: '2026' }), 2);
   });
 
   test('the choices offer only the values the history has', () => {
@@ -353,9 +354,11 @@ describe('history filters', () => {
         { value: 'critical_deficiency', label: 'Deficiencia crítica' },
         { value: 'impairment', label: 'Fuera de servicio' },
       ],
-      form: [
-        { value: 'Bomba diésel · Mensual', label: 'Bomba diésel · Mensual' },
-        { value: 'Reporte de observaciones', label: 'Reporte de observaciones' },
+      date: [
+        { value: 'month', label: 'Último mes' },
+        { value: 'quarter', label: 'Últimos 3 meses' },
+        { value: '2026', label: '2026' },
+        { value: '2025', label: '2025' },
       ],
       quote: [
         { value: 'yes', label: 'Sí' },
@@ -365,22 +368,54 @@ describe('history filters', () => {
         { value: 'with', label: 'Con fotos' },
         { value: 'without', label: 'Sin fotos' },
       ],
-      period: [
-        { value: 'month', label: 'Último mes' },
-        { value: 'quarter', label: 'Últimos 3 meses' },
-        { value: 'year', label: 'Último año' },
-      ],
     });
+  });
+
+  test('years are offered only when the history has more than one', () => {
+    const recent: HistoryVisit[] = [
+      { ...visits[0], date: '2026-12-10T12:00:00.000Z' },
+      { ...visits[1], date: '2026-03-01T12:00:00.000Z' },
+    ];
+    assert.deepEqual(historyFilterChoices(observationFields, recent, now).date, [
+      { value: 'month', label: 'Último mes' },
+      { value: 'quarter', label: 'Últimos 3 meses' },
+    ]);
   });
 
   test('a filter that would not change the list is not offered', () => {
     assert.deepEqual(historyFilterChoices(observationFields, [visit('x', 1)], now), {
       status: [],
       classification: [],
-      form: [],
+      date: [],
       quote: [],
       photos: [],
-      period: [],
     });
+  });
+
+  test('the tags name each active filter in the order of the dialog', () => {
+    const choices = historyFilterChoices(observationFields, visits, now);
+    assert.deepEqual(
+      filterTags(
+        {
+          photos: 'with',
+          quote: 'yes',
+          status: 'open',
+          date: '2025',
+          classification: 'impairment',
+        },
+        choices,
+      ),
+      [
+        { key: 'status', label: 'Abierta' },
+        { key: 'classification', label: 'Fuera de servicio' },
+        { key: 'date', label: '2025' },
+        { key: 'quote', label: 'Requiere cotización' },
+        { key: 'photos', label: 'Con fotos' },
+      ],
+    );
+    assert.deepEqual(filterTags({ quote: 'no' }, choices), [
+      { key: 'quote', label: 'No requiere cotización' },
+    ]);
+    assert.deepEqual(filterTags({}, choices), []);
   });
 });
