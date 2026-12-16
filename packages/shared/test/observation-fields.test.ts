@@ -87,7 +87,7 @@ test('a question observation has the same fields as the observation report', () 
   );
 });
 
-test('question observation fields require text and classification', () => {
+test('question observation fields require text, classification and status', () => {
   assert.deepEqual(
     questionObservationFields.map((f) => [f.id, f.required ?? false]),
     [
@@ -95,7 +95,7 @@ test('question observation fields require text and classification', () => {
       ['component', false],
       ['location', false],
       ['classification', true],
-      ['status', false],
+      ['status', true],
       ['closed_on', false],
       ['quote_required', false],
       ['observation', true],

@@ -79,6 +79,7 @@ function observation(question: string, extra: object = {}) {
     question,
     observation: 'Fuga en la válvula',
     classification: 'critical_deficiency',
+    status: 'open',
     photos: [],
     ...extra,
   };
@@ -321,6 +322,15 @@ describe('missingRequired lists incomplete question observations', () => {
     assert.deepEqual(missingRequired(form, values), [
       `${questionObservationsKey}.0.classification`,
     ]);
+  });
+
+  test('an entry with text and no status', () => {
+    const values = {
+      valve: x,
+      pressure: ok,
+      [questionObservationsKey]: [observation('valve', { status: undefined })],
+    };
+    assert.deepEqual(missingRequired(form, values), [`${questionObservationsKey}.0.status`]);
   });
 
   test('a blank entry is not reported', () => {
