@@ -20,6 +20,7 @@ Digitaliza los formatos de servicio en campo, trabaja sin conexión y genera rep
 ## Tabla de contenidos
 
 - [Descripción general](#descripción-general)
+- [Requisitos del dispositivo](#requisitos-del-dispositivo)
 - [Características principales](#características-principales)
 - [Arquitectura](#arquitectura)
 - [Ciclo de vida de un reporte](#ciclo-de-vida-de-un-reporte)
@@ -55,6 +56,27 @@ El personal técnico llena los **formatos de servicio** directamente en una tabl
 |---|---|---|
 | **Técnico** | App móvil | Llena, firma y envía formatos de servicio en campo. |
 | **Administrador** | Panel web | Gestiona usuarios, clientes, sucursales, sistemas y paquetes de servicio. |
+
+---
+
+## Requisitos del dispositivo
+
+La app móvil funciona en tabletas Android. Se compila con Android 7.0 (API 24) como versión mínima y Android 16 (API 36) como versión objetivo, y se instala desde Google Play.
+
+| Requisito | Mínimo | Recomendado |
+|---|---|---|
+| Tipo de equipo | Tableta Android | Tableta de 10 pulgadas o más |
+| Versión de Android | Android 7.0 | Android 12 o superior, con actualizaciones de seguridad |
+| Memoria RAM | 3 GB | 4 a 6 GB |
+| Almacenamiento | 32 GB, con 2 GB libres | 64 GB o más, con 5 GB libres |
+| Cámara | Trasera | Trasera de 8 MP o más, con enfoque automático |
+| Ubicación | GPS | GPS integrado |
+| Conexión | Wi-Fi | Wi-Fi y datos móviles (LTE con SIM) |
+| Batería | — | 7,000 mAh o más |
+
+- El PDF del reporte se genera en el dispositivo con Android System WebView, que debe estar actualizado. Con poca memoria, los reportes con muchas fotos tardan más.
+- La app pide permiso de cámara, ubicación (se guarda con cada foto) y notificaciones (recordatorios de notas). No usa el micrófono.
+- Los valores recomendados de memoria y almacenamiento son una estimación y aún no se han medido en dispositivos reales.
 
 ---
 
