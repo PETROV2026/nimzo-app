@@ -160,12 +160,11 @@ function QuestionObservationsDialog({ definition, node, name, onClose }: DialogP
           <ObservationBody fields={node.children} name={`${node.id}.${single.index}.`} />
         ) : (
           <View className="gap-4">
-            {entries.map((entry, position) => (
+            {entries.map((entry) => (
               <ObservationCard
                 key={entry.id}
                 fields={node.children}
                 name={`${node.id}.${entry.index}`}
-                number={position + 1}
                 open={!collapsed.has(entry.id)}
                 onToggle={() => toggle(entry.id)}
                 onRemove={readOnly ? undefined : () => remove(entry.index)}
