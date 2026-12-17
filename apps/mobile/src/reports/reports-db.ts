@@ -41,6 +41,8 @@ export type LocalReport = {
   sendError: string | null;
   emailStatus: ReportEmailStatus | null;
   emailAttempts: number;
+  signaturesLocked: boolean;
+  editedAfterSigning: boolean;
 };
 
 type ReportRow = {
@@ -65,6 +67,8 @@ type ReportRow = {
   send_error: string | null;
   email_status: ReportEmailStatus | null;
   email_attempts: number;
+  signatures_locked: number;
+  edited_after_signing: number;
 };
 
 type NewReport = {
@@ -101,13 +105,15 @@ function fromRow(row: ReportRow): LocalReport {
     sendError: row.send_error,
     emailStatus: row.email_status,
     emailAttempts: row.email_attempts,
+    signaturesLocked: row.signatures_locked === 1,
+    editedAfterSigning: row.edited_after_signing === 1,
   };
 }
 
 const listColumns = `id, technician_id, client_id, branch_id, system_id, service_package_id,
   form_code, form_version, status, '{}' as answers, snapshot, supervisor_name,
   supervisor_signature_uri, technician_signature_uri, started_at, updated_at, signed_at, folio,
-  send_error, email_status, email_attempts`;
+  send_error, email_status, email_attempts, signatures_locked, edited_after_signing`;
 
 function statusStore(status: ReportStatus) {
   const columns = status === 'draft' ? '*' : listColumns;
@@ -268,13 +274,15 @@ export function saveSignatures(id: string, signatures: SignaturesValue) {
   const signedAt = signed ? (sameSignatures && before.signedAt ? before.signedAt : time) : null;
   const result = db.runSync(
     `update reports set supervisor_name = ?, supervisor_signature_uri = ?,
-       technician_signature_uri = ?, signed_at = ?, updated_at = ?
-     where id = ? and status = 'draft'`,
+       technician_signature_uri = ?, signed_at = ?, updated_at = ?,
+       edited_after_signing = case when supervisor_signature_uri is ? then edited_after_signing else 0 end
+     where id = ? and status = 'draft' and signatures_locked = 0`,
     signatures.supervisorName.trim() || null,
     signatures.supervisorSignature,
     signatures.technicianSignature,
     signedAt,
     time,
+    signatures.supervisorSignature,
     id,
   );
   if (result.changes === 0) return false;
@@ -283,9 +291,32 @@ export function saveSignatures(id: string, signatures: SignaturesValue) {
   return true;
 }
 
+export function saveSupervisorName(id: string, name: string) {
+  const result = db.runSync(
+    "update reports set supervisor_name = ?, updated_at = ? where id = ? and status = 'draft'",
+    name.trim() || null,
+    now(),
+    id,
+  );
+  if (result.changes === 0) return false;
+  notifyReports('draft');
+  return true;
+}
+
+export function markEditedAfterSigning(id: string) {
+  const result = db.runSync(
+    "update reports set edited_after_signing = 1, updated_at = ? where id = ? and status = 'draft'",
+    now(),
+    id,
+  );
+  if (result.changes === 0) return false;
+  notifyReports('draft');
+  return true;
+}
+
 export function markPending(id: string) {
   const result = db.runSync(
-    "update reports set status = 'pending', updated_at = ? where id = ? and status = 'draft' and signed_at is not null",
+    "update reports set status = 'pending', signatures_locked = 1, updated_at = ? where id = ? and status = 'draft' and signed_at is not null",
     now(),
     id,
   );
@@ -295,18 +326,15 @@ export function markPending(id: string) {
 }
 
 export function reopen(id: string) {
-  const before = readReport(id);
   const newId = randomUUID();
   const result = db.runSync(
-    `update reports set id = ?, status = 'draft', supervisor_signature_uri = null,
-       technician_signature_uri = null, signed_at = null, send_error = null, updated_at = ?
+    `update reports set id = ?, status = 'draft', send_error = null, updated_at = ?
      where id = ? and status = 'pending'`,
     newId,
     now(),
     id,
   );
   if (result.changes === 0) return null;
-  if (before) for (const uri of unusedSignatureFiles(before.signatures, null)) deletePhoto(uri);
   notifyReports();
   return newId;
 }

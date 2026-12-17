@@ -42,6 +42,19 @@ test('a complete draft without signatures asks for them', () => {
   );
 });
 
+test('a draft that only lacks the supervisor signature waits for it', () => {
+  assert.deepEqual(
+    reportCardStatus({
+      status: 'draft',
+      hasTarget: true,
+      missing: 0,
+      signed: false,
+      awaitingSupervisor: true,
+    }),
+    { tone: 'waiting', label: 'Falta firma del supervisor/cliente' },
+  );
+});
+
 test('a complete and signed draft is ready to finish', () => {
   assert.deepEqual(reportCardStatus({ status: 'draft', hasTarget: true, missing: 0, signed }), {
     tone: 'ready',

@@ -13,8 +13,12 @@ export type SignaturesErrors = Partial<Record<keyof SignaturesValue, string>>;
 
 export function validateSignatures(value: SignaturesValue): SignaturesErrors {
   return {
-    supervisorName: value.supervisorName.trim() ? undefined : 'Ingresa el nombre del supervisor.',
-    supervisorSignature: value.supervisorSignature ? undefined : 'Falta la firma del supervisor.',
+    supervisorName: value.supervisorName.trim()
+      ? undefined
+      : 'Ingresa el nombre del supervisor/cliente.',
+    supervisorSignature: value.supervisorSignature
+      ? undefined
+      : 'Falta la firma del supervisor/cliente.',
     technicianSignature: value.technicianSignature ? undefined : 'Falta la firma del técnico.',
   };
 }
@@ -32,19 +36,22 @@ type SignaturesBlockProps = {
   onChange?: (value: SignaturesValue) => void;
   errors?: SignaturesErrors;
   onDrawingChange?: (drawing: boolean) => void;
+  signaturesLocked?: boolean;
 };
 
-const supervisorNameLabel = 'Nombre del supervisor que revisó el servicio';
+const supervisorNameLabel = 'Nombre del supervisor/cliente que revisó el servicio';
 
 export function SignaturesBlock({
   value,
   onChange,
   errors,
   onDrawingChange,
+  signaturesLocked = false,
 }: SignaturesBlockProps) {
   const nameError = value.supervisorName.trim() ? undefined : errors?.supervisorName;
   const update =
     onChange && ((patch: Partial<SignaturesValue>) => onChange({ ...value, ...patch }));
+  const sign = signaturesLocked ? undefined : update;
 
   return (
     <View className="gap-10">
@@ -61,9 +68,9 @@ export function SignaturesBlock({
           error={nameError}
         />
         <SignaturePad
-          label="Firma del supervisor"
+          label="Firma del supervisor/cliente"
           value={value.supervisorSignature}
-          onChange={update && ((supervisorSignature) => update({ supervisorSignature }))}
+          onChange={sign && ((supervisorSignature) => sign({ supervisorSignature }))}
           error={errors?.supervisorSignature}
           onDrawingChange={onDrawingChange}
         />
@@ -71,7 +78,7 @@ export function SignaturesBlock({
       <SignaturePad
         label="Firma del técnico"
         value={value.technicianSignature}
-        onChange={update && ((technicianSignature) => update({ technicianSignature }))}
+        onChange={sign && ((technicianSignature) => sign({ technicianSignature }))}
         error={errors?.technicianSignature}
         onDrawingChange={onDrawingChange}
       />

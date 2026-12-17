@@ -24,7 +24,12 @@ import {
   type ReportCardTone,
   reportRows,
 } from '@/reports/report-card-status';
-import { canDeleteReport, isFullySigned, type ReportSnapshot } from '@/reports/report-rules';
+import {
+  awaitsSupervisor,
+  canDeleteReport,
+  isFullySigned,
+  type ReportSnapshot,
+} from '@/reports/report-rules';
 import { deleteDraft, type LocalReport, useReports } from '@/reports/reports-db';
 import { type LocalServiceForm, useServiceForms } from '@/service-forms/service-forms-db';
 import { reportError } from '@/lib/monitoring';
@@ -43,7 +48,7 @@ const emptyStates: Record<ReportStatus, { icon: IconName; title: string; descrip
     icon: 'hourglass-outline',
     title: 'No tienes reportes pendientes',
     description:
-      'Si un reporte terminado no se puede enviar por falta de conexión, este se queda aquí para que lo envíes después.',
+      'Aquí aparecen los reportes que esperan la firma del supervisor/cliente o que no se pudieron enviar por falta de conexión.',
   },
   sent: {
     icon: 'time-outline',
@@ -63,14 +68,21 @@ function placeOf(snapshot: ReportSnapshot | null) {
     .join(', ');
 }
 
+function missingFields(report: LocalReport) {
+  if (report.status !== 'draft') return 0;
+  const definition = formDefinitionFor(report.formCode);
+  return definition ? missingRequired(definition, report.answers).length : null;
+}
+
 function useCardStatus(report: LocalReport) {
   return useMemo(() => {
-    const definition = report.status === 'draft' ? formDefinitionFor(report.formCode) : null;
+    const missing = missingFields(report);
     return reportCardStatus({
       status: report.status,
       hasTarget: report.snapshot !== null,
-      missing: definition ? missingRequired(definition, report.answers).length : 0,
+      missing: missing ?? 0,
       signed: isFullySigned(report.signatures),
+      awaitingSupervisor: awaitsSupervisor(report, missing),
       rejected: report.sendError !== null,
     });
   }, [report]);
@@ -253,16 +265,30 @@ type ReportListProps = {
   header?: ReactElement;
 };
 
+export function useStatusReports(technicianId: string, status: ReportStatus | undefined) {
+  const drafts = useReports(technicianId, 'draft');
+  const reports = useReports(technicianId, status ?? 'draft');
+  return useMemo(() => {
+    if (!status) return [];
+    if (status === 'sent') return reports;
+    const waiting = drafts.filter((report) => awaitsSupervisor(report, missingFields(report)));
+    if (status === 'draft') {
+      const waitingIds = new Set(waiting.map((report) => report.id));
+      return reports.filter((report) => !waitingIds.has(report.id));
+    }
+    return [...waiting, ...reports].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  }, [drafts, reports, status]);
+}
+
 export function StatusReportList({
-  technicianId,
+  reports,
   status,
   search,
 }: {
-  technicianId: string;
+  reports: LocalReport[];
   status: ReportStatus;
   search: string;
 }) {
-  const reports = useReports(technicianId, status);
   return (
     <ReportList reports={reports} empty={<EmptyState {...emptyStates[status]} />} search={search} />
   );

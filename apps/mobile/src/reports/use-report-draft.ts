@@ -8,8 +8,10 @@ import {
   changeTarget,
   createReport,
   type LocalReport,
+  markEditedAfterSigning,
   saveAnswers,
   saveSignatures,
+  saveSupervisorName,
 } from '@/reports/reports-db';
 
 const saveDelayMs = 600;
@@ -44,7 +46,11 @@ export function useReportDraft({
   const systems = useSystems(technicianId);
   const [reportId, setReportId] = useState(initial?.id ?? null);
   const [signatures, setSignatures] = useState<SignaturesValue | null>(initial?.signatures ?? null);
-  const [signaturesRemoved, setSignaturesRemoved] = useState(false);
+  const [editedAfterSigning, setEditedAfterSigning] = useState(
+    initial?.editedAfterSigning ?? false,
+  );
+  const editedRef = useRef(editedAfterSigning);
+  const signaturesLocked = initial?.signaturesLocked ?? false;
   const signaturesRef = useRef(signatures);
   const currentValues = useRef<FormValues>(initial?.answers ?? {});
   const signedAnswers = useRef<FormValues>(initial?.answers ?? {});
@@ -76,15 +82,16 @@ export function useReportDraft({
     if (reportRef.current) saveSignatures(reportRef.current, next);
   }, []);
 
-  const removeSignatures = useCallback(() => {
-    if (!signaturesRef.current || !isSealed(signaturesRef.current)) return;
-    storeSignatures({
-      ...signaturesRef.current,
-      supervisorSignature: null,
-      technicianSignature: null,
-    });
-    setSignaturesRemoved(true);
-  }, [storeSignatures]);
+  const setEdited = useCallback((edited: boolean) => {
+    editedRef.current = edited;
+    setEditedAfterSigning(edited);
+  }, []);
+
+  const markEdited = useCallback(() => {
+    if (editedRef.current) return;
+    setEdited(true);
+    if (reportRef.current) markEditedAfterSigning(reportRef.current);
+  }, [setEdited]);
 
   useEffect(() => {
     if (!definition || editingTarget || !target || !technicianId) return;
@@ -93,7 +100,7 @@ export function useReportDraft({
     if (!resolved) return;
     if (reportRef.current) {
       changeTarget(reportRef.current, resolved);
-      removeSignatures();
+      if (signaturesRef.current && isSealed(signaturesRef.current)) markEdited();
     } else {
       const id = createReport({
         technicianId,
@@ -101,10 +108,9 @@ export function useReportDraft({
         ...resolved,
         packageId: null,
       });
-      const fresh = createSignatures(profileSignaturePath);
       reportRef.current = id;
       setReportId(id);
-      storeSignatures(fresh);
+      storeSignatures(createSignatures(profileSignaturePath));
       if (latest.current) flush();
     }
     savedTarget.current = target;
@@ -114,8 +120,8 @@ export function useReportDraft({
     definition,
     editingTarget,
     flush,
+    markEdited,
     profileSignaturePath,
-    removeSignatures,
     storeSignatures,
     systems,
     target,
@@ -137,37 +143,46 @@ export function useReportDraft({
       latest.current = values;
       currentValues.current = values;
       const signed = signaturesRef.current !== null && isSealed(signaturesRef.current);
-      if (signed && !sameAnswers(signedAnswers.current, values)) removeSignatures();
+      if (signed && !sameAnswers(signedAnswers.current, values)) markEdited();
       if (!reportRef.current) return;
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(flush, saveDelayMs);
     },
-    [flush, removeSignatures],
+    [flush, markEdited],
   );
 
   const changeSignatures = useCallback(
     (next: SignaturesValue) => {
-      const newlySealed =
-        isSealed(next) && !(signaturesRef.current && isSealed(signaturesRef.current));
-      if (newlySealed) {
-        Keyboard.dismiss();
-        signedAnswers.current = copyOf(currentValues.current);
-        flush();
-        setSignaturesRemoved(false);
+      const previous = signaturesRef.current;
+      if (signaturesLocked) {
+        if (!previous || !reportRef.current) return;
+        const renamed = { ...previous, supervisorName: next.supervisorName };
+        signaturesRef.current = renamed;
+        setSignatures(renamed);
+        saveSupervisorName(reportRef.current, renamed.supervisorName);
+        return;
+      }
+      if (next.supervisorSignature !== previous?.supervisorSignature) {
+        if (isSealed(next)) {
+          Keyboard.dismiss();
+          signedAnswers.current = copyOf(currentValues.current);
+          flush();
+        }
+        setEdited(false);
       }
       storeSignatures(next);
     },
-    [flush, storeSignatures],
+    [flush, setEdited, signaturesLocked, storeSignatures],
   );
 
   return {
     reportId,
     signatures,
     sealed: Boolean(signatures && isSealed(signatures)),
-    signaturesRemoved,
+    signaturesLocked,
+    editedAfterSigning,
     saveValues,
     changeSignatures,
-    removeSignatures,
     flush,
   };
 }

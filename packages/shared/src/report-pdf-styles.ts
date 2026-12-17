@@ -93,6 +93,7 @@ tr.strong td { font-weight: 700; }
 .fact { break-inside: avoid; }
 tbody th { text-align: left; font-weight: 600; }
 .minimum { color: #B64524; font-weight: 600; }
+.edited { margin: 0 0 12px; padding: 8px 10px; border-left: 3px solid #c2452d; background: #fbe9e4; font-size: 9pt; font-weight: 600; }
 .verdict { margin: 8px 0 0; padding: 8px 10px; border-radius: 4px; font-weight: 600; }
 .verdict.acceptable { background: #eaf3ea; }
 .verdict.not_acceptable { background: #fbece7; }

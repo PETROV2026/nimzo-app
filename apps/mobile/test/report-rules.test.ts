@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
+  awaitsSupervisor,
   buildSnapshot,
   canChangeStatus,
   canDeleteReport,
@@ -182,6 +183,36 @@ test('a report is sealed once the supervisor signs, not with the technician sign
   };
   assert.equal(isSealed(unsigned), false);
   assert.equal(isSealed({ ...unsigned, supervisorSignature: 'file:///supervisor.png' }), true);
+});
+
+test('a report waits for the supervisor only when everything else is done', () => {
+  const report = {
+    status: 'draft' as const,
+    snapshot: buildSnapshot(client, branch, null),
+    signatures: {
+      supervisorName: '',
+      supervisorSignature: null,
+      technicianSignature: 'file:///tecnico.png',
+    },
+  };
+  assert.equal(awaitsSupervisor(report, 0), true);
+  assert.equal(awaitsSupervisor(report, 2), false);
+  assert.equal(awaitsSupervisor(report, null), false);
+  assert.equal(awaitsSupervisor({ ...report, status: 'pending' }, 0), false);
+  assert.equal(
+    awaitsSupervisor(
+      { ...report, signatures: { ...report.signatures, technicianSignature: null } },
+      0,
+    ),
+    false,
+  );
+  assert.equal(
+    awaitsSupervisor(
+      { ...report, signatures: { ...report.signatures, supervisorSignature: 'file:///s.png' } },
+      0,
+    ),
+    false,
+  );
 });
 
 test('photo files are found in fields, rows and equipment', () => {

@@ -79,6 +79,20 @@ export function isSealed(signatures: SignaturesValue) {
   return signatures.supervisorSignature !== null;
 }
 
+export function awaitsSupervisor(
+  report: Pick<LocalReport, 'status' | 'snapshot' | 'signatures'>,
+  missing: number | null,
+) {
+  const { supervisorSignature, technicianSignature } = report.signatures;
+  return (
+    report.status === 'draft' &&
+    report.snapshot !== null &&
+    missing === 0 &&
+    technicianSignature !== null &&
+    supervisorSignature === null
+  );
+}
+
 export function canFinish(report: { status: ReportStatus; signedAt: string | null }) {
   return report.status === 'draft' && report.signedAt !== null;
 }

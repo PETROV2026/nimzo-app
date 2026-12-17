@@ -86,6 +86,8 @@ const sendMessages: Record<Exclude<SendResult['status'], 'sent'>, [string, strin
   retry: ['No se pudo enviar', 'El reporte se queda en Pendientes. Vuelve a intentarlo.'],
 };
 
+const editedMessage = 'Este reporte se modificó después de que firmó el supervisor/cliente.';
+
 function useReportSender() {
   const online = useOnline();
   const navigation = useNavigation();
@@ -156,6 +158,7 @@ function FinishedReport({ report, onReopen }: { report: LocalReport; onReopen: (
             />
           ) : (
             <View className="gap-4">
+              {report.editedAfterSigning ? <Notice message={editedMessage} /> : null}
               <LockedNotice
                 message={
                   report.sendError
@@ -194,9 +197,8 @@ function FinishedReport({ report, onReopen }: { report: LocalReport; onReopen: (
       {confirming ? (
         <ConfirmDialog
           title="¿Reabrir el reporte?"
-          message="Se borrarán las dos firmas y tendrán que firmar otra vez."
+          message="Podrás cambiar las respuestas y el nombre del supervisor/cliente. Las firmas se conservan y ya no se pueden cambiar."
           confirmLabel="Reabrir"
-          tone="destructive"
           onClose={() => setConfirming(false)}
           onConfirm={() => {
             setConfirming(false);
@@ -251,7 +253,6 @@ function ReportForm({ params, initial }: { params: ServiceParams; initial: Local
   const [leaving, setLeaving] = useState<(() => void) | null>(null);
   const [signatureErrors, setSignatureErrors] = useState(false);
   const [drawing, setDrawing] = useState(false);
-  const [unlocking, setUnlocking] = useState(false);
   const sender = useReportSender();
   const targetComplete = useServiceTargetComplete(technicianId, target);
   const complete = targetComplete && !editing;
@@ -321,16 +322,7 @@ function ReportForm({ params, initial }: { params: ServiceParams; initial: Local
           onValuesChange={track}
           onFinish={finish}
           scrollEnabled={!drawing}
-          readOnly={draft.sealed}
-          header={
-            draft.sealed ? (
-              <LockedNotice
-                message="El supervisor ya firmó. El reporte solo se puede ver."
-                actionLabel="Cambiar reporte"
-                onAction={() => setUnlocking(true)}
-              />
-            ) : undefined
-          }
+          header={draft.editedAfterSigning ? <Notice message={editedMessage} /> : undefined}
           lead={{
             title: 'Cliente y sucursal',
             icon: 'business-outline',
@@ -372,17 +364,13 @@ function ReportForm({ params, initial }: { params: ServiceParams; initial: Local
             complete: Boolean(signatures && isFullySigned(signatures)),
             onMissing: () => setSignatureErrors(true),
             children: signatures ? (
-              <>
-                {draft.signaturesRemoved ? (
-                  <Notice message="Las firmas se borraron porque el reporte cambió. Tienen que firmar otra vez." />
-                ) : null}
-                <SignaturesBlock
-                  value={signatures}
-                  onChange={draft.changeSignatures}
-                  errors={signatureErrors ? validateSignatures(signatures) : undefined}
-                  onDrawingChange={setDrawing}
-                />
-              </>
+              <SignaturesBlock
+                value={signatures}
+                onChange={draft.changeSignatures}
+                signaturesLocked={draft.signaturesLocked}
+                errors={signatureErrors ? validateSignatures(signatures) : undefined}
+                onDrawingChange={setDrawing}
+              />
             ) : (
               <Text className="font-sans text-base text-muted">
                 Elige primero el cliente y la sucursal. Después podrán firmar aquí.
@@ -398,19 +386,6 @@ function ReportForm({ params, initial }: { params: ServiceParams; initial: Local
         />
       )}
       {sender.overlay}
-      {unlocking ? (
-        <ConfirmDialog
-          title="¿Cambiar el reporte firmado?"
-          message="El supervisor ya firmó. Para cambiar el reporte se borrarán las dos firmas y tendrán que firmar otra vez."
-          confirmLabel="Borrar firmas"
-          tone="destructive"
-          onClose={() => setUnlocking(false)}
-          onConfirm={() => {
-            setUnlocking(false);
-            draft.removeSignatures();
-          }}
-        />
-      ) : null}
       {leaving ? (
         <ConfirmDialog
           title="¿Salir del formato?"
