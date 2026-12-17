@@ -50,12 +50,21 @@ export type EmailBackend = {
   sendEmail(email: OutgoingEmail): Promise<SendResult>;
 };
 
-export type EmailSettings = { fromAddress: string | null; copyAddress: string | null };
+export type EmailSettings = {
+  fromAddress: string | null;
+  copyAddress: string | null;
+  enabled?: boolean;
+};
+
+export function reportEmailEnabled(value: string | undefined) {
+  return !['false', '0', 'off', 'no'].includes((value ?? '').trim().toLowerCase());
+}
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const NO_PDF = 'The report PDF was not found in the report folder.';
 const NO_RECIPIENTS = 'There is no address to send the report to.';
+const PAUSED = 'Report emails are paused (REPORT_EMAIL_ENABLED=false); nothing was sent.';
 
 function json(status: number, body: unknown, headers: Record<string, string>) {
   return new Response(JSON.stringify(body), {
@@ -155,6 +164,10 @@ export function createHandler(backend: EmailBackend, settings: EmailSettings, op
       const pdf = await backend.renderPdf(report);
       if (!pdf) {
         return await failed(503, NO_PDF, 'El PDF del reporte todavía no está en la nube.');
+      }
+      if (settings.enabled === false) {
+        await finish(null, PAUSED);
+        return reply(503, { status: 'paused', error: 'El envío de correos está en pausa.' });
       }
       const content = reportEmailContent(report);
       const result = await backend.sendEmail({

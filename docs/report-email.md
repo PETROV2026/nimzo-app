@@ -33,6 +33,28 @@ Si el correo no sale (por ejemplo, no se pudo armar o subir el PDF, o Resend fal
 
 Sin `REPORT_EMAIL_FROM` la función responde que el envío no está configurado y no registra nada. Sin `RESEND_API_KEY`, el intento queda como fallido con ese error.
 
+## Pausar los correos durante las pruebas
+
+Para probar el envío de reportes sin gastar los correos del plan gratuito, pausa el envío con un secreto de Supabase (no es un `.env`: la función corre en la nube y lee sus secretos de ahí):
+
+```bash
+pnpm supabase secrets set REPORT_EMAIL_ENABLED=false
+```
+
+El cambio aplica en la siguiente llamada, sin volver a desplegar la función. Mientras está en pausa:
+
+- La función hace todo lo demás: revisa permisos, calcula los destinatarios y confirma que el PDF esté en la nube. Solo no llama a Resend, así que no gasta correos.
+- Cada intento queda registrado como fallido con el error `Report emails are paused (REPORT_EMAIL_ENABLED=false); nothing was sent.`, con los destinatarios a los que habría ido.
+- La función responde 503 con "El envío de correos está en pausa.". La tableta muestra **Correo pendiente** y luego **Correo no enviado** tras sus 5 intentos; el panel muestra ese mensaje si se intenta enviar desde ahí.
+
+Para volver a enviar correos:
+
+```bash
+pnpm supabase secrets unset REPORT_EMAIL_ENABLED
+```
+
+Sin el secreto, o con cualquier valor distinto de `false`, `0`, `off` o `no`, los correos se envían. Como hay un solo proyecto de Supabase, la pausa aplica a todos, también a cualquier cuenta real: quítala antes del lanzamiento. Los reportes que se enviaron durante la pausa no se mandan solos después. Una tableta todavía puede reintentar alguno si no ha agotado sus 5 intentos (uno cada 5 minutos). Desde el panel se puede mandar con **Enviar correo**.
+
 ## Revisar los envíos
 
 En el panel, **Herramientas → Consultas SQL → Correos de reportes sin entregar** lista los reportes cuyo correo falló o nunca se intentó. El detalle de cada reporte muestra su caja **Correo**.
