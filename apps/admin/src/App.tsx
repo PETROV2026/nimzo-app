@@ -100,6 +100,9 @@ const ToolsDiagnostics = lazy(() =>
 );
 const ToolsQueries = lazy(() => loadTools().then((module) => ({ default: module.ToolsQueries })));
 const ToolsLinks = lazy(() => loadTools().then((module) => ({ default: module.ToolsLinks })));
+const ToolsAppRelease = lazy(() =>
+  loadTools().then((module) => ({ default: module.ToolsAppRelease })),
+);
 
 function ProtectedLayout() {
   useEffect(() => {
@@ -245,6 +248,7 @@ const resources = [
         { label: 'Diagnóstico', to: '/tools' },
         { label: 'Consultas SQL', to: '/tools/queries' },
         { label: 'Accesos rápidos', to: '/tools/links' },
+        { label: 'App Android', to: '/tools/app' },
       ],
     },
   },
@@ -273,6 +277,7 @@ const toolTitles: Record<string, string> = {
   '/tools': 'Diagnóstico',
   '/tools/queries': 'Consultas SQL',
   '/tools/links': 'Accesos rápidos',
+  '/tools/app': 'App Android',
 };
 
 export default function App() {
@@ -416,6 +421,7 @@ export default function App() {
                   <Route index element={<ToolsDiagnostics />} />
                   <Route path="queries" element={<ToolsQueries />} />
                   <Route path="links" element={<ToolsLinks />} />
+                  <Route path="app" element={<ToolsAppRelease />} />
                 </Route>
                 <Route path="*" element={<NotFoundPage />} />
               </Route>

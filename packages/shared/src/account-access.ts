@@ -4,7 +4,23 @@ export const appRelease = {
   bucket: 'app-releases',
   path: 'android/nimzo.apk',
   fileName: 'Nimzo.apk',
+  mimeType: 'application/vnd.android.package-archive',
 } as const;
+
+export const appReleaseMaxBytes = 150 * 1024 * 1024;
+
+export function appReleaseFileProblem(file: { name: string; size: number }) {
+  const name = file.name.toLowerCase();
+  if (name.endsWith('.aab')) {
+    return 'Selecciona el archivo .apk de la app. Los archivos .aab solo sirven para Google Play.';
+  }
+  if (!name.endsWith('.apk')) return 'Selecciona el archivo .apk de la app.';
+  if (file.size === 0) return 'El archivo está vacío.';
+  if (file.size > appReleaseMaxBytes) {
+    return 'El archivo pesa más de 150 MB, el máximo que acepta el bucket.';
+  }
+  return null;
+}
 
 const messages: Record<string, string> = {
   otp_expired: `El enlace ya venció o ya se usó. Escríbenos a ${supportEmail} para recibir uno nuevo.`,

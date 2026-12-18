@@ -203,6 +203,7 @@ The admin panel has a **Herramientas** section, visible to every `admin`:
 - **Diagnóstico** (`/tools`): calls the read-only database function `public.admin_diagnostics()` and shows each table's row count, RLS and policies, users per role, the applied migrations, and the commit and build date of the panel. It warns when a migration in the code is not applied in the cloud yet.
 - **Consultas SQL** (`/tools/queries`): a library of read-only SQL queries to copy into the Supabase SQL Editor or run with `pnpm supabase db query --linked "…"`. Nothing runs from the browser. To add one, append it to `apps/admin/src/pages/tools/queries.ts`; `pnpm test:db` runs every query on the demo data inside a read-only transaction, so a query that breaks or writes fails CI.
 - **Accesos rápidos** (`/tools/links`): links to the Supabase dashboard, GitHub and the docs.
+- **App Android** (`/tools/app`): the APK that technicians download (`app-releases/android/nimzo.apk`): when it was published, its size, a download button, and **Seleccionar archivo .apk** to publish a new version (only `.apk` files up to 150 MB; asks before replacing).
 
 ### `supabase/` — database
 
@@ -292,7 +293,7 @@ Technicians pay an annual subscription ($3,500 MXN, card only) through a Stripe 
 - `customer.subscription.updated` / `deleted`: mirrors the status and `current_period_end`. `canceled`, `unpaid`, `incomplete_expired` and `paused` deactivate the account (ban + `is_active = false`, like the panel); going back to `active`, `trialing` or `past_due` from one of those reactivates it. A plain renewal changes nothing, so a manual deactivation by an admin stands. Events older than `status_at` are ignored.
 - Every event id is claimed first (`claim_stripe_event`); a repeated delivery does nothing, and a failure releases the claim and answers 500 so Stripe retries.
 
-The public pages live in the panel, outside the admin session, with an in-memory Supabase client (`apps/admin/src/pages/account/`): `/gracias` after paying, `/activar` to choose the password and download the app, `/descargar` to download it again after signing in. The APK is `android/nimzo.apk` in the private `app-releases` bucket, read by active technicians and admins through 10-minute signed URLs, and uploaded only by admins (`appRelease` in `@nimzo/shared`). Usuarios → editar shows a **Suscripción** box. Setup, secrets and tests with Stripe test mode are in `docs/stripe-suscripciones.md`.
+The public pages live in the panel, outside the admin session, with an in-memory Supabase client (`apps/admin/src/pages/account/`): `/gracias` after paying, `/activar` to choose the password and download the app, `/descargar` to download it again after signing in. The APK is `android/nimzo.apk` in the private `app-releases` bucket, read by active technicians and admins through 10-minute signed URLs, and uploaded only by admins from Herramientas → **App Android** (`/tools/app`, `apps/admin/src/pages/tools/app-release.tsx`), which shows the published version and replaces it with a new `.apk` (`appRelease` and `appReleaseFileProblem` in `@nimzo/shared`). Usuarios → editar shows a **Suscripción** box. Setup, secrets and tests with Stripe test mode are in `docs/stripe-suscripciones.md`.
 
 #### Applying the independent-technicians migrations (software lead, once)
 

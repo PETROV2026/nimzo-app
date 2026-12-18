@@ -82,8 +82,9 @@ Stripe no cobra mensualidad, solo una comisión por cada pago. Tampoco emite fac
 El APK vive en el bucket privado `app-releases`, siempre con el mismo nombre: `android/nimzo.apk`. Solo los técnicos activos y los administradores pueden descargarlo, y siempre con un enlace que vence en 10 minutos.
 
 1. Compila el APK de release.
-2. En el dashboard de Supabase, *Storage → app-releases → android*, sube el archivo con el nombre `nimzo.apk` y reemplaza el anterior. Su tipo debe ser `application/vnd.android.package-archive`: el bucket rechaza cualquier otro.
-3. Avisa a los técnicos que descarguen la versión nueva desde `/descargar`. La app no se actualiza sola.
+2. En el panel, entra a **Herramientas → App Android**. Ahí se ve cuándo se publicó la versión actual y cuánto pesa, y se puede descargar para revisarla.
+3. Toca **Seleccionar archivo .apk**, elige el archivo y confirma **Publicar**. El panel lo sube con el nombre y el tipo correctos y reemplaza la versión anterior. No acepta archivos `.aab` (esos son solo para Google Play) ni de más de 150 MB.
+4. Avisa a los técnicos que descarguen la versión nueva desde `/descargar`. La app no se actualiza sola.
 
 ## Probar en modo de prueba
 
