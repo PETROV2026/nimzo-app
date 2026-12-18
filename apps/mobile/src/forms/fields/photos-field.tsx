@@ -1,15 +1,18 @@
 import { useRef, useState } from 'react';
-import { Linking, Text, View } from 'react-native';
+import { Linking, Pressable, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
 import type { FormField } from '@nimzo/shared';
 import { Button } from '@/components/button';
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { Icon } from '@/components/icon';
+import { PhotoViewer } from '@/components/photo-viewer';
 import { RemoveImageButton } from '@/components/remove-image-button';
 import { photosFolder, savePhoto } from '@/lib/save-photo';
 import type { FieldProps, PhotosValue } from '@/forms/types';
 import { useFormReadOnly } from '@/forms/form-context';
+import { colors } from '@/theme';
 import { FieldFrame } from './field-frame';
 
 type PhotosFieldProps = FieldProps<Extract<FormField, { type: 'photos' }>, PhotosValue>;
@@ -58,6 +61,7 @@ export function PhotosField({ field, value = [], onChange, error }: PhotosFieldP
   const [busy, setBusy] = useState<Source>();
   const [problem, setProblem] = useState<string>();
   const [removing, setRemoving] = useState<string>();
+  const [viewing, setViewing] = useState<number>();
   const remaining = field.count - value.length;
   const full = remaining <= 0;
   const readOnly = useFormReadOnly();
@@ -128,14 +132,18 @@ export function PhotosField({ field, value = [], onChange, error }: PhotosFieldP
         <View className="flex-row flex-wrap gap-5 pr-3 pt-3">
           {value.map((photo, index) => (
             <View key={photo.uri} className="size-48">
-              <View className="size-48 overflow-hidden rounded-lg bg-surface">
-                <Image
-                  source={photo.uri}
-                  contentFit="cover"
-                  style={{ flex: 1 }}
-                  accessibilityLabel={`Foto de evidencia ${index + 1}`}
-                />
-              </View>
+              <Pressable
+                accessibilityRole="imagebutton"
+                accessibilityLabel={`Foto de evidencia ${index + 1}`}
+                accessibilityHint="Abre la foto en pantalla completa"
+                onPress={() => setViewing(index)}
+                className="size-48 overflow-hidden rounded-lg bg-surface active:opacity-80"
+              >
+                <Image source={photo.uri} contentFit="cover" style={{ flex: 1 }} />
+                <View className="absolute bottom-2 left-2 size-10 items-center justify-center rounded-lg bg-foreground/60">
+                  <Icon name="expand-outline" size={22} color={colors.background} />
+                </View>
+              </Pressable>
               {readOnly ? null : (
                 <RemoveImageButton
                   label={`Quitar la foto ${index + 1}`}
@@ -190,6 +198,13 @@ export function PhotosField({ field, value = [], onChange, error }: PhotosFieldP
           tone="destructive"
           onConfirm={() => remove(removing)}
           onClose={() => setRemoving(undefined)}
+        />
+      ) : null}
+      {viewing !== undefined && value[viewing] ? (
+        <PhotoViewer
+          uri={value[viewing].uri}
+          label={`Foto de evidencia ${viewing + 1}`}
+          onClose={() => setViewing(undefined)}
         />
       ) : null}
     </FieldFrame>

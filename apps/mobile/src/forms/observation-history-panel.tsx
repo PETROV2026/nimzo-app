@@ -81,48 +81,54 @@ function HistoryRow({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[title, classification, historyDate(entry.date)]
+      accessibilityLabel={[title, classification, where, historyDate(entry.date)]
         .filter(Boolean)
         .join('. ')}
       accessibilityHint="Abre la observación completa"
       onPress={() => onOpen(entry)}
-      className={`min-h-[76px] flex-row items-center gap-4 px-4 py-3 active:bg-surface ${last ? '' : 'border-b border-border'}`}
+      className={`min-h-28 flex-row items-stretch active:bg-surface ${last ? '' : 'border-b border-border'}`}
     >
-      <View className="w-14 items-center">
-        <Text className="font-sans-bold text-2xl text-foreground">{stamp.day}</Text>
-        <Text className="font-sans-medium text-xs text-muted">{stamp.month}</Text>
+      <View className={`w-1.5 ${classification ? mark.mark : 'bg-border'}`} />
+      <View className="w-24 items-center justify-center gap-0.5 py-4">
+        <Text className="font-sans-bold text-3xl text-foreground">{stamp.day}</Text>
+        <Text className="font-sans-medium text-base text-foreground">{stamp.month}</Text>
       </View>
-      <View className="h-10 w-px bg-border" />
-      <View className="min-w-0 flex-1 gap-1">
-        <Text numberOfLines={1} className="font-sans-semibold text-base text-foreground">
+      <View className="my-4 w-px bg-border" />
+      <View className="min-w-0 flex-1 justify-center gap-2 py-4 pl-5 pr-3">
+        <Text numberOfLines={2} className="font-sans-semibold text-xl leading-7 text-foreground">
           {title}
         </Text>
-        <View className="flex-row gap-3">
-          {where ? (
-            <Text numberOfLines={1} className="shrink font-sans-medium text-sm text-muted">
+        {where ? (
+          <View className="flex-row items-start gap-2">
+            <Icon name="location-outline" size={20} color={colors.muted} />
+            <Text numberOfLines={2} className="shrink font-sans text-lg leading-6 text-foreground">
               {where}
             </Text>
-          ) : null}
-          <Text numberOfLines={1} className="shrink font-sans text-sm text-muted">
-            {entry.formTitle}
-          </Text>
-        </View>
+          </View>
+        ) : null}
+        <Text numberOfLines={1} className="font-sans text-base text-muted">
+          {entry.formTitle}
+        </Text>
       </View>
-      <View className="items-end gap-1">
+      <View className="items-end justify-center gap-3 py-4 pl-2 pr-3">
         {classification ? (
-          <View className="flex-row items-center gap-2">
-            <View className={`size-2.5 rounded-sm ${mark.mark}`} />
-            <Text className={`font-sans-semibold text-sm ${mark.text}`}>{classification}</Text>
+          <View className="flex-row items-center gap-2 rounded-full border border-border-strong px-3 py-1.5">
+            <View className={`size-3 rounded-full ${mark.mark}`} />
+            <Text className={`font-sans-semibold text-base ${mark.text}`}>{classification}</Text>
           </View>
         ) : null}
         {photos > 0 ? (
-          <View className="flex-row items-center gap-1">
-            <Icon name="camera-outline" size={16} color={colors.muted} />
-            <Text className="font-sans text-sm text-muted">{photos}</Text>
+          <View className="flex-row items-center gap-2">
+            <Icon name="camera-outline" size={22} color={colors.muted} />
+            <Text className="font-sans-medium text-base text-muted">
+              {photos === 1 ? '1 foto' : `${photos} fotos`}
+            </Text>
           </View>
         ) : null}
       </View>
-      <Icon name="chevron-forward" size={22} color={colors['border-strong']} />
+      <View className="justify-center pr-4">
+        <Icon name="chevron-forward" size={28} color={colors.muted} />
+      </View>
     </Pressable>
   );
 }
@@ -134,20 +140,28 @@ function HistoryGroupList({
   group: HistoryGroup;
   onOpen: (entry: HistoryEntry) => void;
 }) {
+  const count = group.entries.length;
   return (
     <View className="gap-3">
-      <View className="flex-row items-baseline gap-2">
-        <Text accessibilityRole="header" className="font-sans-semibold text-lg text-foreground">
+      <View className="flex-row items-center gap-3">
+        <Text accessibilityRole="header" className="font-sans-bold text-xl text-foreground">
           {group.title}
         </Text>
-        <Text className="font-sans-medium text-base text-muted">{group.entries.length}</Text>
+        <View className="min-w-9 items-center rounded-full bg-surface px-3 py-1">
+          <Text
+            accessibilityLabel={count === 1 ? '1 observación' : `${count} observaciones`}
+            className="font-sans-semibold text-base text-foreground"
+          >
+            {count}
+          </Text>
+        </View>
       </View>
-      <View className="overflow-hidden rounded-2xl border border-border bg-background">
+      <View className="overflow-hidden rounded-2xl border border-border-strong bg-background">
         {group.entries.map((entry, index) => (
           <HistoryRow
             key={`${entry.reportId}:${index}`}
             entry={entry}
-            last={index === group.entries.length - 1}
+            last={index === count - 1}
             onOpen={onOpen}
           />
         ))}
@@ -171,7 +185,7 @@ export function ObservationHistoryList({ filtering }: { filtering: HistoryFilter
         <HistoryGroupList key={group.status} group={group} onOpen={setPreview} />
       ))}
       {truncated ? (
-        <Text className="font-sans text-sm text-muted">
+        <Text className="font-sans text-base text-muted">
           {`Mostrando las ${maxHistoryVisits} visitas más recientes`}
         </Text>
       ) : null}

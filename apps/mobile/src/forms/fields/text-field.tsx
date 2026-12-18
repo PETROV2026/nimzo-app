@@ -4,6 +4,7 @@ import type { FormField } from '@nimzo/shared';
 import { TextField } from '@/components/text-field';
 import { cleanNumber, numberError, toNumber } from '@/forms/to-number';
 import type { FieldProps, TextValue } from '@/forms/types';
+import { commentsSectionId } from '@/forms/section-pages';
 import { FieldFrame, InlineFieldContext } from './field-frame';
 
 type TextFormFieldProps = FieldProps<Extract<FormField, { type: 'text' }>, TextValue>;
@@ -19,6 +20,7 @@ export function TextFormField({ field, value, onChange, error, bare }: TextFormF
     setText(external);
   }
   const shownError = error ?? (numeric ? numberError(text, decimal) : undefined);
+  const comments = field.id === commentsSectionId;
 
   return (
     <FieldFrame
@@ -32,8 +34,10 @@ export function TextFormField({ field, value, onChange, error, bare }: TextFormF
         accessibilityLabel={field.label}
         inputMode={field.inputMode}
         multiline={field.multiline}
-        numberOfLines={field.multiline ? 4 : undefined}
+        numberOfLines={comments ? 8 : field.multiline ? 4 : undefined}
         textAlignVertical={field.multiline ? 'top' : 'center'}
+        placeholder={comments ? 'Escribe aquí los comentarios del servicio' : undefined}
+        style={comments ? { minHeight: 200, paddingVertical: 14 } : undefined}
         value={text}
         onChangeText={(next) => {
           const clean = numeric ? cleanNumber(next) : next;

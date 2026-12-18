@@ -61,7 +61,6 @@ export function SignaturesBlock({
           accessibilityLabel={supervisorNameLabel}
           placeholder="Escribe el nombre completo"
           autoCapitalize="words"
-          surface="canvas"
           value={value.supervisorName}
           editable={Boolean(update)}
           onChangeText={(supervisorName) => update?.({ supervisorName })}

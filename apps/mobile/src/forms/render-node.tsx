@@ -563,21 +563,19 @@ export function ObservationBody({ fields, name }: { fields: FormField[]; name: s
 export function ObservationCard({
   fields,
   name,
-  number,
   open,
   onToggle,
   onRemove,
 }: {
   fields: FormField[];
   name: string;
-  number?: number;
   open: boolean;
   onToggle: () => void;
   onRemove?: () => void;
 }) {
   const row = (useWatch<FormValues>({ name }) ?? {}) as FormValues;
   const summary = observationSummary(row);
-  const title = number === undefined ? 'Observación' : `Observación ${number}`;
+  const title = 'Observación';
 
   return (
     <View
@@ -591,9 +589,7 @@ export function ObservationCard({
           onPress={onToggle}
           className="min-h-20 flex-1 flex-row items-center gap-4 py-3 pl-4 active:bg-border/60"
         >
-          <View className="size-9 items-center justify-center rounded-full bg-foreground">
-            <Text className="font-sans-bold text-base text-background">{number}</Text>
-          </View>
+          <Icon name="alert-circle-outline" size={28} color={colors.foreground} />
           <View className="flex-1 gap-1.5">
             <Text numberOfLines={1} className="font-sans-semibold text-base text-foreground">
               {title}
@@ -689,7 +685,6 @@ function ObservationsNode({ node }: { node: FormObservations }) {
           key={entry.id}
           fields={node.children}
           name={`${name}.${index}`}
-          number={index + 1}
           open={!collapsed.has(index) || getFieldState(`${name}.${index}`, formState).invalid}
           onToggle={() => toggle(index)}
           onRemove={
