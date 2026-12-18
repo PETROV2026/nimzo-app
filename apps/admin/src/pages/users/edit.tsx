@@ -43,6 +43,7 @@ import { PasswordInput } from './password-input';
 import { RoleField } from './role-field';
 import { SignatureBox } from './signature-box';
 import { LogoBox } from './logo-box';
+import { SubscriptionBox } from './subscription-box';
 import { formatLastSignIn } from './format';
 import { useAdminUsers } from './use-admin-users';
 
@@ -297,6 +298,7 @@ export function UserEdit() {
                 />
               )}
               {user?.role === 'technician' && <LogoBox userId={user.id} path={user.logo_path} />}
+              {user?.role === 'technician' && <SubscriptionBox technicianId={user.id} />}
 
               <Postbox title="Rol">
                 {loading || !user ? (

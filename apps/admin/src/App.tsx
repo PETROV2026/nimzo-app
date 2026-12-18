@@ -81,6 +81,12 @@ const loadMessages = () => import('@/pages/messages');
 const MessageList = lazy(() => loadMessages().then((module) => ({ default: module.MessageList })));
 const MessageShow = lazy(() => loadMessages().then((module) => ({ default: module.MessageShow })));
 
+const loadAccount = () => import('@/pages/account');
+
+const ActivatePage = lazy(() => loadAccount().then((module) => ({ default: module.ActivatePage })));
+const DownloadPage = lazy(() => loadAccount().then((module) => ({ default: module.DownloadPage })));
+const ThanksPage = lazy(() => loadAccount().then((module) => ({ default: module.ThanksPage })));
+
 const loadUsers = () => import('@/pages/users');
 
 const UserList = lazy(() => loadUsers().then((module) => ({ default: module.UserList })));
@@ -257,6 +263,12 @@ const titles: Record<string, Partial<Record<'list' | 'create' | 'edit' | 'show',
   tools: { list: 'Herramientas' },
 };
 
+const accountTitles: Record<string, string> = {
+  '/activar': 'Crea tu contraseña',
+  '/descargar': 'Descarga Nimzo',
+  '/gracias': 'Recibimos tu pago',
+};
+
 const toolTitles: Record<string, string> = {
   '/tools': 'Diagnóstico',
   '/tools/queries': 'Consultas SQL',
@@ -283,6 +295,17 @@ export default function App() {
           }}
         >
           <Routes>
+            <Route
+              element={
+                <Suspense fallback={<PageLoader label="Cargando…" />}>
+                  <Outlet />
+                </Suspense>
+              }
+            >
+              <Route path="/activar" element={<ActivatePage />} />
+              <Route path="/descargar" element={<DownloadPage />} />
+              <Route path="/gracias" element={<ThanksPage />} />
+            </Route>
             <Route
               element={
                 <Authenticated
@@ -417,7 +440,9 @@ export default function App() {
           <OfflineNotice />
           <DocumentTitleHandler
             handler={({ resource, action, pathname }) => {
-              const toolTitle = pathname ? toolTitles[pathname] : undefined;
+              const toolTitle = pathname
+                ? (toolTitles[pathname] ?? accountTitles[pathname])
+                : undefined;
               if (toolTitle) return `${toolTitle} | Nimzo`;
               const pages = resource?.name ? titles[resource.name] : undefined;
               const title = pages?.[action as 'list' | 'create' | 'edit' | 'show'] ?? pages?.list;

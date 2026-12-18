@@ -194,7 +194,7 @@ In the panel, packages are managed from the branch page (box **Paquetes de servi
 
 **Usuarios** (`/users`) lists every account (`profiles`) with its email, role, last sign-in and status. Admins create accounts with a temporary password, change name and role, reset passwords and deactivate or reactivate accounts. Deactivating also bans the account in Supabase Auth, so it cannot sign in or refresh its session. Nobody can change their own role or deactivate themselves, and there is always at least one active admin.
 
-Those actions need the service role key, so they go through the Edge Function `supabase/functions/admin-users` (called with `useCustomMutation({ url: 'functions/admin-users' })`). Email and last sign-in are copied from `auth.users` into `profiles` by triggers, so the list can show and search them.
+Technicians who pay the Stripe subscription get their account automatically (see *Paid subscriptions* below); their edit page shows a **Suscripción** box with the status and the renewal date. Those actions need the service role key, so they go through the Edge Function `supabase/functions/admin-users` (called with `useCustomMutation({ url: 'functions/admin-users' })`). Email and last sign-in are copied from `auth.users` into `profiles` by triggers, so the list can show and search them.
 
 #### Herramientas (developer tools)
 
@@ -228,7 +228,8 @@ supabase/
 │   ├── 20261120195454_feedback_messages.sql              feedback from the app and the feedback-files bucket
 │   ├── 20261130201918_technician_company_logo.sql        company logo of the technician and the company-logos bucket
 │   ├── 20261208164119_report_deliveries.sql              email delivery of each sent report (report_deliveries)
-│   └── 20261208180504_report_pdf_and_resend.sql          report-files accepts the report PDF; admins can resend
+│   ├── 20261208180504_report_pdf_and_resend.sql          report-files accepts the report PDF; admins can resend
+│   └── 20261218164304_stripe_subscriptions.sql           stripe subscriptions, handled webhook events and the app-releases bucket
 ├── functions/
 │   ├── admin-login/
 │   │   ├── handler.ts         panel sign-in: Turnstile captcha, then Supabase Auth, admins only
@@ -236,9 +237,13 @@ supabase/
 │   ├── admin-users/
 │   │   ├── handler.ts         create, update, deactivate and reset accounts (logic, tested with Node)
 │   │   └── index.ts           Deno entry: wires the handler to supabase-js with the service role
-│   └── send-report-email/
-│       ├── report-email.ts    recipients, subject and body of the report email (tested with Node)
-│       ├── handler.ts         checks the caller, claims the delivery, attaches the PDF, sends, records the result
+│   ├── send-report-email/
+│   │   ├── report-email.ts    recipients, subject and body of the report email (tested with Node)
+│   │   ├── handler.ts         checks the caller, claims the delivery, attaches the PDF, sends, records the result
+│   │   └── index.ts           Deno entry: supabase-js with the service role and the Resend API
+│   └── stripe-webhook/
+│       ├── account-email.ts   welcome / reactivation email with the password link (tested with Node)
+│       ├── handler.ts         checks the Stripe signature, creates or reactivates the account, mirrors the subscription
 │       └── index.ts           Deno entry: supabase-js with the service role and the Resend API
 ├── seeds/
 │   ├── demo-catalogs.sql          fake clients with branches and systems for up to 3 demo technicians
@@ -278,6 +283,16 @@ When the tablet sends a report, it uploads the report PDF as `report.pdf` to the
 - **Retries from the tablet** (`src/reports/report-email-sync.ts`): every sent report keeps `email_status` (`pending`, `sending`, `sent`, `failed`) and `email_attempts` in SQLite. Right after a send, when the app opens or comes back, and every 5 minutes while some email is not out, the tablet reads `report_deliveries` for those reports (10 per run), marks the delivered ones and, for the rest, makes sure `report.pdf` is in the cloud (from the saved copy, or rebuilt from the cloud data) and calls the function again. It stops after 5 failed attempts, and the card says "Correo no enviado" so an admin can resend it from the panel. An attempt that is still running is left alone for 2 minutes. Demo reports are never emailed.
 - **Panel:** the report detail has a **Correo** box (`apps/admin/src/pages/reports/email-box.tsx`) with the state, recipients, copy, send time, attempts and last error, and **Enviar correo** / **Reenviar correo** (resending asks first). Herramientas → Consultas SQL lists the reports whose email failed or was never tried.
 - Setup steps for Resend are in `docs/report-email.md`.
+
+#### Paid subscriptions (`stripe-webhook`)
+
+Technicians pay an annual subscription ($3,500 MXN, card only) through a Stripe Payment Link, and their account is created when the payment goes through. The function `stripe-webhook` (`verify_jwt = false`; it checks the `Stripe-Signature` header itself with Web Crypto, no Stripe API key) handles three events:
+
+- `checkout.session.completed` (paid subscriptions only): creates the `technician` account with the email, name and phone given to Stripe, or reactivates the technician who already had that email; never touches an admin. Saves `public.subscriptions` (one row per technician) and emails, through Resend, a link to `{PANEL_URL}/activar?token=…` built from a recovery `hashed_token` (`auth.admin.generateLink`), so no password travels by email.
+- `customer.subscription.updated` / `deleted`: mirrors the status and `current_period_end`. `canceled`, `unpaid`, `incomplete_expired` and `paused` deactivate the account (ban + `is_active = false`, like the panel); going back to `active`, `trialing` or `past_due` from one of those reactivates it. A plain renewal changes nothing, so a manual deactivation by an admin stands. Events older than `status_at` are ignored.
+- Every event id is claimed first (`claim_stripe_event`); a repeated delivery does nothing, and a failure releases the claim and answers 500 so Stripe retries.
+
+The public pages live in the panel, outside the admin session, with an in-memory Supabase client (`apps/admin/src/pages/account/`): `/gracias` after paying, `/activar` to choose the password and download the app, `/descargar` to download it again after signing in. The APK is `android/nimzo.apk` in the private `app-releases` bucket, read by active technicians and admins through 10-minute signed URLs, and uploaded only by admins (`appRelease` in `@nimzo/shared`). Usuarios → editar shows a **Suscripción** box. Setup, secrets and tests with Stripe test mode are in `docs/stripe-suscripciones.md`.
 
 #### Applying the independent-technicians migrations (software lead, once)
 
