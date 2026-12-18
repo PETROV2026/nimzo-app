@@ -116,7 +116,7 @@ port = 54324
 [storage]
 enabled = true
 # The maximum file size allowed (e.g. "5MB", "500KB").
-file_size_limit = "50MiB"
+file_size_limit = "150MiB"
 
 # Uncomment to configure local storage buckets
 # [storage.buckets.images]
@@ -232,7 +232,7 @@ max_frequency = "1s"
 # Number of characters used in the email OTP.
 otp_length = 6
 # Number of seconds before the email OTP expires (defaults to 1 hour).
-otp_expiry = 3600
+otp_expiry = 86400
 
 # Use a production-ready SMTP server
 # [auth.email.smtp]
@@ -387,6 +387,9 @@ deno_version = 2
 # secret_key = "env(SECRET_VALUE)"
 
 [functions.admin-login]
+verify_jwt = false
+
+[functions.stripe-webhook]
 verify_jwt = false
 
 [analytics]

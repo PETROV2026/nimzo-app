@@ -527,6 +527,70 @@ export type Database = {
           },
         ];
       };
+      stripe_webhook_events: {
+        Row: {
+          id: string;
+          received_at: string;
+          type: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          id: string;
+          received_at?: string;
+          type: string;
+        };
+        Update: {
+          id?: string;
+          received_at?: string;
+          type?: string;
+        };
+        Relationships: [];
+      };
+      subscriptions: {
+        Row: {
+          created_at: string;
+          current_period_end: string | null;
+          id: string;
+          status: Database['public']['Enums']['subscription_status'];
+          status_at: string;
+          stripe_customer_id: string;
+          stripe_subscription_id: string;
+          technician_id: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          current_period_end?: string | null;
+          id?: string;
+          status: Database['public']['Enums']['subscription_status'];
+          status_at: string;
+          stripe_customer_id: string;
+          stripe_subscription_id: string;
+          technician_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          current_period_end?: string | null;
+          id?: string;
+          status?: Database['public']['Enums']['subscription_status'];
+          status_at?: string;
+          stripe_customer_id?: string;
+          stripe_subscription_id?: string;
+          technician_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'subscriptions_technician_id_fkey';
+            columns: ['technician_id'];
+            isOneToOne: true;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       systems: {
         Row: {
           branch_id: string;
@@ -598,6 +662,10 @@ export type Database = {
           outcome: string;
         }[];
       };
+      claim_stripe_event: {
+        Args: { event_id: string; event_type: string };
+        Returns: boolean;
+      };
       finish_report_delivery: {
         Args: {
           attempt_number: number;
@@ -609,11 +677,21 @@ export type Database = {
         };
         Returns: undefined;
       };
+      release_stripe_event: { Args: { event_id: string }; Returns: undefined };
     };
     Enums: {
       feedback_kind: 'bug' | 'idea';
       report_delivery_status: 'sending' | 'sent' | 'failed';
       service_frequency: 'weekly' | 'monthly' | 'quarterly' | 'semiannual' | 'annual';
+      subscription_status:
+        | 'active'
+        | 'trialing'
+        | 'past_due'
+        | 'unpaid'
+        | 'canceled'
+        | 'incomplete'
+        | 'incomplete_expired'
+        | 'paused';
       system_type:
         | 'sprinkler'
         | 'hydrant'
@@ -748,6 +826,16 @@ export const Constants = {
       feedback_kind: ['bug', 'idea'],
       report_delivery_status: ['sending', 'sent', 'failed'],
       service_frequency: ['weekly', 'monthly', 'quarterly', 'semiannual', 'annual'],
+      subscription_status: [
+        'active',
+        'trialing',
+        'past_due',
+        'unpaid',
+        'canceled',
+        'incomplete',
+        'incomplete_expired',
+        'paused',
+      ],
       system_type: [
         'sprinkler',
         'hydrant',
