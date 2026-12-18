@@ -677,10 +677,7 @@ export type Database = {
         };
         Returns: undefined;
       };
-      release_stripe_event: {
-        Args: { event_id: string };
-        Returns: undefined;
-      };
+      release_stripe_event: { Args: { event_id: string }; Returns: undefined };
     };
     Enums: {
       feedback_kind: 'bug' | 'idea';
