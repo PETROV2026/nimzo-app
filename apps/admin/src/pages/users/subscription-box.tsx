@@ -1,50 +1,160 @@
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
 import Chip from '@mui/material/Chip';
 import Skeleton from '@mui/material/Skeleton';
+import Stack from '@mui/material/Stack';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
-import { subscriptionStatusLabels, type Subscription } from '@nimzo/shared';
-import { useList } from '@refinedev/core';
+import {
+  mexicoToday,
+  subscriptionStage,
+  subscriptionStageLabels,
+  type Subscription,
+  type SubscriptionPayment,
+} from '@nimzo/shared';
+import { useNotification } from '@refinedev/core';
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 
 import { DetailItem } from '@/components/detail-item';
 import { Postbox } from '@/components/postbox';
+import { formatDay, formatMoney } from '@/lib/billing';
+import { supabase } from '@/lib/supabase';
 
-const date = new Intl.DateTimeFormat('es-MX', { dateStyle: 'long' });
+import { RegisterPaymentDialog, type PaymentTarget } from './register-payment-dialog';
+import { subscriptionQueryKey, useSubscriptionActions } from './use-subscriptions';
 
-const grantsAccess = new Set<Subscription['status']>(['active', 'trialing', 'past_due']);
+type SubscriptionData = {
+  subscription: Subscription | null;
+  payments: SubscriptionPayment[];
+};
 
-export function SubscriptionBox({ technicianId }: { technicianId: string }) {
-  const { result, query } = useList<Subscription>({
-    resource: 'subscriptions',
-    filters: [{ field: 'technician_id', operator: 'eq', value: technicianId }],
-    pagination: { pageSize: 1 },
+async function loadSubscription(technicianId: string): Promise<SubscriptionData> {
+  const [subscription, payments] = await Promise.all([
+    supabase.from('subscriptions').select('*').eq('technician_id', technicianId).maybeSingle(),
+    supabase
+      .from('subscription_payments')
+      .select('*')
+      .eq('technician_id', technicianId)
+      .order('covers_from', { ascending: false }),
+  ]);
+  if (subscription.error) throw subscription.error;
+  if (payments.error) throw payments.error;
+  return { subscription: subscription.data, payments: payments.data };
+}
+
+const stageColor = {
+  current: 'primary',
+  due_30: 'warning',
+  due_7: 'warning',
+  expired: 'error',
+  deactivated: 'default',
+} as const;
+
+export function SubscriptionBox({
+  technicianId,
+  target,
+}: {
+  technicianId: string;
+  target: PaymentTarget;
+}) {
+  const { open: notify } = useNotification();
+  const { resendEmail, pending } = useSubscriptionActions();
+  const [registering, setRegistering] = useState(false);
+  const query = useQuery({
+    queryKey: subscriptionQueryKey(technicianId),
+    queryFn: () => loadSubscription(technicianId),
   });
-  const subscription = result.data[0];
+  const subscription = query.data?.subscription;
+  const payments = query.data?.payments ?? [];
+  const stage = subscription ? subscriptionStage(subscription.paid_until, mexicoToday()) : null;
+
+  async function resend() {
+    try {
+      const result = await resendEmail(technicianId);
+      notify?.({
+        type: result.email === 'failed' ? 'error' : 'success',
+        message: result.email === 'sent' ? 'Correo reenviado' : 'No se pudo enviar el correo',
+      });
+    } catch {
+      return;
+    }
+  }
 
   return (
     <Postbox title="Suscripción">
       {query.isLoading ? (
-        <Skeleton height={80} />
-      ) : !subscription ? (
-        <Typography color="text.secondary">
-          Esta cuenta no tiene suscripción de Stripe. Se administra a mano desde esta página.
-        </Typography>
+        <Skeleton height={96} />
+      ) : query.isError ? (
+        <Alert severity="error">No fue posible consultar la suscripción. Recarga la página.</Alert>
       ) : (
-        <>
-          <DetailItem label="Estado">
-            <Chip
-              size="small"
-              label={subscriptionStatusLabels[subscription.status]}
-              color={grantsAccess.has(subscription.status) ? 'primary' : 'default'}
-              variant={grantsAccess.has(subscription.status) ? 'filled' : 'outlined'}
-            />
-          </DetailItem>
-          <DetailItem label={subscription.status === 'canceled' ? 'Terminó' : 'Se renueva'}>
-            {subscription.current_period_end
-              ? date.format(new Date(subscription.current_period_end))
-              : 'Sin fecha'}
-          </DetailItem>
-          <DetailItem label="Cliente en Stripe">{subscription.stripe_customer_id}</DetailItem>
-        </>
+        <Stack spacing={2}>
+          {!subscription || !stage ? (
+            <Typography color="text.secondary">
+              Esta cuenta no tiene pagos registrados. Se administra a mano desde esta página hasta
+              que registres su primer pago.
+            </Typography>
+          ) : (
+            <Box>
+              <DetailItem label="Estado">
+                <Chip
+                  size="small"
+                  label={subscriptionStageLabels[stage]}
+                  color={stageColor[stage]}
+                  variant={stage === 'deactivated' ? 'outlined' : 'filled'}
+                />
+              </DetailItem>
+              <DetailItem label="Vigente hasta">{formatDay(subscription.paid_until)}</DetailItem>
+            </Box>
+          )}
+
+          {payments.length > 0 ? (
+            <Table size="small" aria-label="Pagos registrados">
+              <TableHead>
+                <TableRow>
+                  <TableCell>Fecha del pago</TableCell>
+                  <TableCell align="right">Monto</TableCell>
+                  <TableCell>Cubre</TableCell>
+                  <TableCell>Clave de rastreo</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {payments.map((payment) => (
+                  <TableRow key={payment.id}>
+                    <TableCell>{formatDay(payment.paid_on)}</TableCell>
+                    <TableCell align="right">{formatMoney(Number(payment.amount))}</TableCell>
+                    <TableCell>
+                      {formatDay(payment.covers_from)} al {formatDay(payment.covers_until)}
+                    </TableCell>
+                    <TableCell>{payment.tracking_key ?? 'Sin clave'}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          ) : null}
+
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5 }}>
+            <Button variant="contained" onClick={() => setRegistering(true)}>
+              Registrar pago
+            </Button>
+            {subscription ? (
+              <Button variant="outlined" onClick={resend} disabled={pending}>
+                {pending ? 'Enviando…' : 'Reenviar correo'}
+              </Button>
+            ) : null}
+          </Box>
+        </Stack>
       )}
+      <RegisterPaymentDialog
+        open={registering}
+        target={target}
+        onClose={() => setRegistering(false)}
+      />
     </Postbox>
   );
 }

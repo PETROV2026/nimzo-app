@@ -8,6 +8,37 @@ export type Database = {
   };
   public: {
     Tables: {
+      billing_settings: {
+        Row: {
+          bank: string;
+          beneficiary: string;
+          clabe: string;
+          id: boolean;
+          price: number;
+          updated_at: string;
+          whatsapp: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          bank?: string;
+          beneficiary?: string;
+          clabe?: string;
+          id?: boolean;
+          price: number;
+          updated_at?: string;
+          whatsapp?: string;
+        };
+        Update: {
+          bank?: string;
+          beneficiary?: string;
+          clabe?: string;
+          id?: boolean;
+          price?: number;
+          updated_at?: string;
+          whatsapp?: string;
+        };
+        Relationships: [];
+      };
       branches: {
         Row: {
           address: string | null;
@@ -527,57 +558,81 @@ export type Database = {
           },
         ];
       };
-      stripe_webhook_events: {
+      subscription_payments: {
         Row: {
+          amount: number;
+          covers_from: string;
+          covers_until: string;
+          created_at: string;
           id: string;
-          received_at: string;
-          type: string;
+          paid_on: string;
+          recorded_by: string | null;
+          technician_id: string;
+          tracking_key: string | null;
         };
         ComputedFields: never;
         Insert: {
-          id: string;
-          received_at?: string;
-          type: string;
+          amount: number;
+          covers_from: string;
+          covers_until: string;
+          created_at?: string;
+          id?: string;
+          paid_on: string;
+          recorded_by?: string | null;
+          technician_id: string;
+          tracking_key?: string | null;
         };
         Update: {
+          amount?: number;
+          covers_from?: string;
+          covers_until?: string;
+          created_at?: string;
           id?: string;
-          received_at?: string;
-          type?: string;
+          paid_on?: string;
+          recorded_by?: string | null;
+          technician_id?: string;
+          tracking_key?: string | null;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: 'subscription_payments_recorded_by_fkey';
+            columns: ['recorded_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'subscription_payments_technician_id_fkey';
+            columns: ['technician_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
       };
       subscriptions: {
         Row: {
           created_at: string;
-          current_period_end: string | null;
-          id: string;
-          status: Database['public']['Enums']['subscription_status'];
-          status_at: string;
-          stripe_customer_id: string;
-          stripe_subscription_id: string;
+          deactivated_at: string | null;
+          notice: Database['public']['Enums']['subscription_notice'] | null;
+          paid_until: string;
           technician_id: string;
           updated_at: string;
         };
         ComputedFields: never;
         Insert: {
           created_at?: string;
-          current_period_end?: string | null;
-          id?: string;
-          status: Database['public']['Enums']['subscription_status'];
-          status_at: string;
-          stripe_customer_id: string;
-          stripe_subscription_id: string;
+          deactivated_at?: string | null;
+          notice?: Database['public']['Enums']['subscription_notice'] | null;
+          paid_until: string;
           technician_id: string;
           updated_at?: string;
         };
         Update: {
           created_at?: string;
-          current_period_end?: string | null;
-          id?: string;
-          status?: Database['public']['Enums']['subscription_status'];
-          status_at?: string;
-          stripe_customer_id?: string;
-          stripe_subscription_id?: string;
+          deactivated_at?: string | null;
+          notice?: Database['public']['Enums']['subscription_notice'] | null;
+          paid_until?: string;
           technician_id?: string;
           updated_at?: string;
         };
@@ -662,10 +717,6 @@ export type Database = {
           outcome: string;
         }[];
       };
-      claim_stripe_event: {
-        Args: { event_id: string; event_type: string };
-        Returns: boolean;
-      };
       finish_report_delivery: {
         Args: {
           attempt_number: number;
@@ -677,21 +728,25 @@ export type Database = {
         };
         Returns: undefined;
       };
-      release_stripe_event: { Args: { event_id: string }; Returns: undefined };
+      record_subscription_payment: {
+        Args: {
+          admin_id: string;
+          expected_paid_until: string;
+          payment_amount: number;
+          payment_date: string;
+          payment_tracking_key: string;
+          target_technician: string;
+          year_from: string;
+          year_until: string;
+        };
+        Returns: Json;
+      };
     };
     Enums: {
       feedback_kind: 'bug' | 'idea';
       report_delivery_status: 'sending' | 'sent' | 'failed';
       service_frequency: 'weekly' | 'monthly' | 'quarterly' | 'semiannual' | 'annual';
-      subscription_status:
-        | 'active'
-        | 'trialing'
-        | 'past_due'
-        | 'unpaid'
-        | 'canceled'
-        | 'incomplete'
-        | 'incomplete_expired'
-        | 'paused';
+      subscription_notice: 'due_30' | 'due_7' | 'expired' | 'deactivated';
       system_type:
         | 'sprinkler'
         | 'hydrant'
@@ -826,16 +881,7 @@ export const Constants = {
       feedback_kind: ['bug', 'idea'],
       report_delivery_status: ['sending', 'sent', 'failed'],
       service_frequency: ['weekly', 'monthly', 'quarterly', 'semiannual', 'annual'],
-      subscription_status: [
-        'active',
-        'trialing',
-        'past_due',
-        'unpaid',
-        'canceled',
-        'incomplete',
-        'incomplete_expired',
-        'paused',
-      ],
+      subscription_notice: ['due_30', 'due_7', 'expired', 'deactivated'],
       system_type: [
         'sprinkler',
         'hydrant',

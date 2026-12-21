@@ -85,7 +85,7 @@ const loadAccount = () => import('@/pages/account');
 
 const ActivatePage = lazy(() => loadAccount().then((module) => ({ default: module.ActivatePage })));
 const DownloadPage = lazy(() => loadAccount().then((module) => ({ default: module.DownloadPage })));
-const ThanksPage = lazy(() => loadAccount().then((module) => ({ default: module.ThanksPage })));
+const ContractPage = lazy(() => loadAccount().then((module) => ({ default: module.ContractPage })));
 
 const loadUsers = () => import('@/pages/users');
 
@@ -100,6 +100,7 @@ const ToolsDiagnostics = lazy(() =>
 );
 const ToolsQueries = lazy(() => loadTools().then((module) => ({ default: module.ToolsQueries })));
 const ToolsLinks = lazy(() => loadTools().then((module) => ({ default: module.ToolsLinks })));
+const ToolsBilling = lazy(() => loadTools().then((module) => ({ default: module.ToolsBilling })));
 const ToolsAppRelease = lazy(() =>
   loadTools().then((module) => ({ default: module.ToolsAppRelease })),
 );
@@ -249,6 +250,7 @@ const resources = [
         { label: 'Consultas SQL', to: '/tools/queries' },
         { label: 'Accesos rápidos', to: '/tools/links' },
         { label: 'App Android', to: '/tools/app' },
+        { label: 'Cobro', to: '/tools/billing' },
       ],
     },
   },
@@ -270,7 +272,7 @@ const titles: Record<string, Partial<Record<'list' | 'create' | 'edit' | 'show',
 const accountTitles: Record<string, string> = {
   '/activar': 'Crea tu contraseña',
   '/descargar': 'Descarga Nimzo',
-  '/gracias': 'Recibimos tu pago',
+  '/contratar': 'Contrata Nimzo',
 };
 
 const toolTitles: Record<string, string> = {
@@ -278,6 +280,7 @@ const toolTitles: Record<string, string> = {
   '/tools/queries': 'Consultas SQL',
   '/tools/links': 'Accesos rápidos',
   '/tools/app': 'App Android',
+  '/tools/billing': 'Cobro',
 };
 
 export default function App() {
@@ -309,7 +312,7 @@ export default function App() {
             >
               <Route path="/activar" element={<ActivatePage />} />
               <Route path="/descargar" element={<DownloadPage />} />
-              <Route path="/gracias" element={<ThanksPage />} />
+              <Route path="/contratar" element={<ContractPage />} />
             </Route>
             <Route
               element={
@@ -422,6 +425,7 @@ export default function App() {
                   <Route path="queries" element={<ToolsQueries />} />
                   <Route path="links" element={<ToolsLinks />} />
                   <Route path="app" element={<ToolsAppRelease />} />
+                  <Route path="billing" element={<ToolsBilling />} />
                 </Route>
                 <Route path="*" element={<NotFoundPage />} />
               </Route>

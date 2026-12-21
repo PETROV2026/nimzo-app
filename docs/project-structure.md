@@ -194,7 +194,7 @@ In the panel, packages are managed from the branch page (box **Paquetes de servi
 
 **Usuarios** (`/users`) lists every account (`profiles`) with its email, role, last sign-in and status. Admins create accounts with a temporary password, change name and role, reset passwords and deactivate or reactivate accounts. Deactivating also bans the account in Supabase Auth, so it cannot sign in or refresh its session. Nobody can change their own role or deactivate themselves, and there is always at least one active admin.
 
-Technicians who pay the Stripe subscription get their account automatically (see *Paid subscriptions* below); their edit page shows a **Suscripción** box with the status and the renewal date. Those actions need the service role key, so they go through the Edge Function `supabase/functions/admin-users` (called with `useCustomMutation({ url: 'functions/admin-users' })`). Email and last sign-in are copied from `auth.users` into `profiles` by triggers, so the list can show and search them.
+Admins register subscription payments with **Registrar pago** (above the list, and in the **Suscripción** box of a technician, which also shows the paid-until date, the state and every payment; see *Subscriptions* below). Those actions need the service role key, so they go through the Edge Function `supabase/functions/admin-users` (called with `useCustomMutation({ url: 'functions/admin-users' })`). Email and last sign-in are copied from `auth.users` into `profiles` by triggers, so the list can show and search them.
 
 #### Herramientas (developer tools)
 
@@ -203,6 +203,7 @@ The admin panel has a **Herramientas** section, visible to every `admin`:
 - **Diagnóstico** (`/tools`): calls the read-only database function `public.admin_diagnostics()` and shows each table's row count, RLS and policies, users per role, the applied migrations, and the commit and build date of the panel. It warns when a migration in the code is not applied in the cloud yet.
 - **Consultas SQL** (`/tools/queries`): a library of read-only SQL queries to copy into the Supabase SQL Editor or run with `pnpm supabase db query --linked "…"`. Nothing runs from the browser. To add one, append it to `apps/admin/src/pages/tools/queries.ts`; `pnpm test:db` runs every query on the demo data inside a read-only transaction, so a query that breaks or writes fails CI.
 - **Accesos rápidos** (`/tools/links`): links to the Supabase dashboard, GitHub and the docs.
+- **Cobro** (`/tools/billing`): the subscription price and the bank data shown on `/contratar` and in the reminders (CLABE check digit validated).
 - **App Android** (`/tools/app`): the APK that technicians download (`app-releases/android/nimzo.apk`): when it was published, its size, a download button, and **Seleccionar archivo .apk** to publish a new version (only `.apk` files up to 150 MB; asks before replacing).
 
 ### `supabase/` — database
@@ -230,7 +231,9 @@ supabase/
 │   ├── 20261130201918_technician_company_logo.sql        company logo of the technician and the company-logos bucket
 │   ├── 20261208164119_report_deliveries.sql              email delivery of each sent report (report_deliveries)
 │   ├── 20261208180504_report_pdf_and_resend.sql          report-files accepts the report PDF; admins can resend
-│   └── 20261218164304_stripe_subscriptions.sql           stripe subscriptions, handled webhook events and the app-releases bucket
+│   ├── 20261218164304_stripe_subscriptions.sql           stripe trial (removed by the next migration) and the app-releases bucket
+│   ├── 20261221160756_remove_stripe_subscriptions.sql    drops the stripe objects; the app-releases bucket stays
+│   └── 20261221160758_bank_transfer_subscriptions.sql    billing settings, subscriptions paid by transfer, payments and the daily job
 ├── functions/
 │   ├── admin-login/
 │   │   ├── handler.ts         panel sign-in: Turnstile captcha, then Supabase Auth, admins only
@@ -242,10 +245,17 @@ supabase/
 │   │   ├── report-email.ts    recipients, subject and body of the report email (tested with Node)
 │   │   ├── handler.ts         checks the caller, claims the delivery, attaches the PDF, sends, records the result
 │   │   └── index.ts           Deno entry: supabase-js with the service role and the Resend API
-│   └── stripe-webhook/
-│       ├── account-email.ts   welcome / reactivation email with the password link (tested with Node)
-│       ├── handler.ts         checks the Stripe signature, creates or reactivates the account, mirrors the subscription
-│       └── index.ts           Deno entry: supabase-js with the service role and the Resend API
+│   ├── subscriptions/
+│   │   ├── handler.ts         registers a transfer payment: creates or extends the account, emails it (tested with Node)
+│   │   └── index.ts           Deno entry: supabase-js with the service role and the Resend API
+│   ├── subscription-jobs/
+│   │   ├── handler.ts         daily reminders and deactivation after the grace period (tested with Node)
+│   │   └── index.ts           Deno entry, called by pg_cron with SUBSCRIPTION_JOBS_SECRET
+│   └── _shared/
+│       ├── cors.ts                allowed browser origins for the functions the panel calls
+│       ├── account-email.ts       welcome, payment and reminder emails (tested with Node)
+│       ├── subscription-dates.ts  covered year and stage rules, a copy of @nimzo/shared checked by a test
+│       └── resend.ts              sends an email through the Resend API
 ├── seeds/
 │   ├── demo-catalogs.sql          fake clients with branches and systems for up to 3 demo technicians
 │   ├── demo-reports.sql           3 fake sent reports for each of the 30 forms
@@ -285,15 +295,17 @@ When the tablet sends a report, it uploads the report PDF as `report.pdf` to the
 - **Panel:** the report detail has a **Correo** box (`apps/admin/src/pages/reports/email-box.tsx`) with the state, recipients, copy, send time, attempts and last error, and **Enviar correo** / **Reenviar correo** (resending asks first). Herramientas → Consultas SQL lists the reports whose email failed or was never tried.
 - Setup steps for Resend are in `docs/report-email.md`.
 
-#### Paid subscriptions (`stripe-webhook`)
+#### Subscriptions (`subscriptions`, `subscription-jobs`)
 
-Technicians pay an annual subscription ($3,500 MXN, card only) through a Stripe Payment Link, and their account is created when the payment goes through. The function `stripe-webhook` (`verify_jwt = false`; it checks the `Stripe-Signature` header itself with Web Crypto, no Stripe API key) handles three events:
+Technicians pay an annual subscription by SPEI transfer to the company account: no payment provider, no fees. The price and bank data live in `public.billing_settings` (one row, editable in Herramientas → **Cobro**, `apps/admin/src/pages/tools/billing.tsx`; readable by anyone because the public page shows them).
 
-- `checkout.session.completed` (paid subscriptions only): creates the `technician` account with the email, name and phone given to Stripe, or reactivates the technician who already had that email; never touches an admin. Saves `public.subscriptions` (one row per technician) and emails, through Resend, a link to `{PANEL_URL}/activar?token=…` built from a recovery `hashed_token` (`auth.admin.generateLink`), so no password travels by email.
-- `customer.subscription.updated` / `deleted`: mirrors the status and `current_period_end`. `canceled`, `unpaid`, `incomplete_expired` and `paused` deactivate the account (ban + `is_active = false`, like the panel); going back to `active`, `trialing` or `past_due` from one of those reactivates it. A plain renewal changes nothing, so a manual deactivation by an admin stands. Events older than `status_at` are ignored.
-- Every event id is claimed first (`claim_stripe_event`); a repeated delivery does nothing, and a failure releases the claim and answers 500 so Stripe retries.
+- **`/contratar`** (public, `apps/admin/src/pages/account/contract.tsx`): price, bank data with a copy button for the CLABE, and a form (name, email, phone) that opens WhatsApp with the receipt message ready (`whatsappLink`). Nothing typed there is stored.
+- **Registrar pago** (Usuarios, `register-payment-dialog.tsx`): the admin enters email, name, phone, amount, payment date and the optional SPEI tracking key, and sees the paid-until date before saving. The `subscriptions` function (admin with aal2) creates the `technician` account or reactivates the existing one (never an admin), computes the covered year (`coveredYear` in `@nimzo/shared`: a renewal before the end or within the 7 grace days starts the day after the current paid-until date; otherwise the year starts on the payment date) and calls `record_subscription_payment`, which inserts the payment and moves `subscriptions.paid_until` in one transaction, returns the existing payment for a repeated tracking key and fails if the date changed meanwhile (the function retries once). Then it emails "Crea tu contraseña" (a recovery `hashed_token` link to `/activar`) to a technician who never signed in, or "Registramos tu pago" with the `/descargar` link. If the email fails the payment stays and the Suscripción box offers **Reenviar correo**.
+- **Daily job** (`subscription-jobs`, 14:00 UTC = 8:00 Mexico City, `pg_cron` + `pg_net` with the project URL and `SUBSCRIPTION_JOBS_SECRET` from Supabase Vault): for each subscription it computes the stage (`subscriptionStage`: due in 8–30 days, due in 0–7 days, expired for up to 7 days, deactivated after) and emails the newest notice not sent yet, with the bank data and the WhatsApp link. At the deactivated stage it bans the account and sets `is_active = false` and `deactivated_at`. It does nothing while the bank data is incomplete, and skips accounts an admin deactivated by hand. Registering a payment clears the notices.
+- `subscription_payments` is insert-only: nobody, not even the service role, can update or delete a payment.
+- The APK is `android/nimzo.apk` in the private `app-releases` bucket, read by active technicians and admins through 10-minute signed URLs (`/activar` after choosing the password, `/descargar` after signing in), and published by admins from Herramientas → **App Android** (`/tools/app`, `apps/admin/src/pages/tools/app-release.tsx`; `appRelease` and `appReleaseFileProblem` in `@nimzo/shared`).
 
-The public pages live in the panel, outside the admin session, with an in-memory Supabase client (`apps/admin/src/pages/account/`): `/gracias` after paying, `/activar` to choose the password and download the app, `/descargar` to download it again after signing in. The APK is `android/nimzo.apk` in the private `app-releases` bucket, read by active technicians and admins through 10-minute signed URLs, and uploaded only by admins from Herramientas → **App Android** (`/tools/app`, `apps/admin/src/pages/tools/app-release.tsx`), which shows the published version and replaces it with a new `.apk` (`appRelease` and `appReleaseFileProblem` in `@nimzo/shared`). Usuarios → editar shows a **Suscripción** box. Setup, secrets and tests with Stripe test mode are in `docs/stripe-suscripciones.md`.
+Setup and the one-time steps are in `docs/suscripciones.md`.
 
 #### Applying the independent-technicians migrations (software lead, once)
 

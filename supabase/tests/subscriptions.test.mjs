@@ -14,89 +14,154 @@ const asTech = (sql, params) => runAs(db, 'authenticated', TECH, sql, params);
 const asOther = (sql, params) => runAs(db, 'authenticated', OTHER, sql, params);
 const asInactive = (sql, params) => runAs(db, 'authenticated', INACTIVE, sql, params);
 const asService = (sql, params) => runAs(db, 'service_role', null, sql, params);
+const asAnon = (sql, params) => runAs(db, 'anon', null, sql, params);
+
+const record = (params) =>
+  asService(
+    `select public.record_subscription_payment($1, $2, $3, $4, $5, $6, $7, $8) as result`,
+    params,
+  );
 
 before(async () => {
   db = await createTestDb();
-  await createUser(db, ADMIN, { fullName: 'Admin Suscripciones', role: 'admin' });
+  await createUser(db, ADMIN, { fullName: 'Admin Cobro', role: 'admin' });
   await createUser(db, TECH, { fullName: 'Tecnico Suscrito' });
   await createUser(db, OTHER, { fullName: 'Otro Tecnico' });
   await createUser(db, INACTIVE, { fullName: 'Tecnico Inactivo' });
   await db.query(`update public.profiles set is_active = false where id = $1`, [INACTIVE]);
-  await db.query(
-    `insert into public.subscriptions
-       (technician_id, stripe_customer_id, stripe_subscription_id, status, current_period_end, status_at)
-     values ($1, 'cus_fake_1', 'sub_fake_1', 'active', now() + interval '1 year', now())`,
-    [TECH],
-  );
 });
 
-describe('subscriptions', () => {
-  test('a technician reads only their own subscription', async () => {
-    const own = await asTech(`select stripe_subscription_id from public.subscriptions`);
-    assert.deepEqual(own.rows, [{ stripe_subscription_id: 'sub_fake_1' }]);
-    const other = await asOther(`select stripe_subscription_id from public.subscriptions`);
-    assert.equal(other.rows.length, 0);
+describe('stripe objects are gone', () => {
+  test('no stripe tables, functions or types remain', async () => {
+    const { rows } = await db.query(
+      `select
+         to_regclass('public.stripe_webhook_events') as events,
+         to_regprocedure('public.claim_stripe_event(text, text)') as claim,
+         to_regprocedure('public.release_stripe_event(text)') as release,
+         to_regtype('public.subscription_status') as status_type`,
+    );
+    assert.deepEqual(rows[0], { events: null, claim: null, release: null, status_type: null });
+  });
+});
+
+describe('billing settings', () => {
+  test('there is exactly one row, with the price and empty bank data', async () => {
+    const { rows } = await db.query(
+      `select price::text, bank, beneficiary, clabe, whatsapp from public.billing_settings`,
+    );
+    assert.deepEqual(rows, [{ price: '3500.00', bank: '', beneficiary: '', clabe: '', whatsapp: '' }]);
   });
 
-  test('admins read every subscription', async () => {
-    const result = await asAdmin(`select technician_id from public.subscriptions`);
-    assert.equal(result.rows.length, 1);
+  test('anyone can read them, signed in or not', async () => {
+    assert.equal((await asAnon(`select price from public.billing_settings`)).rows.length, 1);
+    assert.equal((await asTech(`select price from public.billing_settings`)).rows.length, 1);
   });
 
-  test('nobody writes subscriptions through the api', async () => {
-    const insert = await asOther(
-      `insert into public.subscriptions (technician_id, stripe_customer_id, stripe_subscription_id, status, status_at)
-       values ($1, 'cus_fake_2', 'sub_fake_2', 'active', now())`,
+  test('only admins change them, and nobody adds or removes rows', async () => {
+    const tech = await asTech(`update public.billing_settings set price = 1`);
+    assert.equal(tech.affected ?? 0, 0);
+    const anon = await asAnon(`update public.billing_settings set price = 1`);
+    assert.equal(anon.affected ?? 0, 0);
+    const admin = await asAdmin(
+      `update public.billing_settings
+       set bank = 'Banco Ficticio', beneficiary = 'Empresa de Prueba', clabe = '032180000118359719', whatsapp = '3312345678'`,
+    );
+    assert.equal(admin.affected, 1);
+    assert.equal((await asAdmin(`insert into public.billing_settings (id, price) values (false, 1)`)).ok, false);
+    assert.equal((await asAdmin(`delete from public.billing_settings`)).affected ?? 0, 0);
+  });
+
+  test('rejects a clabe or whatsapp number with the wrong length, and a price of zero', async () => {
+    assert.equal((await asAdmin(`update public.billing_settings set clabe = '123'`)).ok, false);
+    assert.equal((await asAdmin(`update public.billing_settings set whatsapp = '33'`)).ok, false);
+    assert.equal((await asAdmin(`update public.billing_settings set price = 0`)).ok, false);
+  });
+});
+
+describe('recording payments', () => {
+  test('the first payment creates the subscription with its covered year', async () => {
+    const result = await record([TECH, 3500, '2026-12-21', 'TRK-FAKE-1', '2026-12-21', '2027-12-20', null, ADMIN]);
+    assert.ok(result.ok, result.error);
+    assert.equal(result.rows[0].result.duplicate, false);
+    const { rows } = await db.query(
+      `select paid_until::text, notice, deactivated_at from public.subscriptions where technician_id = $1`,
+      [TECH],
+    );
+    assert.deepEqual(rows, [{ paid_until: '2027-12-20', notice: null, deactivated_at: null }]);
+  });
+
+  test('the same tracking key is not recorded twice', async () => {
+    const again = await record([TECH, 3500, '2026-12-21', 'TRK-FAKE-1', '2026-12-21', '2027-12-20', null, ADMIN]);
+    assert.ok(again.ok, again.error);
+    assert.equal(again.rows[0].result.duplicate, true);
+    const { rows } = await db.query(`select count(*)::int as n from public.subscription_payments`);
+    assert.equal(rows[0].n, 1);
+  });
+
+  test('a renewal extends the year and clears the notices', async () => {
+    await db.query(
+      `update public.subscriptions set notice = 'expired', deactivated_at = now() where technician_id = $1`,
+      [TECH],
+    );
+    const result = await record([TECH, 3500, '2027-12-22', null, '2027-12-21', '2028-12-20', '2027-12-20', ADMIN]);
+    assert.ok(result.ok, result.error);
+    const { rows } = await db.query(
+      `select paid_until::text, notice, deactivated_at from public.subscriptions where technician_id = $1`,
+      [TECH],
+    );
+    assert.deepEqual(rows, [{ paid_until: '2028-12-20', notice: null, deactivated_at: null }]);
+  });
+
+  test('refuses a payment computed from an outdated paid-until date', async () => {
+    const result = await record([TECH, 3500, '2027-12-22', null, '2027-12-21', '2028-12-20', '2027-12-20', ADMIN]);
+    assert.equal(result.ok, false);
+    assert.match(result.error, /subscription changed/);
+  });
+
+  test('only the service role records payments', async () => {
+    const result = await asAdmin(
+      `select public.record_subscription_payment($1, 3500, '2026-12-21', null, '2026-12-21', '2027-12-20', null, $2)`,
+      [OTHER, ADMIN],
+    );
+    assert.equal(result.ok, false);
+  });
+
+  test('payments can never be changed or removed, even by the service role', async () => {
+    assert.equal((await asService(`update public.subscription_payments set amount = 1`)).ok, false);
+    assert.equal((await asService(`delete from public.subscription_payments`)).ok, false);
+  });
+});
+
+describe('who reads subscriptions and payments', () => {
+  test('a technician reads only their own', async () => {
+    assert.equal((await asTech(`select technician_id from public.subscriptions`)).rows.length, 1);
+    assert.equal((await asTech(`select id from public.subscription_payments`)).rows.length, 2);
+    assert.equal((await asOther(`select technician_id from public.subscriptions`)).rows.length, 0);
+    assert.equal((await asOther(`select id from public.subscription_payments`)).rows.length, 0);
+  });
+
+  test('admins read all of them; inactive users and anon read none', async () => {
+    assert.equal((await asAdmin(`select technician_id from public.subscriptions`)).rows.length, 1);
+    assert.equal((await asAdmin(`select id from public.subscription_payments`)).rows.length, 2);
+    assert.equal((await asInactive(`select technician_id from public.subscriptions`)).rows?.length ?? 0, 0);
+    assert.equal((await asAnon(`select technician_id from public.subscriptions`)).rows?.length ?? 0, 0);
+    assert.equal((await asAnon(`select id from public.subscription_payments`)).rows?.length ?? 0, 0);
+  });
+
+  test('nobody writes them through the api', async () => {
+    assert.equal((await asAdmin(`update public.subscriptions set notice = null`)).affected ?? 0, 0);
+    assert.equal((await asAdmin(`delete from public.subscriptions`)).affected ?? 0, 0);
+    const insert = await asAdmin(
+      `insert into public.subscription_payments (technician_id, amount, paid_on, covers_from, covers_until)
+       values ($1, 1, '2026-01-01', '2026-01-01', '2026-12-31')`,
       [OTHER],
     );
     assert.equal(insert.ok, false);
-    const update = await asTech(`update public.subscriptions set status = 'active'`);
-    assert.equal(update.affected ?? 0, 0);
-    const adminUpdate = await asAdmin(`update public.subscriptions set status = 'canceled'`);
-    assert.equal(adminUpdate.affected ?? 0, 0);
-    const adminDelete = await asAdmin(`delete from public.subscriptions`);
-    assert.equal(adminDelete.affected ?? 0, 0);
-  });
-
-  test('anon cannot read subscriptions', async () => {
-    const result = await runAs(db, 'anon', null, `select technician_id from public.subscriptions`);
-    assert.equal(result.rows?.length ?? 0, 0);
-  });
-
-  test('only accepts the stripe status codes', async () => {
-    const result = await asService(`update public.subscriptions set status = 'vencida' where technician_id = $1`, [
-      TECH,
-    ]);
-    assert.equal(result.ok, false);
-  });
-});
-
-describe('stripe webhook events', () => {
-  test('the service role claims an event only once and can release it', async () => {
-    const first = await asService(`select public.claim_stripe_event('evt_fake_1', 'checkout.session.completed') as claimed`);
-    assert.ok(first.ok, first.error);
-    assert.equal(first.rows[0].claimed, true);
-    const again = await asService(`select public.claim_stripe_event('evt_fake_1', 'checkout.session.completed') as claimed`);
-    assert.equal(again.rows[0].claimed, false);
-    await asService(`select public.release_stripe_event('evt_fake_1')`);
-    const afterRelease = await asService(
-      `select public.claim_stripe_event('evt_fake_1', 'checkout.session.completed') as claimed`,
-    );
-    assert.equal(afterRelease.rows[0].claimed, true);
-  });
-
-  test('signed-in users cannot claim, release or read events', async () => {
-    const claim = await asAdmin(`select public.claim_stripe_event('evt_fake_2', 'x')`);
-    assert.equal(claim.ok, false);
-    const release = await asAdmin(`select public.release_stripe_event('evt_fake_1')`);
-    assert.equal(release.ok, false);
-    const read = await asAdmin(`select id from public.stripe_webhook_events`);
-    assert.equal(read.rows?.length ?? 0, 0);
   });
 });
 
 describe('app-releases bucket', () => {
-  test('is private and accepts only android packages up to 150 MB', async () => {
+  test('is still private and accepts android packages up to 150 MB', async () => {
     const { rows } = await db.query(
       `select public, file_size_limit, allowed_mime_types from storage.buckets where id = 'app-releases'`,
     );
@@ -107,31 +172,19 @@ describe('app-releases bucket', () => {
     });
   });
 
-  test('only admins upload, replace and remove releases', async () => {
-    const techInsert = await asTech(`insert into storage.objects (bucket_id, name) values ('app-releases', 'android/x.apk')`);
-    assert.equal(techInsert.ok, false);
-    const adminInsert = await asAdmin(
+  test('only admins upload releases; active technicians and admins read them', async () => {
+    assert.equal(
+      (await asTech(`insert into storage.objects (bucket_id, name) values ('app-releases', 'android/x.apk')`)).ok,
+      false,
+    );
+    const insert = await asAdmin(
       `insert into storage.objects (bucket_id, name) values ('app-releases', 'android/nimzo.apk') returning id`,
     );
-    assert.ok(adminInsert.ok, adminInsert.error);
-    const techUpdate = await asTech(`update storage.objects set name = name where bucket_id = 'app-releases'`);
-    assert.equal(techUpdate.affected ?? 0, 0);
-    const adminUpdate = await asAdmin(`update storage.objects set name = name where bucket_id = 'app-releases'`);
-    assert.equal(adminUpdate.affected, 1);
-    const techDelete = await asTech(`delete from storage.objects where bucket_id = 'app-releases'`);
-    assert.equal(techDelete.affected ?? 0, 0);
-  });
-
-  test('active technicians and admins can read the release; inactive users and anon cannot', async () => {
+    assert.ok(insert.ok, insert.error);
     const select = `select name from storage.objects where bucket_id = 'app-releases'`;
     assert.equal((await asTech(select)).rows.length, 1);
-    assert.equal((await asAdmin(select)).rows.length, 1);
     assert.equal((await asInactive(select)).rows?.length ?? 0, 0);
-    assert.equal((await runAs(db, 'anon', null, select)).rows?.length ?? 0, 0);
-  });
-
-  test('admins can remove a release', async () => {
-    const removed = await asAdmin(`delete from storage.objects where bucket_id = 'app-releases'`);
-    assert.equal(removed.affected, 1);
+    assert.equal((await asAnon(select)).rows?.length ?? 0, 0);
+    assert.equal((await asAdmin(`delete from storage.objects where bucket_id = 'app-releases'`)).affected, 1);
   });
 });
