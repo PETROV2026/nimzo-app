@@ -54,6 +54,16 @@ const pages: PageEntry[] = [
     to: '/tools/links',
     keywords: 'herramientas enlaces supabase github',
   },
+  {
+    label: 'App Android',
+    to: '/tools/app',
+    keywords: 'herramientas apk version descargar publicar tableta',
+  },
+  {
+    label: 'Cobro',
+    to: '/tools/billing',
+    keywords: 'herramientas precio clabe banco whatsapp suscripcion pago',
+  },
 ];
 
 const PAGE_SIZE = 5;

@@ -8,6 +8,37 @@ export type Database = {
   };
   public: {
     Tables: {
+      billing_settings: {
+        Row: {
+          bank: string;
+          beneficiary: string;
+          clabe: string;
+          id: boolean;
+          price: number;
+          updated_at: string;
+          whatsapp: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          bank?: string;
+          beneficiary?: string;
+          clabe?: string;
+          id?: boolean;
+          price: number;
+          updated_at?: string;
+          whatsapp?: string;
+        };
+        Update: {
+          bank?: string;
+          beneficiary?: string;
+          clabe?: string;
+          id?: boolean;
+          price?: number;
+          updated_at?: string;
+          whatsapp?: string;
+        };
+        Relationships: [];
+      };
       branches: {
         Row: {
           address: string | null;
@@ -527,6 +558,94 @@ export type Database = {
           },
         ];
       };
+      subscription_payments: {
+        Row: {
+          amount: number;
+          covers_from: string;
+          covers_until: string;
+          created_at: string;
+          id: string;
+          paid_on: string;
+          recorded_by: string | null;
+          technician_id: string;
+          tracking_key: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount: number;
+          covers_from: string;
+          covers_until: string;
+          created_at?: string;
+          id?: string;
+          paid_on: string;
+          recorded_by?: string | null;
+          technician_id: string;
+          tracking_key?: string | null;
+        };
+        Update: {
+          amount?: number;
+          covers_from?: string;
+          covers_until?: string;
+          created_at?: string;
+          id?: string;
+          paid_on?: string;
+          recorded_by?: string | null;
+          technician_id?: string;
+          tracking_key?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'subscription_payments_recorded_by_fkey';
+            columns: ['recorded_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'subscription_payments_technician_id_fkey';
+            columns: ['technician_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      subscriptions: {
+        Row: {
+          created_at: string;
+          deactivated_at: string | null;
+          notice: Database['public']['Enums']['subscription_notice'] | null;
+          paid_until: string;
+          technician_id: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          deactivated_at?: string | null;
+          notice?: Database['public']['Enums']['subscription_notice'] | null;
+          paid_until: string;
+          technician_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          deactivated_at?: string | null;
+          notice?: Database['public']['Enums']['subscription_notice'] | null;
+          paid_until?: string;
+          technician_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'subscriptions_technician_id_fkey';
+            columns: ['technician_id'];
+            isOneToOne: true;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       systems: {
         Row: {
           branch_id: string;
@@ -609,11 +728,25 @@ export type Database = {
         };
         Returns: undefined;
       };
+      record_subscription_payment: {
+        Args: {
+          admin_id: string;
+          expected_paid_until: string;
+          payment_amount: number;
+          payment_date: string;
+          payment_tracking_key: string;
+          target_technician: string;
+          year_from: string;
+          year_until: string;
+        };
+        Returns: Json;
+      };
     };
     Enums: {
       feedback_kind: 'bug' | 'idea';
       report_delivery_status: 'sending' | 'sent' | 'failed';
       service_frequency: 'weekly' | 'monthly' | 'quarterly' | 'semiannual' | 'annual';
+      subscription_notice: 'due_30' | 'due_7' | 'expired' | 'deactivated';
       system_type:
         | 'sprinkler'
         | 'hydrant'
@@ -748,6 +881,7 @@ export const Constants = {
       feedback_kind: ['bug', 'idea'],
       report_delivery_status: ['sending', 'sent', 'failed'],
       service_frequency: ['weekly', 'monthly', 'quarterly', 'semiannual', 'annual'],
+      subscription_notice: ['due_30', 'due_7', 'expired', 'deactivated'],
       system_type: [
         'sprinkler',
         'hydrant',

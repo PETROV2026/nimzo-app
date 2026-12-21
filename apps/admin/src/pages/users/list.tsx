@@ -35,6 +35,7 @@ import type { Identity } from '@/providers/auth-provider';
 import { theme } from '@/theme';
 
 import { formatLastSignIn } from './format';
+import { RegisterPaymentDialog } from './register-payment-dialog';
 import { useAdminUsers } from './use-admin-users';
 
 function NameCell({
@@ -85,6 +86,7 @@ export function UserList() {
   const gridProps = useCatalogGridProps();
   const { data: identity } = useGetIdentity<Identity>();
   const { run, pending } = useAdminUsers();
+  const [registering, setRegistering] = useState(false);
   const [search, setSearch] = useSearchParam();
   const [status, setStatus] = useOptionParam('status', statusFilters, 'all');
   const [role, setRole] = useOptionParam<UserRole | ''>('role', userRoleSchema.options, '');
@@ -173,9 +175,14 @@ export function UserList() {
       <PageHeader
         title="Usuarios"
         action={
-          <Button component={RouterLink} to="/users/create" variant="outlined" size="small">
-            Agregar usuario
-          </Button>
+          <>
+            <Button component={RouterLink} to="/users/create" variant="outlined" size="small">
+              Agregar usuario
+            </Button>
+            <Button variant="contained" size="small" onClick={() => setRegistering(true)}>
+              Registrar pago
+            </Button>
+          </>
         }
       />
 
@@ -237,6 +244,8 @@ export function UserList() {
           reportes se conservan y puedes reactivarla cuando quieras.
         </ConfirmDialog>
       )}
+
+      <RegisterPaymentDialog open={registering} onClose={() => setRegistering(false)} />
     </>
   );
 }

@@ -81,6 +81,12 @@ const loadMessages = () => import('@/pages/messages');
 const MessageList = lazy(() => loadMessages().then((module) => ({ default: module.MessageList })));
 const MessageShow = lazy(() => loadMessages().then((module) => ({ default: module.MessageShow })));
 
+const loadAccount = () => import('@/pages/account');
+
+const ActivatePage = lazy(() => loadAccount().then((module) => ({ default: module.ActivatePage })));
+const DownloadPage = lazy(() => loadAccount().then((module) => ({ default: module.DownloadPage })));
+const ContractPage = lazy(() => loadAccount().then((module) => ({ default: module.ContractPage })));
+
 const loadUsers = () => import('@/pages/users');
 
 const UserList = lazy(() => loadUsers().then((module) => ({ default: module.UserList })));
@@ -94,6 +100,10 @@ const ToolsDiagnostics = lazy(() =>
 );
 const ToolsQueries = lazy(() => loadTools().then((module) => ({ default: module.ToolsQueries })));
 const ToolsLinks = lazy(() => loadTools().then((module) => ({ default: module.ToolsLinks })));
+const ToolsBilling = lazy(() => loadTools().then((module) => ({ default: module.ToolsBilling })));
+const ToolsAppRelease = lazy(() =>
+  loadTools().then((module) => ({ default: module.ToolsAppRelease })),
+);
 
 function ProtectedLayout() {
   useEffect(() => {
@@ -239,6 +249,8 @@ const resources = [
         { label: 'Diagnóstico', to: '/tools' },
         { label: 'Consultas SQL', to: '/tools/queries' },
         { label: 'Accesos rápidos', to: '/tools/links' },
+        { label: 'App Android', to: '/tools/app' },
+        { label: 'Cobro', to: '/tools/billing' },
       ],
     },
   },
@@ -257,10 +269,18 @@ const titles: Record<string, Partial<Record<'list' | 'create' | 'edit' | 'show',
   tools: { list: 'Herramientas' },
 };
 
+const accountTitles: Record<string, string> = {
+  '/activar': 'Crea tu contraseña',
+  '/descargar': 'Descarga Nimzo',
+  '/contratar': 'Contrata Nimzo',
+};
+
 const toolTitles: Record<string, string> = {
   '/tools': 'Diagnóstico',
   '/tools/queries': 'Consultas SQL',
   '/tools/links': 'Accesos rápidos',
+  '/tools/app': 'App Android',
+  '/tools/billing': 'Cobro',
 };
 
 export default function App() {
@@ -283,6 +303,17 @@ export default function App() {
           }}
         >
           <Routes>
+            <Route
+              element={
+                <Suspense fallback={<PageLoader label="Cargando…" />}>
+                  <Outlet />
+                </Suspense>
+              }
+            >
+              <Route path="/activar" element={<ActivatePage />} />
+              <Route path="/descargar" element={<DownloadPage />} />
+              <Route path="/contratar" element={<ContractPage />} />
+            </Route>
             <Route
               element={
                 <Authenticated
@@ -393,6 +424,8 @@ export default function App() {
                   <Route index element={<ToolsDiagnostics />} />
                   <Route path="queries" element={<ToolsQueries />} />
                   <Route path="links" element={<ToolsLinks />} />
+                  <Route path="app" element={<ToolsAppRelease />} />
+                  <Route path="billing" element={<ToolsBilling />} />
                 </Route>
                 <Route path="*" element={<NotFoundPage />} />
               </Route>
@@ -417,7 +450,9 @@ export default function App() {
           <OfflineNotice />
           <DocumentTitleHandler
             handler={({ resource, action, pathname }) => {
-              const toolTitle = pathname ? toolTitles[pathname] : undefined;
+              const toolTitle = pathname
+                ? (toolTitles[pathname] ?? accountTitles[pathname])
+                : undefined;
               if (toolTitle) return `${toolTitle} | Nimzo`;
               const pages = resource?.name ? titles[resource.name] : undefined;
               const title = pages?.[action as 'list' | 'create' | 'edit' | 'show'] ?? pages?.list;
