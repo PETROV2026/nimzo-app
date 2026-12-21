@@ -203,7 +203,7 @@ The admin panel has a **Herramientas** section, visible to every `admin`:
 - **Diagnóstico** (`/tools`): calls the read-only database function `public.admin_diagnostics()` and shows each table's row count, RLS and policies, users per role, the applied migrations, and the commit and build date of the panel. It warns when a migration in the code is not applied in the cloud yet.
 - **Consultas SQL** (`/tools/queries`): a library of read-only SQL queries to copy into the Supabase SQL Editor or run with `pnpm supabase db query --linked "…"`. Nothing runs from the browser. To add one, append it to `apps/admin/src/pages/tools/queries.ts`; `pnpm test:db` runs every query on the demo data inside a read-only transaction, so a query that breaks or writes fails CI.
 - **Accesos rápidos** (`/tools/links`): links to the Supabase dashboard, GitHub and the docs.
-- **Cobro** (`/tools/billing`): the subscription price and the bank data shown on `/contratar` and in the reminders (CLABE check digit validated).
+- **Cobro** (`/tools/billing`): the subscription price and the bank data shown on `/contratar` and in the reminders (CLABE check digit validated), and the WhatsApp number for receipts, from Mexico (+52) or the United States (+1), stored with its country code (`whatsappNumber`, `splitWhatsapp`).
 - **App Android** (`/tools/app`): the APK that technicians download (`app-releases/android/nimzo.apk`): when it was published, its size, a download button, and **Seleccionar archivo .apk** to publish a new version (only `.apk` files up to 150 MB; asks before replacing).
 
 ### `supabase/` — database

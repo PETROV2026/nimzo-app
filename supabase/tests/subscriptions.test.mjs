@@ -64,16 +64,19 @@ describe('billing settings', () => {
     assert.equal(anon.affected ?? 0, 0);
     const admin = await asAdmin(
       `update public.billing_settings
-       set bank = 'Banco Ficticio', beneficiary = 'Empresa de Prueba', clabe = '032180000118359719', whatsapp = '3312345678'`,
+       set bank = 'Banco Ficticio', beneficiary = 'Empresa de Prueba', clabe = '032180000118359719', whatsapp = '523312345678'`,
     );
     assert.equal(admin.affected, 1);
     assert.equal((await asAdmin(`insert into public.billing_settings (id, price) values (false, 1)`)).ok, false);
     assert.equal((await asAdmin(`delete from public.billing_settings`)).affected ?? 0, 0);
   });
 
-  test('rejects a clabe or whatsapp number with the wrong length, and a price of zero', async () => {
+  test('rejects a bad clabe, a whatsapp number without a mexico or us country code, and a price of zero', async () => {
     assert.equal((await asAdmin(`update public.billing_settings set clabe = '123'`)).ok, false);
     assert.equal((await asAdmin(`update public.billing_settings set whatsapp = '33'`)).ok, false);
+    assert.equal((await asAdmin(`update public.billing_settings set whatsapp = '3312345678'`)).ok, false);
+    assert.equal((await asAdmin(`update public.billing_settings set whatsapp = '443312345678'`)).ok, false);
+    assert.equal((await asAdmin(`update public.billing_settings set whatsapp = '13055551234'`)).affected, 1);
     assert.equal((await asAdmin(`update public.billing_settings set price = 0`)).ok, false);
   });
 });

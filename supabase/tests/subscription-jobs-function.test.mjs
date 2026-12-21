@@ -77,7 +77,7 @@ beforeEach(() => {
     bank: 'Banco Ficticio',
     beneficiary: 'Empresa de Prueba',
     clabe: '032180000118359719',
-    whatsapp: '3312345678',
+    whatsapp: '523312345678',
   };
   rows = [];
 });
@@ -123,6 +123,13 @@ describe('subscription-jobs function: notices', () => {
     const again = await run();
     assert.deepEqual(again.body, { processed: 4, notices: 0, deactivated: 0, failed: 0 });
     assert.equal(calls.length, 0);
+  });
+
+  test('links to a united states whatsapp number with its own country code', async () => {
+    billing = { ...billing, whatsapp: '13055551234' };
+    rows = [row('week', '2027-12-25')];
+    await run();
+    assert.ok(sent()[0].text.includes('https://wa.me/13055551234?text='));
   });
 
   test('skips older notices and sends only the newest one that applies', async () => {

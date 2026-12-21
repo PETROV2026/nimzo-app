@@ -8,7 +8,10 @@ import {
   mexicoToday,
   subscriptionStage,
   subscriptionStageLabels,
+  splitWhatsapp,
+  whatsappCountries,
   whatsappLink,
+  whatsappNumber,
   whatsappProblem,
 } from '../src/subscription.ts';
 
@@ -88,11 +91,30 @@ test('a clabe needs 18 digits and a valid check digit', () => {
   );
 });
 
-test('a whatsapp number has 10 digits and links with the mexico prefix', () => {
+test('a whatsapp number has 10 digits after its country code', () => {
   assert.equal(whatsappProblem('33 1234 5678'), null);
-  assert.equal(whatsappProblem('331234567'), 'El número de WhatsApp debe tener 10 dígitos.');
   assert.equal(
-    whatsappLink('33 1234 5678', 'Hola, envío mi comprobante'),
+    whatsappProblem('331234567'),
+    'El número de WhatsApp debe tener 10 dígitos, sin la lada del país.',
+  );
+});
+
+test('whatsapp numbers are stored with their country code, mexico or the united states', () => {
+  assert.deepEqual(
+    whatsappCountries.map((country) => country.code),
+    ['52', '1'],
+  );
+  assert.equal(whatsappNumber('52', '33 1234 5678'), '523312345678');
+  assert.equal(whatsappNumber('1', '(305) 555-1234'), '13055551234');
+  assert.deepEqual(splitWhatsapp('523312345678'), { countryCode: '52', local: '3312345678' });
+  assert.deepEqual(splitWhatsapp('13055551234'), { countryCode: '1', local: '3055551234' });
+  assert.deepEqual(splitWhatsapp(''), { countryCode: '52', local: '' });
+});
+
+test('the whatsapp link uses the stored country code', () => {
+  assert.equal(
+    whatsappLink('523312345678', 'Hola, envío mi comprobante'),
     'https://wa.me/523312345678?text=Hola%2C%20env%C3%ADo%20mi%20comprobante',
   );
+  assert.equal(whatsappLink('13055551234', 'Hola'), 'https://wa.me/13055551234?text=Hola');
 });

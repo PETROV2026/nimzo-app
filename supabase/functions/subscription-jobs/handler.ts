@@ -97,7 +97,7 @@ export function createHandler(backend: JobsBackend, settings: JobsSettings) {
               bank: billing.bank,
               beneficiary: billing.beneficiary,
               clabe: billing.clabe,
-              whatsappUrl: `https://wa.me/52${billing.whatsapp}?text=${encodeURIComponent(message)}`,
+              whatsappUrl: `https://wa.me/${billing.whatsapp}?text=${encodeURIComponent(message)}`,
               contractUrl: `${panelUrl}/contratar`,
             },
           });

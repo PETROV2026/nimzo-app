@@ -87,12 +87,32 @@ export function clabeProblem(clabe: string) {
     : 'La CLABE no es válida. Revisa que la hayas copiado completa y sin errores.';
 }
 
-export function whatsappProblem(number: string) {
-  return /^\d{10}$/.test(digitsOnly(number))
+export const whatsappCountries = [
+  { code: '52', label: 'México (+52)' },
+  { code: '1', label: 'Estados Unidos (+1)' },
+] as const;
+
+export type WhatsappCountryCode = (typeof whatsappCountries)[number]['code'];
+
+export function whatsappProblem(local: string) {
+  return /^\d{10}$/.test(digitsOnly(local))
     ? null
-    : 'El número de WhatsApp debe tener 10 dígitos.';
+    : 'El número de WhatsApp debe tener 10 dígitos, sin la lada del país.';
+}
+
+export function whatsappNumber(countryCode: WhatsappCountryCode, local: string) {
+  return `${countryCode}${local.replace(/\D/g, '')}`;
+}
+
+export function splitWhatsapp(number: string): { countryCode: WhatsappCountryCode; local: string } {
+  const country = whatsappCountries.find(
+    (option) => number.startsWith(option.code) && number.length === option.code.length + 10,
+  );
+  return country
+    ? { countryCode: country.code, local: number.slice(country.code.length) }
+    : { countryCode: '52', local: number };
 }
 
 export function whatsappLink(number: string, message: string) {
-  return `https://wa.me/52${digitsOnly(number)}?text=${encodeURIComponent(message)}`;
+  return `https://wa.me/${number.replace(/\D/g, '')}?text=${encodeURIComponent(message)}`;
 }

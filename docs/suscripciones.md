@@ -41,7 +41,7 @@ Los pagos registrados no se pueden editar ni borrar desde el panel. Si hay un er
 
 ## Datos de cobro
 
-En **Herramientas → Cobro** se cambian el precio, el banco, el beneficiario, la CLABE (se revisa su dígito verificador) y el número de WhatsApp que reciben los comprobantes. Mientras falten esos datos, la página para contratar no muestra cómo pagar y no se mandan avisos.
+En **Herramientas → Cobro** se cambian el precio, el banco, el beneficiario, la CLABE (se revisa su dígito verificador) y el número de WhatsApp que recibe los comprobantes, de México (+52) o de Estados Unidos (+1): se elige el país y se escriben los 10 dígitos sin la lada. Mientras falten esos datos, la página para contratar no muestra cómo pagar y no se mandan avisos.
 
 ## Configurar (líder de software, una vez)
 

@@ -4,10 +4,19 @@ import Button from '@mui/material/Button';
 import Grid from '@mui/material/Grid2';
 import InputAdornment from '@mui/material/InputAdornment';
 import Link from '@mui/material/Link';
+import MenuItem from '@mui/material/MenuItem';
 import Skeleton from '@mui/material/Skeleton';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { clabeProblem, whatsappProblem, type BillingSettings } from '@nimzo/shared';
+import {
+  clabeProblem,
+  splitWhatsapp,
+  whatsappCountries,
+  whatsappNumber,
+  whatsappProblem,
+  type BillingSettings,
+  type WhatsappCountryCode,
+} from '@nimzo/shared';
 import { useNotification } from '@refinedev/core';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
@@ -17,7 +26,14 @@ import { Postbox } from '@/components/postbox';
 import { billingConfigured, billingQueryKey, useBillingSettings } from '@/lib/billing';
 import { supabase } from '@/lib/supabase';
 
-type Values = { price: string; bank: string; beneficiary: string; clabe: string; whatsapp: string };
+type Values = {
+  price: string;
+  bank: string;
+  beneficiary: string;
+  clabe: string;
+  whatsappCountry: WhatsappCountryCode;
+  whatsapp: string;
+};
 
 function digits(text: string) {
   return text.replace(/[\s-]/g, '');
@@ -29,7 +45,8 @@ function valuesFrom(settings: BillingSettings): Values {
     bank: settings.bank,
     beneficiary: settings.beneficiary,
     clabe: settings.clabe,
-    whatsapp: settings.whatsapp,
+    whatsappCountry: splitWhatsapp(settings.whatsapp).countryCode,
+    whatsapp: splitWhatsapp(settings.whatsapp).local,
   };
 }
 
@@ -56,7 +73,7 @@ function BillingForm({ settings }: { settings: BillingSettings }) {
     ? found
     : { price: null, bank: null, beneficiary: null, clabe: null, whatsapp: null };
 
-  const field = (name: keyof Values) => ({
+  const field = (name: Exclude<keyof Values, 'whatsappCountry'>) => ({
     value: values[name],
     onChange: (event: { target: { value: string } }) =>
       setValues((current) => ({ ...current, [name]: event.target.value })),
@@ -76,7 +93,7 @@ function BillingForm({ settings }: { settings: BillingSettings }) {
         bank: values.bank.trim(),
         beneficiary: values.beneficiary.trim(),
         clabe: digits(values.clabe),
-        whatsapp: digits(values.whatsapp),
+        whatsapp: whatsappNumber(values.whatsappCountry, values.whatsapp),
       })
       .eq('id', true);
     setSaving(false);
@@ -121,7 +138,7 @@ function BillingForm({ settings }: { settings: BillingSettings }) {
             }
           />
         </Grid>
-        <Grid size={{ xs: 12, sm: 7 }}>
+        <Grid size={12}>
           <TextField
             label="CLABE"
             required
@@ -132,11 +149,38 @@ function BillingForm({ settings }: { settings: BillingSettings }) {
         </Grid>
         <Grid size={{ xs: 12, sm: 5 }}>
           <TextField
+            select
+            label="País del WhatsApp"
+            value={values.whatsappCountry}
+            onChange={(event) =>
+              setValues((current) => ({
+                ...current,
+                whatsappCountry: event.target.value as WhatsappCountryCode,
+              }))
+            }
+            helperText=" "
+          >
+            {whatsappCountries.map((country) => (
+              <MenuItem key={country.code} value={country.code}>
+                {country.label}
+              </MenuItem>
+            ))}
+          </TextField>
+        </Grid>
+        <Grid size={{ xs: 12, sm: 7 }}>
+          <TextField
             label="WhatsApp para comprobantes"
             required
             {...field('whatsapp')}
-            helperText={shown.whatsapp ?? '10 dígitos, sin el 52.'}
-            slotProps={{ htmlInput: { inputMode: 'tel' } }}
+            helperText={shown.whatsapp ?? '10 dígitos, sin la lada del país.'}
+            slotProps={{
+              input: {
+                startAdornment: (
+                  <InputAdornment position="start">+{values.whatsappCountry}</InputAdornment>
+                ),
+              },
+              htmlInput: { inputMode: 'tel' },
+            }}
           />
         </Grid>
       </Grid>
