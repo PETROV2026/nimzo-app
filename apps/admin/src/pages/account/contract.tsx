@@ -141,7 +141,7 @@ export function ContractPage() {
                   </Button>
                 }
               />
-              <Detail label="Concepto" value="Nimzo y tu nombre" />
+              <Detail label="Concepto" value="Nimzo [TU NOMBRE]" />
             </Box>
           </Step>
 

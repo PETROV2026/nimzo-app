@@ -139,7 +139,7 @@ function paymentBlocks(billing: BillingInfo): Block[] {
         ['Banco', billing.bank],
         ['Beneficiario', billing.beneficiary],
         ['CLABE', billing.clabe],
-        ['Concepto', 'Nimzo y tu nombre'],
+        ['Concepto', 'Nimzo [TU NOMBRE]'],
       ],
     },
     {
