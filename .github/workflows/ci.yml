@@ -52,3 +52,6 @@ jobs:
         run: pnpm test:forms
       - name: Mobile unit tests
         run: pnpm test:mobile
+
+      - name: Mobile screen tests
+        run: pnpm test:screens
