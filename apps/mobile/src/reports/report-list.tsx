@@ -58,7 +58,7 @@ const emptyStates: Record<ReportStatus, { icon: IconName; title: string; descrip
   },
 };
 
-function titleOf(form: LocalServiceForm | undefined) {
+export function titleOf(form: LocalServiceForm | undefined) {
   return form ? formTitle(form) : 'Formato';
 }
 
@@ -69,7 +69,7 @@ function placeOf(snapshot: ReportSnapshot | null) {
     .join(', ');
 }
 
-function missingFields(report: LocalReport) {
+export function missingFields(report: LocalReport) {
   if (report.status !== 'draft') return 0;
   const definition = formDefinitionFor(report.formCode);
   return definition ? missingRequired(definition, report.answers).length : null;
@@ -148,18 +148,32 @@ type ReportCardProps = {
   report: LocalReport;
   form?: LocalServiceForm;
   search: string;
+  selected?: boolean;
   onDelete: (report: LocalReport) => void;
   onShare: (report: LocalReport) => void;
   onOpen: (report: LocalReport) => void;
+  onToggle?: (report: LocalReport) => void;
 };
+
+function SelectionMark({ selected }: { selected: boolean }) {
+  return selected ? (
+    <View className="size-8 items-center justify-center rounded-full bg-primary-strong">
+      <Icon name="checkmark" size={20} color={colors['on-primary']} />
+    </View>
+  ) : (
+    <View className="size-8 rounded-full border-2 border-border-strong bg-background" />
+  );
+}
 
 const ReportCard = memo(function ReportCard({
   report,
   form,
   search,
+  selected = false,
   onDelete,
   onShare,
   onOpen,
+  onToggle,
 }: ReportCardProps) {
   const title = titleOf(form);
   const status = useCardStatus(report);
@@ -214,6 +228,20 @@ const ReportCard = memo(function ReportCard({
       </View>
     </>
   );
+  if (onToggle) {
+    return (
+      <Pressable
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: selected }}
+        accessibilityLabel={label}
+        onPress={() => onToggle(report)}
+        className={`min-h-28 flex-1 flex-row items-center gap-4 overflow-hidden rounded-2xl py-4 pl-4 pr-4 ${selected ? 'border-2 border-primary-strong bg-primary/5' : 'border border-border bg-background active:bg-surface'}`}
+      >
+        <SelectionMark selected={selected} />
+        {body}
+      </Pressable>
+    );
+  }
   return (
     <View className="flex-1 flex-row items-center overflow-hidden rounded-2xl border border-border bg-background">
       {sent ? (
@@ -259,12 +287,28 @@ const ReportCard = memo(function ReportCard({
   );
 });
 
+export type ReportSelection = {
+  ids: ReadonlySet<string>;
+  onToggle: (report: LocalReport) => void;
+};
+
 type ReportListProps = {
   reports: LocalReport[];
   empty: ReactElement;
   search?: string;
   header?: ReactElement;
+  selection?: ReportSelection;
 };
+
+export function matchingReports(reports: LocalReport[], forms: LocalServiceForm[], search: string) {
+  const byCode = new Map(forms.map((form) => [form.code, form]));
+  return reports.filter((report) =>
+    matchesSearch(
+      `${titleOf(byCode.get(report.formCode))}\n${placeOf(report.snapshot)}\n${folioLabel(report)}`,
+      search,
+    ),
+  );
+}
 
 export function useStatusReports(technicianId: string, status: ReportStatus | undefined) {
   const drafts = useReports(technicianId, 'draft');
@@ -287,17 +331,24 @@ export function StatusReportList({
   reports,
   status,
   search,
+  selection,
 }: {
   reports: LocalReport[];
   status: ReportStatus;
   search: string;
+  selection?: ReportSelection;
 }) {
   return (
-    <ReportList reports={reports} empty={<EmptyState {...emptyStates[status]} />} search={search} />
+    <ReportList
+      reports={reports}
+      empty={<EmptyState {...emptyStates[status]} />}
+      search={search}
+      selection={selection}
+    />
   );
 }
 
-export function ReportList({ reports, empty, search = '', header }: ReportListProps) {
+export function ReportList({ reports, empty, search = '', header, selection }: ReportListProps) {
   const forms = useServiceForms();
 
   const byCode = new Map(forms.map((form) => [form.code, form]));
@@ -309,12 +360,7 @@ export function ReportList({ reports, empty, search = '', header }: ReportListPr
   const online = useOnline();
   const { width } = useWindowDimensions();
   const columns = width >= 1000 ? 2 : 1;
-  const shown = reports.filter((report) =>
-    matchesSearch(
-      `${titleOf(byCode.get(report.formCode))}\n${placeOf(report.snapshot)}\n${folioLabel(report)}`,
-      search,
-    ),
-  );
+  const shown = matchingReports(reports, forms, search);
   const rows = reportRows(shown, columns);
 
   const singlePress = useSinglePress();
@@ -369,9 +415,11 @@ export function ReportList({ reports, empty, search = '', header }: ReportListPr
                 report={report}
                 form={byCode.get(report.formCode)}
                 search={search}
+                selected={selection?.ids.has(report.id)}
                 onDelete={setDeleting}
                 onShare={share}
                 onOpen={open}
+                onToggle={selection?.onToggle}
               />
             ))}
             {item.length < columns ? <View className="flex-1" /> : null}

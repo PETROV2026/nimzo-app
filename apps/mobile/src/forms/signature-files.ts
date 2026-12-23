@@ -17,6 +17,12 @@ export function saveSignaturePng(png: Uint8Array) {
   return file.uri;
 }
 
+export function copySignatureFile(uri: string) {
+  const file = newSignatureFile();
+  new File(uri).copySync(file);
+  return file.uri;
+}
+
 export function copyProfileSignature(path: string) {
   const cached = cachedProfileSignature(path);
   if (!cached) return null;
