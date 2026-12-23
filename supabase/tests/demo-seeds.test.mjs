@@ -198,4 +198,42 @@ describe('demo catalogs seed', () => {
     );
     assert.deepEqual(rows[0], { reports: 0, deliveries: 0 });
   });
+
+  test('the removal script keeps the demo clients that have a report sent by hand, with that report', async () => {
+    await seedCatalogs();
+    await runSeed(reportsSql);
+    const { rows: inserted } = await db.query(
+      `with source as (
+         select * from public.reports where technician_id = $1 and snapshot @> '{"demo": true}' limit 1
+       ),
+       fresh as (select gen_random_uuid() as id)
+       insert into public.reports
+         (id, technician_id, client_id, branch_id, system_id, service_form_id, form_code, form_version,
+          answers, snapshot, supervisor_name, supervisor_signature_path, technician_signature_path,
+          started_at, signed_at)
+       select f.id, s.technician_id, s.client_id, s.branch_id, s.system_id, s.service_form_id, s.form_code,
+              s.form_version, s.answers, s.snapshot - 'demo', s.supervisor_name,
+              s.technician_id || '/' || f.id || '/supervisor.png', s.technician_id || '/' || f.id || '/technician.png',
+              s.started_at, s.signed_at
+       from source s, fresh f
+       returning client_id`,
+      [DEMO_TECH],
+    );
+    const keptClient = inserted[0].client_id;
+    const { rows: result } = await db.query(removeSql);
+    assert.equal(Number(result[0].kept_clients), 1);
+    const { rows } = await db.query(
+      `select (select count(*) from public.clients where notes = 'Datos de ejemplo')::int as demo_clients,
+              (select count(*) from public.clients where id = $1)::int as kept,
+              (select count(*) from public.branches where client_id = $1)::int as kept_branches,
+              (select count(*) from public.reports where snapshot @> '{"demo": true}')::int as demo_reports,
+              (select count(*) from public.reports)::int as reports`,
+      [keptClient],
+    );
+    assert.equal(rows[0].demo_clients, 1);
+    assert.equal(rows[0].kept, 1);
+    assert.ok(rows[0].kept_branches > 0);
+    assert.equal(rows[0].demo_reports, 0);
+    assert.equal(rows[0].reports, 1);
+  });
 });

@@ -93,6 +93,17 @@ export function awaitsSupervisor(
   );
 }
 
+export type ReportSection = 'active' | 'pending' | 'history';
+
+export function reportSection(
+  report: Pick<LocalReport, 'status' | 'snapshot'>,
+  missing: number | null,
+): ReportSection {
+  if (report.status === 'sent') return 'history';
+  if (report.status === 'pending') return 'pending';
+  return report.snapshot !== null && missing === 0 ? 'pending' : 'active';
+}
+
 export function canFinish(report: { status: ReportStatus; signedAt: string | null }) {
   return report.status === 'draft' && report.signedAt !== null;
 }

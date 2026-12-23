@@ -26,6 +26,7 @@ import {
 } from '@/reports/report-card-status';
 import {
   awaitsSupervisor,
+  reportSection,
   canDeleteReport,
   isFullySigned,
   type ReportSnapshot,
@@ -271,12 +272,14 @@ export function useStatusReports(technicianId: string, status: ReportStatus | un
   return useMemo(() => {
     if (!status) return [];
     if (status === 'sent') return reports;
-    const waiting = drafts.filter((report) => awaitsSupervisor(report, missingFields(report)));
+    const complete = drafts.filter(
+      (report) => reportSection(report, missingFields(report)) === 'pending',
+    );
     if (status === 'draft') {
-      const waitingIds = new Set(waiting.map((report) => report.id));
-      return reports.filter((report) => !waitingIds.has(report.id));
+      const completeIds = new Set(complete.map((report) => report.id));
+      return reports.filter((report) => !completeIds.has(report.id));
     }
-    return [...waiting, ...reports].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    return [...complete, ...reports].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }, [drafts, reports, status]);
 }
 
