@@ -2,13 +2,22 @@ import { randomUUID } from 'expo-crypto';
 import type { BranchDetails } from '@/clients/branches-db';
 import type { ClientDetails } from '@/clients/clients-db';
 import { db } from '@/db/database';
-import { demoAnswers, demoPumpAnswers } from '@/dev/demo-answers';
+import { demoReportSpecs } from '@/dev/demo-report-specs';
 import { demoSignaturePng } from '@/dev/demo-signature';
-import { formDefinitionCodes, formDefinitionFor, visibleValues } from '@nimzo/shared';
+import {
+  formDefinitionCodes,
+  formDefinitionFor,
+  missingRequired,
+  visibleValues,
+} from '@nimzo/shared';
 import { saveSignaturePng } from '@/forms/signature-files';
 import { deletePhoto } from '@/lib/save-photo';
-import { buildSnapshot, photoFiles } from '@/reports/report-rules';
-import { maxEmailAttempts, type ReportEmailStatus } from '@/reports/report-email-rules';
+import {
+  buildSnapshot,
+  photoFiles,
+  reportSection,
+  type ReportSection,
+} from '@/reports/report-rules';
 import { deleteSavedPdf } from '@/reports/report-pdf';
 import { notifyReports } from '@/reports/reports-db';
 
@@ -30,18 +39,6 @@ const demoBranch: BranchDetails = {
   contact_email: null,
   contact_phone: null,
 };
-
-const demoFolio = 900000;
-const sentDemoCount = 6;
-const dayMs = 24 * 60 * 60_000;
-const demoEmails: { status: ReportEmailStatus; attempts: number }[] = [
-  { status: 'sent', attempts: 1 },
-  { status: 'pending', attempts: 0 },
-  { status: 'failed', attempts: maxEmailAttempts },
-  { status: 'sending', attempts: 1 },
-  { status: 'sent', attempts: 2 },
-  { status: 'sent', attempts: 1 },
-];
 
 type DemoFiles = {
   answers: string;
@@ -72,12 +69,6 @@ function clearDemoReports(technicianId: string) {
   return rows.length;
 }
 
-function sentDemoVariants<T extends { definition: { code: string } }>(variants: T[]) {
-  const pumps = variants.filter((variant) => variant.definition.code === 'pump_performance_test');
-  const others = variants.filter((variant) => variant.definition.code !== 'pump_performance_test');
-  return [...pumps, ...others].slice(0, sentDemoCount);
-}
-
 export function deleteDemoReports(technicianId: string) {
   const removed = clearDemoReports(technicianId);
   notifyReports();
@@ -86,58 +77,52 @@ export function deleteDemoReports(technicianId: string) {
 
 export function createDemoReports(technicianId: string) {
   clearDemoReports(technicianId);
-  const snapshot = JSON.stringify(buildSnapshot(demoClient, demoBranch, null));
+  const target = buildSnapshot(demoClient, demoBranch, null);
+  const snapshot = JSON.stringify(target);
   const png = demoSignaturePng();
-  let created = 0;
-  const variants = formDefinitionCodes.flatMap((code) => {
-    const definition = formDefinitionFor(code);
-    if (!definition) return [];
-    const answers = demoAnswers(definition);
-    return code === 'pump_performance_test'
-      ? [
-          { definition, answers },
-          { definition, answers: { ...answers, ...demoPumpAnswers(false) } },
-        ]
-      : [{ definition, answers }];
-  });
-  const insert = (
-    { definition, answers }: (typeof variants)[number],
-    status: 'pending' | 'sent',
-    time: string,
-    folio: number | null,
-    email: { status: ReportEmailStatus; attempts: number } | null = null,
-  ) => {
+  const definitions = formDefinitionCodes.flatMap((code) => formDefinitionFor(code) ?? []);
+  const specs = demoReportSpecs(definitions);
+  for (const spec of specs) {
+    const time = new Date(Date.now() - spec.minutesAgo * 60_000).toISOString();
+    const signed = spec.signatures === 'both';
     db.runSync(
       `insert into reports (id, technician_id, client_id, branch_id, form_code, form_version, status,
          answers, snapshot, supervisor_name, supervisor_signature_uri, technician_signature_uri,
-         started_at, updated_at, signed_at, folio, email_status, email_attempts)
-       values (?, ?, 'demo-client', 'demo-branch', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         started_at, updated_at, signed_at, folio, email_status, email_attempts, send_error,
+         signatures_locked, edited_after_signing)
+       values (?, ?, 'demo-client', 'demo-branch', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       `demo-${randomUUID()}`,
       technicianId,
-      definition.code,
-      definition.version,
-      status,
-      JSON.stringify(visibleValues(definition, answers)),
-      snapshot,
-      'Supervisor de prueba',
-      saveSignaturePng(png),
-      saveSignaturePng(png),
+      spec.definition.code,
+      spec.definition.version,
+      spec.status,
+      JSON.stringify(visibleValues(spec.definition, spec.answers)),
+      spec.hasTarget ? snapshot : '{}',
+      spec.signatures === 'none' ? null : 'Supervisor de prueba',
+      signed ? saveSignaturePng(png) : null,
+      spec.signatures === 'none' ? null : saveSignaturePng(png),
       time,
       time,
-      time,
-      folio,
-      email?.status ?? null,
-      email?.attempts ?? 0,
+      signed ? time : null,
+      spec.folio,
+      spec.email?.status ?? null,
+      spec.email?.attempts ?? 0,
+      spec.sendError,
+      spec.status === 'draft' ? 0 : 1,
+      spec.editedAfterSigning ? 1 : 0,
     );
-    created += 1;
-  };
-  variants.forEach((variant, index) => {
-    insert(variant, 'pending', new Date(Date.now() - index * 60_000).toISOString(), null);
-  });
-  sentDemoVariants(variants).forEach((variant, index) => {
-    const time = new Date(Date.now() - (index + 1) * dayMs).toISOString();
-    insert(variant, 'sent', time, demoFolio + sentDemoCount - index, demoEmails[index] ?? null);
-  });
+  }
   notifyReports();
-  return { pending: variants.length, sent: created - variants.length };
+  const sections = specs.map((spec) => {
+    const missing =
+      spec.status === 'draft'
+        ? missingRequired(spec.definition, visibleValues(spec.definition, spec.answers)).length
+        : 0;
+    return reportSection(
+      { status: spec.status, snapshot: spec.hasTarget ? target : null },
+      missing,
+    );
+  });
+  const count = (section: ReportSection) => sections.filter((value) => value === section).length;
+  return { active: count('active'), pending: count('pending'), sent: count('history') };
 }
