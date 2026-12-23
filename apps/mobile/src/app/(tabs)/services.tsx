@@ -8,6 +8,7 @@ import { HeaderSearchButton, useHeaderSearch } from '@/components/header-search'
 import { SegmentedControl } from '@/components/segmented-control';
 import { ServiceSectionsHelp } from '@/components/service-forms/service-sections-help';
 import { ServiceFormCard } from '@/components/service-forms/service-form-card';
+import { PendingSection } from '@/components/pending/pending-section';
 import { Toast } from '@/components/toast';
 import { createdLabel } from '@/service-packages/package-rules';
 import { useSession } from '@/auth/session-provider';
@@ -85,6 +86,8 @@ export default function ServicesScreen() {
   const columns = width >= 1000 ? 4 : 3;
   const session = useSession();
   const technicianId = session.status === 'signed-in' ? session.session.user.id : '';
+  const profileSignaturePath =
+    session.status === 'signed-in' ? (session.profile?.signaturePath ?? null) : null;
   const singlePress = useSinglePress();
   const reportStatus = reportStatuses[current];
   const reports = useStatusReports(technicianId, reportStatus);
@@ -109,7 +112,18 @@ export default function ServicesScreen() {
           }}
         />
       </View>
-      {reportStatus ? (
+      {current === 'pending' ? (
+        <PendingSection
+          reports={reports}
+          forms={catalog}
+          search={headerSearch.term}
+          profileSignaturePath={profileSignaturePath}
+          onShowHistory={() => {
+            setChosen('history');
+            headerSearch.close();
+          }}
+        />
+      ) : reportStatus ? (
         <StatusReportList reports={reports} status={reportStatus} search={headerSearch.term} />
       ) : (
         <ScrollView

@@ -29,7 +29,7 @@ export const serviceSections: readonly ServiceSectionInfo[] = [
     label: 'Pendientes',
     icon: 'hourglass-outline',
     description:
-      'Los reportes con todas las respuestas: los que esperan firmas o terminarlos, y los terminados listos para enviar. Ábrelos para firmar, terminar o tocar Enviar cuando haya internet.',
+      'Los reportes con todas las respuestas: los que esperan firmas o terminarlos, y los terminados listos para enviar. Con Seleccionar puedes firmar y terminar varios de una misma sucursal a la vez, o enviar varios juntos.',
   },
   {
     value: 'history',
