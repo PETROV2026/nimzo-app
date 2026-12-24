@@ -16,6 +16,7 @@ type SeedReport = {
   answers?: Record<string, unknown>;
   status?: 'draft' | 'pending';
   signed?: boolean;
+  technicianSigned?: boolean;
 };
 
 export function resetReports() {
@@ -29,7 +30,12 @@ export function resetReports() {
   notifyReports();
 }
 
-export function seedReport({ answers = {}, status = 'draft', signed = false }: SeedReport = {}) {
+export function seedReport({
+  answers = {},
+  status = 'draft',
+  signed = false,
+  technicianSigned = signed,
+}: SeedReport = {}) {
   db.runSync(
     `insert into reports (id, technician_id, client_id, branch_id, form_code, form_version, status,
        answers, snapshot, supervisor_name, supervisor_signature_uri, technician_signature_uri,
@@ -40,11 +46,11 @@ export function seedReport({ answers = {}, status = 'draft', signed = false }: S
     JSON.stringify({ client: { name: 'Hotel Centro' }, branch: { name: 'Matriz' }, system: null }),
     signed ? 'Ana López' : null,
     signed ? 'file:///supervisor.png' : null,
-    signed ? 'file:///technician.png' : null,
+    technicianSigned ? 'file:///technician.png' : null,
     signed ? time : null,
     status === 'pending' ? 1 : 0,
     time,
-    time,
+    new Date().toISOString(),
   );
   notifyReports();
 }
