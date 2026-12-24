@@ -22,14 +22,14 @@ export const serviceSections: readonly ServiceSectionInfo[] = [
     label: 'Activos',
     icon: 'play-circle-outline',
     description:
-      'Los reportes que estás llenando. Se guardan solos en este dispositivo: ábrelos para seguir donde te quedaste.',
+      'Los reportes a los que les faltan respuestas o el cliente y la sucursal. Se guardan solos en este dispositivo: ábrelos para seguir donde te quedaste.',
   },
   {
     value: 'pending',
     label: 'Pendientes',
     icon: 'hourglass-outline',
     description:
-      'Los reportes terminados que no se pudieron enviar por falta de conexión. Ábrelos y toca Enviar cuando haya internet.',
+      'Los reportes con todas las respuestas: los que esperan firmas o terminarlos, y los terminados listos para enviar. Con Seleccionar puedes firmar y terminar varios de una misma sucursal a la vez, o enviar varios juntos.',
   },
   {
     value: 'history',

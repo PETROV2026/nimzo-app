@@ -14,6 +14,7 @@ import {
   parseSnapshot,
   photoFiles,
   reportInsert,
+  reportSection,
   resolveTarget,
   selectionProblem,
   sendOutcome,
@@ -343,4 +344,14 @@ test('a server rejection is kept, a network failure is retried', () => {
   assert.equal(sendOutcome({ code: '23514', message: 'check failed' }), 'rejected');
   assert.equal(sendOutcome({ code: '', message: 'Network request failed' }), 'retry');
   assert.equal(sendOutcome(new Error('timeout')), 'retry');
+});
+
+test('activos holds only drafts missing answers or the client and branch; complete drafts wait in pendientes', () => {
+  const target = { client: { name: 'C' }, branch: { name: 'S' }, system: null } as never;
+  assert.equal(reportSection({ status: 'draft', snapshot: null }, 0), 'active');
+  assert.equal(reportSection({ status: 'draft', snapshot: target }, 3), 'active');
+  assert.equal(reportSection({ status: 'draft', snapshot: target }, null), 'active');
+  assert.equal(reportSection({ status: 'draft', snapshot: target }, 0), 'pending');
+  assert.equal(reportSection({ status: 'pending', snapshot: target }, 0), 'pending');
+  assert.equal(reportSection({ status: 'sent', snapshot: target }, 0), 'history');
 });
