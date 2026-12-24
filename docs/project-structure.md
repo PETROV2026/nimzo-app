@@ -69,6 +69,8 @@ apps/mobile/
 │   ├── theme/
 │   │   └── colors.js         Brand palette (single source of truth for colors)
 │   └── global.css            Tailwind entry point (NativeWind)
+├── test/                     Unit tests of pure modules (pnpm test:mobile)
+├── screen-tests/             Screen tests (pnpm test:screens)
 ├── assets/                   Icons and splash screen
 ├── app.json                  App name, icon, orientation, plugins
 ├── tailwind.config.js        NativeWind / Tailwind settings
@@ -128,6 +130,26 @@ src/app/
 Each tab has a brand gray top bar (`src/components/app-header.tsx`, set as the tabs' `header`) that joins the rail into one frame: the section title large, white and left-aligned, with today's date. In portrait (bottom bar) it is 96 px tall, with the date under the title and no logo (the brand shows on the launcher icon, the splash, the login and at the top of the rail); in landscape (rail) it shrinks to 64 px, hugs the top left corner and puts the date on the same line as the title, so the content gets more room (the rail already shows the flame). The tab content sits on a canvas sheet with rounded top corners (`screenLayout` in the tabs layout). On the right of the bar sits a quiet sync pill (`src/components/connection-status.tsx`), never an alarm color, because working offline is normal in the field: "Sin conexión" when there is no connection, "3 por sincronizar" when changes are waiting and "Sincronizando…" while they upload; nothing when online with nothing pending. It waits 8 s before showing "Sin conexión" and 3 s before hiding it (`useSettledOnline`), so a flaky signal does not make it blink. The pill fades in and out, resizes smoothly when its text changes, spins its icon while syncing, pulses a yellow dot while changes wait and shrinks slightly when pressed; with reduced motion it keeps only the fades. Tapping it opens a short explanation (everything is saved on the tablet, what is still to upload, the last sync time and "Sincronizar ahora"). When pending changes finish uploading, one toast says "Todo sincronizado. Se sincronizaron …" (`src/components/sync-toast.tsx`); losing the connection shows no toast. Screens never show offline banners. User-facing copy uses one vocabulary: "este dispositivo" (never "tablet"), "sin conexión", "sincronizar"/"pendiente de sincronizar" (never "subir a la nube") and "vincular" (never "ligar"), in a professional tone that still talks to the technician as tú. an action that really needs internet says so on that action (Perfil disables editing with a note; **Enviar** without a connection leaves the report in Pendientes and says so). Client rows mark unsynced changes with a small cloud icon. Labels are in Spanish, file names in English. The navigation is adaptive (`src/components/navigation-bar.tsx`): on a tablet in landscape (at least 900 px wide) it is a vertical rail on the left; otherwise there is no tab bar and the section title in the top bar is the switcher. The rail uses the brand gray (`muted`), like the top bar, with no line between them: the Nimzo flame sits at the top, Servicios, Clientes and Notas are centered, and Perfil sits at the bottom under a thin divider (96 × 84 px items, 28 px icons). The orange of the flame is the only accent: the active tab sits on a rounded `danger-strong` pill that holds both the filled white icon and the bold white label (white on `danger-strong` passes contrast; white on `danger` would not), and inactive tabs show outline icons and labels in white at 70 %. When the technician switches tabs, the pill glides to the new one in 250 ms (ease-in-out, measured with `onLayout` and moved with Reanimated transforms, like the section indicator in the forms); with reduced motion it jumps. A press shrinks the item to 97 % in 120 ms and, on an inactive tab, shows a faint white pill. The screens themselves never slide between tabs. In portrait the title in the top bar is a button (`SectionTitleButton` in `src/components/section-menu.tsx`): the section name on a faint white pill with a chevron in a circle, which turns when the menu opens. Tapping it drops a card in the top bar gray (`muted`) from the title (220 ms, fade and slight scale) over a dimmed screen, with the four sections in 72 px rows in white: icon, name and a one-line description of what is there (`src/navigation/sections.ts`), the current one on the `danger-strong` pill with a check, and Perfil under a divider as in the rail. Choosing a section, tapping outside or the Android back button closes it. The first time, a dark bubble under the title says "Toca el título para cambiar de sección"; it disappears when tapped or when the menu is opened, and is remembered on the device (`src/navigation/section-hint.ts`). `tabBarBadge` shows a yellow count. Every tab keeps a touch target of at least 64 px. Keep the tab bar to these four destinations: new screens go inside a tab (a stack within it), not as extra tabs.
 
 **Comentarios (feedback).** The gray top bar has a chat icon (next to the magnifier, hidden while the search is open) and Perfil has an **Enviar comentarios** row; both open `FeedbackDialog` (`src/feedback/`): the technician picks **Falla** or **Idea**, writes the message and can add up to 5 photos or screenshots from the camera or the gallery (resized like report photos by `src/lib/save-photo.ts`, kept in `Paths.document/feedback`). The message, the tab it came from, the app and Android versions and the time go to the local `feedback_outbox` table, so it works offline; `src/feedback/feedback-sync.ts` uploads the photos to `feedback-files` under `{technician_id}/{message_id}/photo-N.jpg`, then inserts the row in `feedback_messages`, and deletes the local copy (a retry that finds the row or the photo already there counts as sent). Admins read them in **Mensajes** in the panel (`apps/admin/src/pages/messages/`), filtered by kind and technician, with the photos through short-lived signed URLs.
+
+#### Screen tests
+
+`pnpm test:screens` opens the real screens in memory with Jest (`jest-expo`) and React Native Testing Library, without a tablet or a connection. To run one file: `pnpm test:screens fill-form`.
+
+- `apps/mobile/screen-tests/*.test.tsx`: the tests, one file per flow (`fill-form` and `report-lists`).
+- `apps/mobile/screen-tests/reports.ts`: `resetReports` empties the database, `seedReport` saves a report to start from and `savedReport` reads it back.
+- `apps/mobile/screen-tests/mocks/expo-sqlite.js`: an in-memory SQLite database (`node:sqlite`) that runs the real migrations.
+- `apps/mobile/jest.setup.js`: what every test replaces (session, connection, Supabase, Skia). Nothing reaches the cloud.
+- `apps/mobile/jest.resolver.js`: lets Jest load Reanimated from pnpm's folders.
+
+To write a test:
+
+1. Start with `beforeEach(resetReports)` and call `seedReport` with the state you need.
+2. Open the screen with `renderRouter` and use it as the technician would: find things by their visible text or accessibility label and press or type with `userEvent`.
+3. Check what the screen shows and, for a rule, what was saved (`savedReport`).
+4. Mock only what needs the device or the network, never the rules in `src/reports/`.
+5. Break the rule on purpose once and check that the test fails.
+
+Short fields in Datos del reporte appear only after the view is measured, which does not happen in tests: put their answers in `seedReport`.
 
 ### `apps/admin` — admin panel
 
@@ -325,7 +347,8 @@ The ownership migration rebuilds the catalog tables and stops if they have rows.
 | `pnpm mobile:ios` | Opens the mobile app in the iPad simulator (quick UI preview only) |
 | `pnpm mobile` | Starts the Expo dev server (scan the QR code with Expo Go) |
 | `pnpm admin` | Admin panel at http://localhost:5173 |
-| `pnpm check` | Everything CI runs: format, lint, typecheck, build and database tests |
+| `pnpm check` | Everything CI runs: format, dependency audit, lint, typecheck, build and all the tests |
+| `pnpm test:screens` | Runs the screen tests of the mobile app |
 | `pnpm db:new <name>` | Creates a new migration file |
 | `pnpm db:status` | Shows which migrations are applied in the cloud |
 | `pnpm db:dry` | Previews pending migrations without applying them |
