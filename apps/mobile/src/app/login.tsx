@@ -101,6 +101,7 @@ export default function LoginScreen() {
           autoCapitalize="none"
           autoCorrect={false}
           autoComplete="email"
+          importantForAutofill="yes"
           keyboardType="email-address"
           returnKeyType="next"
           submitBehavior="submit"
@@ -119,6 +120,7 @@ export default function LoginScreen() {
           autoCapitalize="none"
           autoCorrect={false}
           autoComplete="current-password"
+          importantForAutofill="yes"
           autoFocus={rememberedEmail !== ''}
           returnKeyType="go"
           onSubmitEditing={handleSubmit}
