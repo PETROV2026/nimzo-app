@@ -36,5 +36,8 @@
     "prettier": "^3.10.2",
     "supabase": "^2.120.0",
     "turbo": "^2.11.14"
+  },
+  "dependencies": {
+    "papaparse": "^5.7.2"
   }
 }
