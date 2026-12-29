@@ -170,6 +170,7 @@ Migrations are checked with `pnpm db:dry` and applied only by the software lead 
 ## Left open
 
 - Moving a technician to another company: whether their past clients and reports move with them. Proposed: they stay with the old company, because reports are immutable and belong to the company that served the client.
+- **Changing a technician's role must be settled before #226.** Today (#225) turning a technician into an admin clears their company, and turning them back creates a new, empty company. Once catalogs, reports and `paid_until` are per company, that round trip leaves the technician without their clients, reports or paid time, and leaves the old company without members. Options: `admin-users` refuses technician↔admin changes (separate accounts instead); or changing back to technician asks for the company. Related: an admin setting `company_id = null` today creates a new company of one instead of being rejected.
 - When two independent technicians join one company, merging their companies and clients is out of scope. An admin moves the technicians, and their old companies' data stays apart.
 
 ## Left to the builder
