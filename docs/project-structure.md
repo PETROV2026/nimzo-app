@@ -255,7 +255,9 @@ supabase/
 │   ├── 20261208180504_report_pdf_and_resend.sql          report-files accepts the report PDF; admins can resend
 │   ├── 20261218164304_stripe_subscriptions.sql           stripe trial (removed by the next migration) and the app-releases bucket
 │   ├── 20261221160756_remove_stripe_subscriptions.sql    drops the stripe objects; the app-releases bucket stays
-│   └── 20261221160758_bank_transfer_subscriptions.sql    billing settings, subscriptions paid by transfer, payments and the daily job
+│   ├── 20261221160758_bank_transfer_subscriptions.sql    billing settings, subscriptions paid by transfer, payments and the daily job
+│   ├── 20261221163808_whatsapp_country_code.sql          WhatsApp number with country code in billing settings
+│   └── 20261229201708_companies.sql                      companies; every technician belongs to one (profiles.company_id)
 ├── functions/
 │   ├── admin-login/
 │   │   ├── handler.ts         panel sign-in: Turnstile captcha, then Supabase Auth, admins only

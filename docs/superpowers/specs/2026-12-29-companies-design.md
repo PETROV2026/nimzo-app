@@ -68,14 +68,15 @@ New table `public.companies`:
 | `name` | `text` not null | |
 | `contact_email` | `text` | billing and subscription notices |
 | `contact_phone` | `text` | |
-| `price` | `numeric(10,2)` null, `> 0` | company price; null uses `billing_settings.price` |
 | `logo_path` | `text` | `company-logos/{company_id}/...` |
 | `is_active` | `boolean` not null default true | |
 | `created_at`, `updated_at` | `timestamptz` | `private.set_updated_at()` |
 
-- `profiles.company_id uuid references companies (id) on delete restrict`. It is required for `technician` and null for `admin` (check or trigger). Only admins change it, enforced by a trigger like the one that protects `profiles.role`.
+- `profiles.company_id uuid references companies (id) on delete restrict`. It is required for `technician` and null for `admin` (check constraint). Only admins change it, enforced by `private.protect_profile_privileges()`.
+- A `before` trigger on `profiles` keeps it consistent, so the existing account-creation paths keep working unchanged. An admin never has a company. A technician created without one gets a new company of one, named after them (or `Empresa sin nombre`). A technician created with `app_metadata.company_id` joins that company, and an unknown id makes the account creation fail.
 - `private.current_company_id()`: a stable `security definer` helper returning the caller's company, used in policies as `(select private.current_company_id())`.
-- Policies: a technician reads only their own company, without `price`. Expose the technician-safe columns through a view or column grants; the builder picks. Admins (aal2, `private.is_admin()`) read and write all.
+- Policies: a technician reads only their own company. Admins (aal2, `private.is_admin()`) read, create and update all. Nothing is deleted.
+- The company price is **not** a column here. Technicians and admins both query as `authenticated`, so a column cannot be hidden from one and shown to the other; the price lives in an admin-only table (section 5).
 - Migration: one company per existing technician, named after the technician, with `contact_email` set to the technician's email. `logo_path` is copied in step 4.
 
 ### 2. Shared catalogs
@@ -110,7 +111,7 @@ New table `public.companies`:
 ### 5. Billing per company
 
 - `subscriptions` becomes keyed by `company_id`, and `subscription_payments` gets `company_id`. Keep the payment's `technician_id` only if it is useful as "who it was registered for"; the builder decides. Payments stay insert-only, and a repeated SPEI tracking key is still not recorded twice.
-- **Price:** the suggested amount is `companies.price` if set, otherwise `billing_settings.price`. `/contratar` shows the base price. Changing a price never alters registered payments; it applies from the next one. Technicians cannot read or edit a company's price through the API. They see it only in the subscription notices emailed to them.
+- **Price:** an admin-only table keyed by `company_id` (for example `company_prices`, readable and writable only by admins) holds the optional company price. The suggested amount is that price if set, otherwise `billing_settings.price`. `/contratar` shows the base price. Changing a price never alters registered payments; it applies from the next one. Technicians cannot read or edit a company's price through the API. They see it only in the subscription notices emailed to them.
 - **Registrar pago** (`subscriptions` Edge Function): the admin picks or creates the company, then creates or reactivates its technicians. Each new technician gets the "Crea tu contraseña" email, as today. `record_subscription_payment` moves the company's `paid_until` with the same year rules as today.
 - **Adding a technician mid-year:** no payment. The admin adds them to the company, and they are covered until the company's `paid_until`.
 - **`subscription-jobs`:** notices go to the company `contact_email` and to its active technicians, and show the company's price. After the 7-day grace period, the job deactivates **every** technician of the company. It still never touches accounts an admin deactivated by hand, and it never reactivates.
@@ -174,7 +175,6 @@ Migrations are checked with `pnpm db:dry` and applied only by the software lead 
 ## Left to the builder
 
 - Migration file names, order of steps, trigger and helper names.
-- How technicians read their company without `price` (view or column grants).
 - The "last edit wins" mechanism for catalogs.
 - The local storage of downloaded reports (same table recommended) and the background download scheduling.
 - Test layout in `supabase/tests/`, following `harness.mjs`.
