@@ -54,7 +54,7 @@ export async function printReport(report: ReportDetail, definition: FormDefiniti
   const answers = report.answers as FormValues;
   const snapshot = report.snapshot as ReportPdfSnapshot;
   const photoPaths = reportPhotoPaths(answers, reportFolder(report));
-  const logoPath = report.technician?.logo_path ?? null;
+  const logoPath = report.technician?.company?.logo_path ?? null;
   const [files, logos] = await Promise.all([
     signedUrls(reportFilesBucket, [
       report.supervisor_signature_path,

@@ -160,6 +160,40 @@ export type Database = {
           },
         ];
       };
+      companies: {
+        Row: {
+          contact_email: string | null;
+          contact_phone: string | null;
+          created_at: string;
+          id: string;
+          is_active: boolean;
+          logo_path: string | null;
+          name: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          contact_email?: string | null;
+          contact_phone?: string | null;
+          created_at?: string;
+          id?: string;
+          is_active?: boolean;
+          logo_path?: string | null;
+          name: string;
+          updated_at?: string;
+        };
+        Update: {
+          contact_email?: string | null;
+          contact_phone?: string | null;
+          created_at?: string;
+          id?: string;
+          is_active?: boolean;
+          logo_path?: string | null;
+          name?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       feedback_messages: {
         Row: {
           app_version: string;
@@ -211,6 +245,7 @@ export type Database = {
       profiles: {
         Row: {
           city: string | null;
+          company_id: string | null;
           created_at: string;
           email: string | null;
           full_name: string;
@@ -228,6 +263,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           city?: string | null;
+          company_id?: string | null;
           created_at?: string;
           email?: string | null;
           full_name?: string;
@@ -244,6 +280,7 @@ export type Database = {
         };
         Update: {
           city?: string | null;
+          company_id?: string | null;
           created_at?: string;
           email?: string | null;
           full_name?: string;
@@ -258,7 +295,15 @@ export type Database = {
           state?: string | null;
           updated_at?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: 'profiles_company_id_fkey';
+            columns: ['company_id'];
+            isOneToOne: false;
+            referencedRelation: 'companies';
+            referencedColumns: ['id'];
+          },
+        ];
       };
       report_deliveries: {
         Row: {

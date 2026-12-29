@@ -70,9 +70,9 @@ export async function prepareCompanyLogo(file: File): Promise<Blob | string> {
   return 'No fue posible ajustar la imagen al tamaño del reporte. Selecciona otra imagen del logotipo.';
 }
 
-export async function uploadCompanyLogo(userId: string, logo: Blob) {
+export async function uploadCompanyLogo(companyId: string, logo: Blob) {
   const extension = extensions[logo.type as keyof typeof extensions];
-  const path = `${userId}/logo-${crypto.randomUUID()}.${extension}`;
+  const path = `${companyId}/logo-${crypto.randomUUID()}.${extension}`;
   const { error } = await supabase.storage
     .from(companyLogoBucket)
     .upload(path, logo, { contentType: logo.type });
