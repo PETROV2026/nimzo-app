@@ -11,6 +11,7 @@ import { isAuthRetryableFetchError, type Session } from '@supabase/supabase-js';
 import { File } from 'expo-file-system';
 import { createContext, use, useEffect, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
+import { cacheCompanyLogo, clearCompanyLogo } from '@/lib/company-logo-cache';
 import { writeLastEmail } from '@/lib/last-email';
 import { clearCachedProfile, readCachedProfile, writeCachedProfile } from '@/lib/profile-cache';
 import { cacheProfileSignature, clearProfileSignature } from '@/lib/profile-signature';
@@ -25,6 +26,7 @@ export type Profile = {
   state: MexicanState | null;
   city: string | null;
   signaturePath: string | null;
+  companyId: string | null;
   logoPath: string | null;
 };
 
@@ -58,7 +60,9 @@ const SessionContext = createContext<SessionContextValue | null>(null);
 async function fetchMobileProfile(userId: string): Promise<Profile | null> {
   const { data, error } = await supabase
     .from('profiles')
-    .select('full_name, role, is_active, phone, state, city, signature_path, logo_path')
+    .select(
+      'full_name, role, is_active, phone, state, city, signature_path, company:companies(id, logo_path)',
+    )
     .eq('id', userId)
     .maybeSingle();
   if (error) throw error;
@@ -70,14 +74,15 @@ async function fetchMobileProfile(userId: string): Promise<Profile | null> {
     state: mexicanStateSchema.nullable().catch(null).parse(data.state),
     city: data.city,
     signaturePath: data.signature_path,
-    logoPath: data.logo_path,
+    companyId: data.company?.id ?? null,
+    logoPath: data.company?.logo_path ?? null,
   };
 }
 
 function cachedProfile(userId: string): Profile | null {
   const cached = readCachedProfile<Profile>(userId);
   return cached && typeof cached.fullName === 'string' && mobileRoles.includes(cached.role)
-    ? { ...cached, logoPath: cached.logoPath ?? null }
+    ? { ...cached, companyId: cached.companyId ?? null, logoPath: cached.logoPath ?? null }
     : null;
 }
 
@@ -96,9 +101,9 @@ async function removeOtherSignatures(userId: string, keepPath: string) {
   if (removeError) console.warn('Could not remove previous signatures.', removeError);
 }
 
-function timestampedPath(userId: string, name: string, extension: string) {
+function timestampedPath(folder: string, name: string, extension: string) {
   const date = new Date().toISOString().replace(/[:.]/g, '-');
-  return `${userId}/${name}-${date}.${extension}`;
+  return `${folder}/${name}-${date}.${extension}`;
 }
 
 const signInTimeoutMs = 20000;
@@ -159,6 +164,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         if (!nextProfile) {
           clearCachedProfile(userId);
           clearProfileSignature();
+          clearCompanyLogo();
           setAccessError(noAccessMessage);
           await supabase.auth.signOut();
           return;
@@ -186,6 +192,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     );
   }, [profileSignaturePath, online]);
 
+  const companyLogoPath = currentProfile?.logoPath ?? null;
+  useEffect(() => {
+    if (!companyLogoPath || !online) return;
+    cacheCompanyLogo(companyLogoPath).catch((error) =>
+      console.warn('Could not cache the company logo.', error),
+    );
+  }, [companyLogoPath, online]);
+
   async function signIn(email: string, password: string) {
     setAccessError(null);
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -205,6 +219,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   async function signOut() {
     clearProfileSignature();
+    clearCompanyLogo();
     if (userId) clearCachedProfile(userId);
     setAccessError(null);
     setProfile(undefined);
@@ -257,10 +272,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }
 
   async function saveLogo(logo: LogoFile | null) {
-    if (!userId || !currentProfile) return profileMissingMessage;
+    if (!currentProfile?.companyId) return profileMissingMessage;
+    const { companyId, logoPath: previousPath } = currentProfile;
     const logos = supabase.storage.from(companyLogoBucket);
     const path = logo
-      ? timestampedPath(userId, 'logo', logo.type === 'image/webp' ? 'webp' : 'png')
+      ? timestampedPath(companyId, 'logo', logo.type === 'image/webp' ? 'webp' : 'png')
       : null;
     if (logo && path) {
       const { error } = await logos.upload(path, await new File(logo.uri).bytes(), {
@@ -269,16 +285,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (error) return logoErrorMessage;
     }
     const { error } = await supabase
-      .from('profiles')
+      .from('companies')
       .update({ logo_path: path })
-      .eq('id', userId)
+      .eq('id', companyId)
       .select('id')
       .single();
     if (error) {
       if (path) await logos.remove([path]);
       return logoErrorMessage;
     }
-    if (currentProfile.logoPath) void logos.remove([currentProfile.logoPath]);
+    if (previousPath) void logos.remove([previousPath]);
     keepProfile({ ...currentProfile, logoPath: path });
     return null;
   }

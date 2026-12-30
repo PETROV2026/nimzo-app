@@ -1,4 +1,4 @@
-import { companyLogoBucket, companyLogoSourceProblem } from '@nimzo/shared';
+import { companyLogoSourceProblem } from '@nimzo/shared';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { useFocusEffect } from 'expo-router';
@@ -9,35 +9,34 @@ import { Button } from '@/components/button';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { Icon } from '@/components/icon';
 import { SectionHeader } from '@/components/section-header';
+import { cacheCompanyLogo, cachedCompanyLogo } from '@/lib/company-logo-cache';
 import { prepareCompanyLogo } from '@/lib/company-logo-image';
-import { supabase } from '@/lib/supabase';
 import { colors } from '@/theme';
 
-type SignedLogo = { path: string; url: string | null } | null;
+type LoadedLogo = { path: string; uri: string | null } | null;
 
 const plateHeight = 176;
 const logoFrame = { width: '100%', maxWidth: 360, height: 120 } as const;
 
-function useLogoUrl(path: string | null) {
-  const [signed, setSigned] = useState<SignedLogo>(null);
+function useLogoUri(path: string | null, online: boolean) {
+  const [loaded, setLoaded] = useState<LoadedLogo>(null);
 
   useEffect(() => {
     if (!path) return;
     let cancelled = false;
-    void supabase.storage
-      .from(companyLogoBucket)
-      .createSignedUrl(path, 300)
-      .then(({ data }) => {
-        if (!cancelled) setSigned({ path, url: data?.signedUrl ?? null });
+    void cacheCompanyLogo(path)
+      .catch(() => undefined)
+      .then(() => {
+        if (!cancelled) setLoaded({ path, uri: cachedCompanyLogo(path)?.uri ?? null });
       });
     return () => {
       cancelled = true;
     };
-  }, [path]);
+  }, [path, online]);
 
   return {
-    loading: Boolean(path) && signed?.path !== path,
-    url: signed?.path === path ? signed.url : null,
+    loading: Boolean(path) && loaded?.path !== path,
+    uri: loaded?.path === path ? loaded.uri : null,
   };
 }
 
@@ -93,7 +92,7 @@ type CompanyLogoCardProps = {
 };
 
 export function CompanyLogoCard({ path, online, canEdit, onSave, onSaved }: CompanyLogoCardProps) {
-  const { loading, url } = useLogoUrl(path);
+  const { loading, uri } = useLogoUri(path, online);
   const [pending, setPending] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
@@ -139,8 +138,8 @@ export function CompanyLogoCard({ path, online, canEdit, onSave, onSaved }: Comp
     await save(prepared);
   }
 
-  const offline = Boolean(path) && !online && !url && !loading;
-  const shown = pending ?? url;
+  const offline = Boolean(path) && !online && !uri && !loading;
+  const shown = pending ?? uri;
   const preview = shown ? (
     <Plate>
       <Image
@@ -179,7 +178,7 @@ export function CompanyLogoCard({ path, online, canEdit, onSave, onSaved }: Comp
     <View className="gap-5 rounded-2xl border border-border bg-background p-6">
       <SectionHeader
         title="Logotipo de tu empresa"
-        description="Se muestra en el encabezado de tus reportes en PDF."
+        description="Aparece en los reportes en PDF de todos los técnicos de tu empresa."
         action={
           path ? (
             <Button
@@ -225,7 +224,7 @@ export function CompanyLogoCard({ path, online, canEdit, onSave, onSaved }: Comp
       {confirming ? (
         <ConfirmDialog
           title="¿Eliminar tu logotipo?"
-          message="Tus próximos reportes en PDF se generarán sin logotipo hasta que cargues uno nuevo."
+          message="Los próximos reportes en PDF de toda tu empresa se generarán sin logotipo hasta que se cargue uno nuevo."
           confirmLabel="Eliminar logotipo"
           tone="destructive"
           loading={busy}
