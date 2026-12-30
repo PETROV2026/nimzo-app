@@ -44,6 +44,7 @@ export type Database = {
           address: string | null;
           city: string | null;
           client_id: string;
+          company_id: string;
           contact_email: string | null;
           contact_name: string | null;
           contact_phone: string | null;
@@ -61,6 +62,7 @@ export type Database = {
           address?: string | null;
           city?: string | null;
           client_id: string;
+          company_id: string;
           contact_email?: string | null;
           contact_name?: string | null;
           contact_phone?: string | null;
@@ -77,6 +79,7 @@ export type Database = {
           address?: string | null;
           city?: string | null;
           client_id?: string;
+          company_id?: string;
           contact_email?: string | null;
           contact_name?: string | null;
           contact_phone?: string | null;
@@ -98,6 +101,13 @@ export type Database = {
             referencedColumns: ['id'];
           },
           {
+            foreignKeyName: 'branches_company_id_fkey';
+            columns: ['company_id'];
+            isOneToOne: false;
+            referencedRelation: 'companies';
+            referencedColumns: ['id'];
+          },
+          {
             foreignKeyName: 'branches_technician_id_fkey';
             columns: ['technician_id'];
             isOneToOne: false;
@@ -108,6 +118,7 @@ export type Database = {
       };
       clients: {
         Row: {
+          company_id: string;
           contact_email: string | null;
           contact_name: string | null;
           contact_phone: string | null;
@@ -123,6 +134,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          company_id: string;
           contact_email?: string | null;
           contact_name?: string | null;
           contact_phone?: string | null;
@@ -137,6 +149,7 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          company_id?: string;
           contact_email?: string | null;
           contact_name?: string | null;
           contact_phone?: string | null;
@@ -151,6 +164,13 @@ export type Database = {
           updated_at?: string;
         };
         Relationships: [
+          {
+            foreignKeyName: 'clients_company_id_fkey';
+            columns: ['company_id'];
+            isOneToOne: false;
+            referencedRelation: 'companies';
+            referencedColumns: ['id'];
+          },
           {
             foreignKeyName: 'clients_technician_id_fkey';
             columns: ['technician_id'];
@@ -502,6 +522,7 @@ export type Database = {
       };
       service_package_forms: {
         Row: {
+          company_id: string;
           created_at: string;
           id: string;
           package_id: string;
@@ -511,6 +532,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          company_id: string;
           created_at?: string;
           id?: string;
           package_id: string;
@@ -519,6 +541,7 @@ export type Database = {
           technician_id: string;
         };
         Update: {
+          company_id?: string;
           created_at?: string;
           id?: string;
           package_id?: string;
@@ -527,6 +550,13 @@ export type Database = {
           technician_id?: string;
         };
         Relationships: [
+          {
+            foreignKeyName: 'service_package_forms_company_id_fkey';
+            columns: ['company_id'];
+            isOneToOne: false;
+            referencedRelation: 'companies';
+            referencedColumns: ['id'];
+          },
           {
             foreignKeyName: 'service_package_forms_package_id_fkey';
             columns: ['package_id'];
@@ -560,6 +590,7 @@ export type Database = {
       service_packages: {
         Row: {
           branch_id: string;
+          company_id: string;
           created_at: string;
           frequency: Database['public']['Enums']['service_frequency'];
           id: string;
@@ -570,6 +601,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           branch_id: string;
+          company_id: string;
           created_at?: string;
           frequency: Database['public']['Enums']['service_frequency'];
           id?: string;
@@ -579,6 +611,7 @@ export type Database = {
         };
         Update: {
           branch_id?: string;
+          company_id?: string;
           created_at?: string;
           frequency?: Database['public']['Enums']['service_frequency'];
           id?: string;
@@ -592,6 +625,13 @@ export type Database = {
             columns: ['branch_id'];
             isOneToOne: false;
             referencedRelation: 'branches';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'service_packages_company_id_fkey';
+            columns: ['company_id'];
+            isOneToOne: false;
+            referencedRelation: 'companies';
             referencedColumns: ['id'];
           },
           {
@@ -694,6 +734,7 @@ export type Database = {
       systems: {
         Row: {
           branch_id: string;
+          company_id: string;
           created_at: string;
           id: string;
           is_active: boolean;
@@ -708,6 +749,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           branch_id: string;
+          company_id: string;
           created_at?: string;
           id?: string;
           is_active?: boolean;
@@ -721,6 +763,7 @@ export type Database = {
         };
         Update: {
           branch_id?: string;
+          company_id?: string;
           created_at?: string;
           id?: string;
           is_active?: boolean;
@@ -738,6 +781,13 @@ export type Database = {
             columns: ['branch_id'];
             isOneToOne: false;
             referencedRelation: 'branches';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'systems_company_id_fkey';
+            columns: ['company_id'];
+            isOneToOne: false;
+            referencedRelation: 'companies';
             referencedColumns: ['id'];
           },
           {
