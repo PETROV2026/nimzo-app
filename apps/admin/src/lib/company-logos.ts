@@ -86,3 +86,12 @@ export async function uploadCompanyLogo(companyId: string, logo: Blob) {
 export async function removeCompanyLogo(path: string) {
   await supabase.storage.from(companyLogoBucket).remove([path]);
 }
+
+export async function removeOtherCompanyLogos(companyId: string, keepPath: string | null) {
+  const logos = supabase.storage.from(companyLogoBucket);
+  const { data } = await logos.list(companyId);
+  const oldPaths = (data ?? [])
+    .map(({ name }) => `${companyId}/${name}`)
+    .filter((path) => path !== keepPath);
+  if (oldPaths.length > 0) await logos.remove(oldPaths);
+}

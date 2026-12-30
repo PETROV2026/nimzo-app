@@ -140,7 +140,7 @@ export function UserEdit() {
   const { id = '' } = useParams();
   const { data: identity } = useGetIdentity<Identity>();
   const { result: user, query } = useOne<Profile>({ resource: 'profiles', id });
-  const { result: company } = useOne<Tables<'companies'>>({
+  const { result: company, query: companyQuery } = useOne<Tables<'companies'>>({
     resource: 'companies',
     id: user?.company_id ?? '',
     queryOptions: { enabled: Boolean(user?.company_id) },
@@ -303,7 +303,21 @@ export function UserEdit() {
                   name={user.full_name || user.email || ''}
                 />
               )}
-              {company && <LogoBox companyId={company.id} path={company.logo_path} />}
+              {user?.role === 'technician' &&
+                (company ? (
+                  <LogoBox companyId={company.id} path={company.logo_path} />
+                ) : (
+                  <Postbox title="Logotipo de la empresa">
+                    {companyQuery.isError ? (
+                      <Alert severity="error">
+                        No se pudo cargar la empresa. Recarga la página para intentar de nuevo.
+                      </Alert>
+                    ) : (
+                      <Skeleton variant="rectangular" height={160} />
+                    )}
+                  </Postbox>
+                ))}
+
               {user?.role === 'technician' && (
                 <SubscriptionBox
                   technicianId={user.id}

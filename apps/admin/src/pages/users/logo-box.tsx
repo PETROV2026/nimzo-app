@@ -18,6 +18,7 @@ import {
   prepareCompanyLogo,
   removeCompanyLogo,
   uploadCompanyLogo,
+  removeOtherCompanyLogos,
 } from '@/lib/company-logos';
 import { useSignedUrls } from '@/lib/use-signed-urls';
 
@@ -103,7 +104,7 @@ export function LogoBox({ companyId, path }: LogoBoxProps) {
       },
       errorNotification: { type: 'error', message: 'No fue posible guardar el logotipo' },
     });
-    if (path) void removeCompanyLogo(path);
+    void removeOtherCompanyLogos(companyId, nextPath);
   }
 
   async function handleFile(file: File | undefined) {
