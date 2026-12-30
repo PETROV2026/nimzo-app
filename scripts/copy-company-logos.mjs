@@ -39,9 +39,20 @@ async function copyLogo(source, companyId) {
   return updated.length === 1;
 }
 
-const profiles = await request(
-  '/rest/v1/profiles?select=id,logo_path,company:companies(id,logo_path)&logo_path=not.is.null&company_id=not.is.null&order=created_at',
-);
+const pageSize = 1000;
+
+async function profilesWithLogo() {
+  const profiles = [];
+  for (;;) {
+    const page = await request(
+      `/rest/v1/profiles?select=id,logo_path,company:companies(id,logo_path)&logo_path=not.is.null&company_id=not.is.null&order=created_at,id&limit=${pageSize}&offset=${profiles.length}`,
+    );
+    profiles.push(...page);
+    if (page.length < pageSize) return profiles;
+  }
+}
+
+const profiles = await profilesWithLogo();
 const done = new Set(
   profiles.filter(({ company }) => company.logo_path).map(({ company }) => company.id),
 );
