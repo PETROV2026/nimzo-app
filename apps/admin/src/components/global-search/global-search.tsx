@@ -1,3 +1,4 @@
+import ApartmentOutlined from '@mui/icons-material/ApartmentOutlined';
 import BusinessOutlined from '@mui/icons-material/BusinessOutlined';
 import DescriptionOutlined from '@mui/icons-material/DescriptionOutlined';
 import EastOutlined from '@mui/icons-material/EastOutlined';
@@ -30,6 +31,7 @@ const icons: Record<SearchKind, ReactNode> = {
   branch: <PlaceOutlined fontSize="small" />,
   system: <LocalFireDepartmentOutlined fontSize="small" />,
   form: <DescriptionOutlined fontSize="small" />,
+  company: <ApartmentOutlined fontSize="small" />,
   user: <GroupOutlined fontSize="small" />,
 };
 
@@ -173,7 +175,7 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
             setActiveIndex(0);
           }}
           onKeyDown={handleKeyDown}
-          placeholder="Buscar clientes, sucursales, sistemas, formatos, usuarios o páginas"
+          placeholder="Buscar clientes, sucursales, sistemas, formatos, empresas, usuarios o páginas"
           inputProps={{
             role: 'combobox',
             'aria-label': 'Buscar en Nimzo',

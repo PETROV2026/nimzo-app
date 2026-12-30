@@ -155,6 +155,9 @@ function AdminBar({ onOpenMenu }: { onOpenMenu?: () => void }) {
           <MenuItem component={Link} to="/forms/create" onClick={() => setAddAnchor(null)}>
             Formato
           </MenuItem>
+          <MenuItem component={Link} to="/companies/create" onClick={() => setAddAnchor(null)}>
+            Empresa
+          </MenuItem>
           <MenuItem component={Link} to="/users/create" onClick={() => setAddAnchor(null)}>
             Usuario
           </MenuItem>
