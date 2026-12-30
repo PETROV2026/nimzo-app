@@ -9,7 +9,7 @@ import {
 } from '@nimzo/shared';
 import { isAuthRetryableFetchError, type Session } from '@supabase/supabase-js';
 import { File } from 'expo-file-system';
-import { createContext, use, useEffect, useState, type ReactNode } from 'react';
+import { createContext, use, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 import { cacheCompanyLogo, clearCompanyLogo } from '@/lib/company-logo-cache';
 import { writeLastEmail } from '@/lib/last-email';
@@ -46,6 +46,7 @@ type SessionContextValue = AuthStatus & {
   updateProfile: (changes: ProfileChanges) => Promise<string | null>;
   saveSignature: (png: Uint8Array) => Promise<string | null>;
   saveLogo: (logo: LogoFile | null) => Promise<string | null>;
+  refreshProfile: () => void;
 };
 
 const mobileRoles: readonly UserRole[] = ['technician'];
@@ -86,19 +87,19 @@ function cachedProfile(userId: string): Profile | null {
     : null;
 }
 
-async function removeOtherSignatures(userId: string, keepPath: string) {
-  const signatures = supabase.storage.from(signatureBucket);
-  const { data: files, error } = await signatures.list(userId);
+async function removeOtherFiles(bucket: string, folder: string, keepPath: string | null) {
+  const storage = supabase.storage.from(bucket);
+  const { data: files, error } = await storage.list(folder);
   if (error) {
-    console.warn('Could not list previous signatures.', error);
+    console.warn('Could not list previous files.', error);
     return;
   }
   const oldPaths = files
-    .map((file) => `${userId}/${file.name}`)
+    .map((file) => `${folder}/${file.name}`)
     .filter((filePath) => filePath !== keepPath);
   if (oldPaths.length === 0) return;
-  const { error: removeError } = await signatures.remove(oldPaths);
-  if (removeError) console.warn('Could not remove previous signatures.', removeError);
+  const { error: removeError } = await storage.remove(oldPaths);
+  if (removeError) console.warn('Could not remove previous files.', removeError);
 }
 
 function timestampedPath(folder: string, name: string, extension: string) {
@@ -133,6 +134,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [accessError, setAccessError] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const online = useOnline();
+  const refreshProfile = useCallback(() => setRefreshKey((previous) => previous + 1), []);
 
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((_event, nextSession) => {
@@ -143,10 +145,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') setRefreshKey((previous) => previous + 1);
+      if (state === 'active') refreshProfile();
     });
     return () => subscription.remove();
-  }, []);
+  }, [refreshProfile]);
 
   const userId = session?.user.id ?? null;
   useReminderOwner(session === undefined ? undefined : userId);
@@ -267,13 +269,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       return 'No se pudo guardar la firma. Intenta de nuevo.';
     }
     keepProfile({ ...currentProfile, signaturePath: path });
-    void removeOtherSignatures(userId, path);
+    void removeOtherFiles(signatureBucket, userId, path);
     return null;
   }
 
   async function saveLogo(logo: LogoFile | null) {
     if (!currentProfile?.companyId) return profileMissingMessage;
-    const { companyId, logoPath: previousPath } = currentProfile;
+    const { companyId } = currentProfile;
     const logos = supabase.storage.from(companyLogoBucket);
     const path = logo
       ? timestampedPath(companyId, 'logo', logo.type === 'image/webp' ? 'webp' : 'png')
@@ -294,8 +296,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (path) await logos.remove([path]);
       return logoErrorMessage;
     }
-    if (previousPath) void logos.remove([previousPath]);
     keepProfile({ ...currentProfile, logoPath: path });
+    void removeOtherFiles(companyLogoBucket, companyId, path);
     return null;
   }
 
@@ -304,6 +306,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     writeCachedProfile(userId, nextProfile);
     setProfile(nextProfile);
     setCheckedUserId(userId);
+    refreshProfile();
   }
 
   let authStatus: AuthStatus;
@@ -327,6 +330,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         updateProfile,
         saveSignature,
         saveLogo,
+        refreshProfile,
       }}
     >
       {children}

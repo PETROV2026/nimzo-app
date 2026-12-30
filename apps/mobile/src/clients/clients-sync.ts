@@ -2,6 +2,7 @@ import type { TablesInsert } from '@nimzo/shared';
 import type { PostgrestError } from '@supabase/supabase-js';
 import { useEffect, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
+import { useSession } from '@/auth/session-provider';
 import { branchesTable } from '@/clients/branches-db';
 import { clientsTable } from '@/clients/clients-db';
 import { systemsTable } from '@/clients/systems-db';
@@ -276,7 +277,12 @@ export function useClientsSync(technicianId: string) {
     .filter(isPending)
     .map((row) => `${row.id}:${row.updatedAt}`)
     .join(',');
-  const { state } = useClientsSyncStatus();
+  const { state, lastSyncedAt } = useClientsSyncStatus();
+  const { refreshProfile } = useSession();
+
+  useEffect(() => {
+    if (lastSyncedAt) refreshProfile();
+  }, [lastSyncedAt, refreshProfile]);
 
   useEffect(() => {
     if (!technicianId || !online) return;
