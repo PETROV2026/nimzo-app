@@ -7,6 +7,7 @@ const ADMIN = '00000000-0000-0000-0000-0000000000f1';
 const TECH = '00000000-0000-0000-0000-0000000000f2';
 const COLLEAGUE = '00000000-0000-0000-0000-0000000000f3';
 const OUTSIDER = '00000000-0000-0000-0000-0000000000f4';
+const INACTIVE = '00000000-0000-0000-0000-0000000000f5';
 
 let db;
 let company;
@@ -16,6 +17,11 @@ const asAdmin = as(ADMIN);
 const asTech = as(TECH);
 const asColleague = as(COLLEAGUE);
 const asOutsider = as(OUTSIDER);
+const withoutAccess = {
+  'a deactivated technician': as(INACTIVE),
+  'an admin without the second factor': (sql, params) =>
+    runAs(db, 'authenticated', ADMIN, sql, params, { aal: 'aal1' }),
+};
 
 const setLogo = 'update public.companies set logo_path = $2 where id = $1';
 const readLogo = 'select logo_path from public.companies where id = $1';
@@ -34,9 +40,14 @@ before(async () => {
   await createUser(db, TECH, { fullName: 'Técnica Logo Empresa' });
   await createUser(db, COLLEAGUE, { fullName: 'Colega Logo Empresa' });
   await createUser(db, OUTSIDER, { fullName: 'Técnico De Otra Empresa' });
+  await createUser(db, INACTIVE, { fullName: 'Técnica Desactivada' });
   company = await companyOf(TECH);
   otherCompany = await companyOf(OUTSIDER);
   await db.query('update public.profiles set company_id = $1 where id = $2', [company, COLLEAGUE]);
+  await db.query('update public.profiles set company_id = $1, is_active = false where id = $2', [
+    company,
+    INACTIVE,
+  ]);
 });
 
 describe('company logo path', () => {
@@ -59,6 +70,7 @@ describe('company logo path', () => {
       `name = 'Otra'`,
       `contact_email = 'otro@ejemplo.com'`,
       'is_active = false',
+      'id = gen_random_uuid()',
     ]) {
       const result = await asTech(`update public.companies set ${change} where id = $1`, [company]);
       assert.equal(result.code, '42501', change);
@@ -67,7 +79,7 @@ describe('company logo path', () => {
 
   test('the logo must be in the folder of its own company', async () => {
     const result = await asTech(setLogo, [company, `${otherCompany}/logo.webp`]);
-    assert.equal(result.ok, false);
+    assert.equal(result.code, '23514');
   });
 
   test('an admin changes the logo of any company', async () => {
@@ -94,3 +106,14 @@ describe('company-logos files', () => {
     assert.equal((await asOutsider(removeFile, [path])).affected ?? 0, 0);
   });
 });
+
+for (const [who, run] of Object.entries(withoutAccess)) {
+  test(`${who} cannot change the logo or its files`, async () => {
+    const path = `${company}/logo-6.webp`;
+    await db.query(uploadFile, [path]);
+    assert.equal((await run(setLogo, [company, path])).affected ?? 0, 0);
+    assert.equal((await run(uploadFile, [`${company}/logo-7.webp`])).ok, false);
+    assert.equal((await run(readFile, [path])).rows.length, 0);
+    assert.equal((await run(removeFile, [path])).affected ?? 0, 0);
+  });
+}
