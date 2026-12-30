@@ -145,31 +145,33 @@ describe('admin-users function: create', () => {
 });
 
 describe('admin-users function: update, deactivate and reset', () => {
-  test('changes a name and role', async () => {
-    const result = await call({ action: 'update', user_id: TECH, full_name: 'Ana Admin', role: 'admin' });
+  test('changes a name', async () => {
+    const result = await call({ action: 'update', user_id: TECH, full_name: 'Ana Técnica', role: 'technician' });
     assert.equal(result.status, 200);
-    assert.deepEqual(calls, [['updateProfile', TECH, { fullName: 'Ana Admin', role: 'admin' }]]);
+    assert.deepEqual(calls, [['updateProfile', TECH, { fullName: 'Ana Técnica', role: 'technician' }]]);
   });
 
-  test('an admin cannot remove their own admin role', async () => {
+  test('never changes the role of an account', async () => {
     profiles[OTHER_ADMIN] = { role: 'admin', is_active: true };
-    const result = await call({ action: 'update', user_id: ADMIN, full_name: 'Yo', role: 'technician' });
-    assert.equal(result.status, 400);
+    for (const [id, role] of [
+      [TECH, 'admin'],
+      [OTHER_ADMIN, 'technician'],
+      [ADMIN, 'technician'],
+    ]) {
+      const result = await call({ action: 'update', user_id: id, full_name: 'Otro nombre', role });
+      assert.equal(result.status, 400, id);
+      assert.equal(
+        result.body.error,
+        'El rol de una cuenta no se puede cambiar. Crea otra cuenta con el rol que necesitas.',
+      );
+    }
     assert.deepEqual(calls, []);
-  });
-
-  test('can demote another admin while at least one active admin remains', async () => {
-    profiles[OTHER_ADMIN] = { role: 'admin', is_active: true };
-    const result = await call({ action: 'update', user_id: OTHER_ADMIN, full_name: 'Otro', role: 'technician' });
-    assert.equal(result.status, 200);
   });
 
   test('never leaves the system without an active admin', async () => {
     profiles[OTHER_ADMIN] = { role: 'admin', is_active: true };
     activeAdminsOverride = 1;
-    const demote = await call({ action: 'update', user_id: OTHER_ADMIN, full_name: 'Otro', role: 'technician' });
     const deactivate = await call({ action: 'set_active', user_id: OTHER_ADMIN, active: false });
-    assert.equal(demote.status, 400);
     assert.equal(deactivate.status, 400);
     assert.match(deactivate.body.error, /al menos un administrador/);
     assert.deepEqual(calls, []);

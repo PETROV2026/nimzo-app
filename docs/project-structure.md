@@ -258,7 +258,9 @@ supabase/
 │   ├── 20261221160758_bank_transfer_subscriptions.sql    billing settings, subscriptions paid by transfer, payments and the daily job
 │   ├── 20261221163808_whatsapp_country_code.sql          WhatsApp number with country code in billing settings
 │   ├── 20261229201708_companies.sql                      companies; every technician belongs to one (profiles.company_id)
-│   └── 20261229225955_company_logo.sql                   logo per company: permissions and company-logos folder
+│   ├── 20261229225955_company_logo.sql                   logo per company: permissions and company-logos folder
+│   ├── 20261230180000_fixed_roles.sql                    the role of an account never changes
+│   └── 20261230180002_company_catalogs.sql               catalogs shared by the technicians of a company; the most recent edit wins
 ├── functions/
 │   ├── admin-login/
 │   │   ├── handler.ts         panel sign-in: Turnstile captcha, then Supabase Auth, admins only
