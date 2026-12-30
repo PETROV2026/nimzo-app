@@ -37,7 +37,7 @@ export type ReportDetail = Report & {
     full_name: string;
     email: string | null;
     phone: string | null;
-    logo_path: string | null;
+    company: { logo_path: string | null } | null;
   } | null;
   form: { name: string; subtitle: string | null } | null;
   package: { frequency: ServiceFrequency } | null;
@@ -54,7 +54,7 @@ export function ReportShow() {
     pagination: { pageSize: 1 },
     meta: {
       select:
-        '*, technician:profiles(full_name, email, phone, logo_path), form:service_forms(name, subtitle), package:service_packages(frequency)',
+        '*, technician:profiles(full_name, email, phone, company:companies(logo_path)), form:service_forms(name, subtitle), package:service_packages(frequency)',
     },
     queryOptions: { enabled: validId },
   });

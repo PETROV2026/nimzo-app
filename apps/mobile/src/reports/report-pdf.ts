@@ -20,6 +20,7 @@ import * as Sharing from 'expo-sharing';
 import type { Profile } from '@/auth/session-provider';
 import { db } from '@/db/database';
 import { uploadReportFile } from '@/forms/signature-files';
+import { cachedCompanyLogo } from '@/lib/company-logo-cache';
 import { reportError } from '@/lib/monitoring';
 import { readCachedProfile } from '@/lib/profile-cache';
 import { supabase } from '@/lib/supabase';
@@ -126,6 +127,11 @@ async function cloudImage(bucket: string, path: string | null) {
   }
 }
 
+async function logoImage(path: string | null) {
+  const saved = path ? cachedCompanyLogo(path) : null;
+  return saved ? deviceImage(saved.uri) : cloudImage(companyLogoBucket, path);
+}
+
 async function pdfPhoto(uri: string) {
   if (!new File(uri).exists) return null;
   try {
@@ -171,7 +177,7 @@ async function deviceContent(report: LocalReport, folio: number, technician: Tec
     supervisorName: report.signatures.supervisorName,
     editedAfterSigning: report.editedAfterSigning,
     images: {
-      logo: await cloudImage(companyLogoBucket, technician.logoPath),
+      logo: await logoImage(technician.logoPath),
       supervisorSignature: await deviceImage(report.signatures.supervisorSignature),
       technicianSignature: await deviceImage(report.signatures.technicianSignature),
       photos: Object.fromEntries(
@@ -208,7 +214,7 @@ async function cloudContent(report: LocalReport, technician: Technician): Promis
     supervisorName: data.supervisor_name,
     editedAfterSigning: false,
     images: {
-      logo: await cloudImage(companyLogoBucket, technician.logoPath),
+      logo: await logoImage(technician.logoPath),
       supervisorSignature: await cloudImage(reportFilesBucket, data.supervisor_signature_path),
       technicianSignature: await cloudImage(reportFilesBucket, data.technician_signature_path),
       photos: Object.fromEntries(

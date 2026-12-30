@@ -70,9 +70,9 @@ export async function prepareCompanyLogo(file: File): Promise<Blob | string> {
   return 'No fue posible ajustar la imagen al tamaño del reporte. Selecciona otra imagen del logotipo.';
 }
 
-export async function uploadCompanyLogo(userId: string, logo: Blob) {
+export async function uploadCompanyLogo(companyId: string, logo: Blob) {
   const extension = extensions[logo.type as keyof typeof extensions];
-  const path = `${userId}/logo-${crypto.randomUUID()}.${extension}`;
+  const path = `${companyId}/logo-${crypto.randomUUID()}.${extension}`;
   const { error } = await supabase.storage
     .from(companyLogoBucket)
     .upload(path, logo, { contentType: logo.type });
@@ -85,4 +85,13 @@ export async function uploadCompanyLogo(userId: string, logo: Blob) {
 
 export async function removeCompanyLogo(path: string) {
   await supabase.storage.from(companyLogoBucket).remove([path]);
+}
+
+export async function removeOtherCompanyLogos(companyId: string, keepPath: string | null) {
+  const logos = supabase.storage.from(companyLogoBucket);
+  const { data } = await logos.list(companyId);
+  const oldPaths = (data ?? [])
+    .map(({ name }) => `${companyId}/${name}`)
+    .filter((path) => path !== keepPath);
+  if (oldPaths.length > 0) await logos.remove(oldPaths);
 }

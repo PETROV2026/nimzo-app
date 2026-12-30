@@ -179,7 +179,7 @@ export default function ProfileScreen() {
         online={online}
         canEdit={canEdit}
         onSave={saveLogo}
-        onSaved={(title) => showToast(title, 'Se mostrará en tus próximos reportes en PDF.')}
+        onSaved={(title) => showToast(title, 'Se mostrará en los próximos reportes de tu empresa.')}
       />
       <View className="gap-5 rounded-2xl border border-border bg-background p-6">
         <SectionHeader

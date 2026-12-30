@@ -7,7 +7,7 @@ import Link from '@mui/material/Link';
 import Skeleton from '@mui/material/Skeleton';
 import { alpha, styled } from '@mui/material/styles';
 import Typography from '@mui/material/Typography';
-import { companyLogoBucket, type Profile } from '@nimzo/shared';
+import { companyLogoBucket, type Tables } from '@nimzo/shared';
 import { useUpdate } from '@refinedev/core';
 import { type DragEvent, useEffect, useRef, useState } from 'react';
 
@@ -18,6 +18,7 @@ import {
   prepareCompanyLogo,
   removeCompanyLogo,
   uploadCompanyLogo,
+  removeOtherCompanyLogos,
 } from '@/lib/company-logos';
 import { useSignedUrls } from '@/lib/use-signed-urls';
 
@@ -72,11 +73,11 @@ const PlateNote = styled(Box)(({ theme }) => ({
   fontWeight: 600,
 }));
 
-type LogoBoxProps = { userId: string; path: string | null };
+type LogoBoxProps = { companyId: string; path: string | null };
 
-export function LogoBox({ userId, path }: LogoBoxProps) {
+export function LogoBox({ companyId, path }: LogoBoxProps) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const { mutateAsync: updateProfile } = useUpdate<Profile>();
+  const { mutateAsync: updateCompany } = useUpdate<Tables<'companies'>>();
   const { loading, urls } = useSignedUrls(companyLogoBucket, path ? [path] : []);
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
@@ -93,9 +94,9 @@ export function LogoBox({ userId, path }: LogoBoxProps) {
   );
 
   async function save(nextPath: string | null) {
-    await updateProfile({
-      resource: 'profiles',
-      id: userId,
+    await updateCompany({
+      resource: 'companies',
+      id: companyId,
       values: { logo_path: nextPath },
       successNotification: {
         type: 'success',
@@ -103,7 +104,7 @@ export function LogoBox({ userId, path }: LogoBoxProps) {
       },
       errorNotification: { type: 'error', message: 'No fue posible guardar el logotipo' },
     });
-    if (path) void removeCompanyLogo(path);
+    void removeOtherCompanyLogos(companyId, nextPath);
   }
 
   async function handleFile(file: File | undefined) {
@@ -114,7 +115,7 @@ export function LogoBox({ userId, path }: LogoBoxProps) {
       const prepared = await prepareCompanyLogo(file);
       if (typeof prepared === 'string') return setError(prepared);
       setPending(URL.createObjectURL(prepared));
-      const uploaded = await uploadCompanyLogo(userId, prepared).catch((uploadError: Error) => {
+      const uploaded = await uploadCompanyLogo(companyId, prepared).catch((uploadError: Error) => {
         setError(uploadError.message);
         return null;
       });
@@ -252,8 +253,8 @@ export function LogoBox({ userId, path }: LogoBoxProps) {
         </Alert>
       )}
       <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>
-        Se muestra en el encabezado de sus reportes en PDF. El técnico también puede modificarlo
-        desde Perfil en la app.
+        Se muestra en el encabezado de los reportes en PDF de todos los técnicos de la empresa.
+        Ellos también pueden modificarlo desde Perfil en la app.
       </Typography>
       <ConfirmDialog
         open={confirming}
@@ -264,7 +265,8 @@ export function LogoBox({ userId, path }: LogoBoxProps) {
         onConfirm={remove}
         onClose={() => setConfirming(false)}
       >
-        Sus próximos reportes en PDF se generarán sin logotipo hasta que se cargue uno nuevo.
+        Los próximos reportes en PDF de toda la empresa se generarán sin logotipo hasta que se
+        cargue uno nuevo.
       </ConfirmDialog>
     </Postbox>
   );
