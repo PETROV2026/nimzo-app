@@ -77,7 +77,7 @@ describe('admin', () => {
     assert.equal(result.affected, 1);
   });
 
-  test("can change another user's role", async () => {
+  test("cannot change another user's role", async () => {
     const promote = await runAs(
       db,
       'authenticated',
@@ -85,8 +85,7 @@ describe('admin', () => {
       `update public.profiles set role = 'admin' where id = $1`,
       [TECH],
     );
-    assert.equal(promote.affected, 1);
-    await db.query(`update public.profiles set role = 'technician' where id = $1`, [TECH]);
+    assert.equal(promote.ok, false);
   });
 
   test('loses access when deactivated', async () => {

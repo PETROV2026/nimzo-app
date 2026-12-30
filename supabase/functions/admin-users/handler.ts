@@ -127,9 +127,11 @@ export function createHandler(backend: UsersBackend, options: CorsOptions = {}) 
           const fullName = text(body.full_name, 'Ingresa el nombre completo.');
           const newRole = role(body.role);
           const target = await requireTarget(id);
-          if (target.role === 'admin' && newRole !== 'admin') {
-            if (id === callerId) throw new UserError(400, 'No puedes quitarte el rol de administrador.');
-            await ensureAnotherActiveAdmin(target);
+          if (newRole !== target.role) {
+            throw new UserError(
+              400,
+              'El rol de una cuenta no se puede cambiar. Crea otra cuenta con el rol que necesitas.',
+            );
           }
           await backend.updateProfile(id, { fullName, role: newRole });
           return reply(200, { id });

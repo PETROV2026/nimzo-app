@@ -10,7 +10,6 @@ const TECH = '00000000-0000-0000-0000-0000000000d2';
 const OTHER = '00000000-0000-0000-0000-0000000000d3';
 const BLANK = '00000000-0000-0000-0000-0000000000d4';
 const JOINER = '00000000-0000-0000-0000-0000000000d5';
-const SWITCHER = '00000000-0000-0000-0000-0000000000d6';
 const INACTIVE = '00000000-0000-0000-0000-0000000000d7';
 const MOVED = '00000000-0000-0000-0000-0000000000d8';
 
@@ -81,17 +80,6 @@ describe('company assignment', () => {
 
   test('a new admin has no company', async () => {
     assert.equal(await companyOf(ADMIN), null);
-  });
-
-  test('changing a technician to admin clears the company, and back to technician creates a new one', async () => {
-    await createUser(db, SWITCHER, { fullName: 'Técnico Cambiante' });
-    const first = await companyOf(SWITCHER);
-    await db.query(`update public.profiles set role = 'admin' where id = $1`, [SWITCHER]);
-    assert.equal(await companyOf(SWITCHER), null);
-    await db.query(`update public.profiles set role = 'technician' where id = $1`, [SWITCHER]);
-    const second = await companyOf(SWITCHER);
-    assert.ok(second);
-    assert.notEqual(second, first);
   });
 });
 
