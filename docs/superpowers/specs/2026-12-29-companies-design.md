@@ -92,6 +92,8 @@ New table `public.companies`:
   - inserting into an inactive company;
   - any change to `company_id`.
 - **Concurrent offline edits:** the most recent edit wins. The builder chooses the mechanism, for example a trigger that ignores an update whose client-side `updated_at` is older than the stored one, so a stale upload does not overwrite a newer edit. Losing an edit to a colleague's later edit is accepted.
+  - Built in #226: an upload that sets `updated_at` keeps it as the time of the edit (capped at `now()`), and one older than the stored edit is ignored. An upload without `updated_at`, as every app version sends today, is stamped with `now()`. The app starts sending it in #231.
+- The mobile app uploads with an upsert, and Postgres runs the insert triggers and the insert policy on the proposed row even when the row exists. For an existing id the owner trigger only copies the stored `company_id`. The rule that a technician creates rows in their own name lives in the trigger, so a colleague can upload edits to rows created by a technician who was later deactivated or moved.
 - Backfill `company_id` from the owning technician's new company.
 
 ### 3. Shared reports and files
@@ -167,10 +169,14 @@ New table `public.companies`:
 
 Migrations are checked with `pnpm db:dry` and applied only by the software lead (`pnpm supabase db push`) after review. Edge Functions are deployed the same way. Database steps must keep the current apps working until the new mobile build is out. For example, keep `technician_id` filters valid, and keep `profiles.logo_path` until the app reads the company logo.
 
+## Decided after the design
+
+- **Roles never change (#226).** Turning a technician into an admin and back would leave them in a new, empty company, without their clients, reports or paid time. The database rejects any change of `profiles.role`, `admin-users` refuses it and the panel shows the role read-only. Someone who needs the other role gets a separate account.
+
 ## Left open
 
 - Moving a technician to another company: whether their past clients and reports move with them. Proposed: they stay with the old company, because reports are immutable and belong to the company that served the client.
-- **Changing a technician's role must be settled before #226.** Today (#225) turning a technician into an admin clears their company, and turning them back creates a new, empty company. Once catalogs, reports and `paid_until` are per company, that round trip leaves the technician without their clients, reports or paid time, and leaves the old company without members. Options: `admin-users` refuses technician↔admin changes (separate accounts instead); or changing back to technician asks for the company. Related: an admin setting `company_id = null` today creates a new company of one instead of being rejected.
+- Moving a technician to another company still lets an admin set `company_id = null`, which creates a new company of one instead of being rejected.
 - When two independent technicians join one company, merging their companies and clients is out of scope. An admin moves the technicians, and their old companies' data stays apart.
 
 ## Left to the builder

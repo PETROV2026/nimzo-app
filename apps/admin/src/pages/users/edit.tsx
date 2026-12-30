@@ -169,13 +169,13 @@ export function UserEdit() {
   async function save(values: UserEditValues) {
     if (!user) return;
     const { dirtyFields } = formState;
-    const accountChanged = !!(dirtyFields.full_name || dirtyFields.role);
+    const accountChanged = !!dirtyFields.full_name;
     const detailsChanged = !!(dirtyFields.phone || dirtyFields.state || dirtyFields.city);
     const notification = { message: 'Usuario guardado', description: values.full_name };
     try {
       if (accountChanged) {
         await run(
-          { action: 'update', user_id: user.id, full_name: values.full_name, role: values.role },
+          { action: 'update', user_id: user.id, full_name: values.full_name, role: user.role },
           detailsChanged ? undefined : notification,
         );
       }
@@ -321,8 +321,8 @@ export function UserEdit() {
                         value={field.value}
                         onChange={field.onChange}
                         error={fieldState.error?.message}
-                        disabled={isSelf}
-                        helperText={isSelf ? 'No puedes cambiar tu propio rol.' : undefined}
+                        disabled
+                        helperText="El rol no se puede cambiar. Para otro rol, crea otra cuenta."
                       />
                     )}
                   />
