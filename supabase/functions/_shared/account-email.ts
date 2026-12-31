@@ -126,7 +126,30 @@ export function paymentEmail(input: { fullName: string; paidUntil: string; downl
   ]);
 }
 
-function paymentBlocks(billing: BillingInfo): Block[] {
+export function companyPaymentEmail(input: {
+  companyName: string;
+  paidUntil: string;
+  activeTechnicians: number;
+  downloadUrl: string;
+}) {
+  const technicians =
+    input.activeTechnicians === 1
+      ? 'su técnico activo'
+      : `sus ${input.activeTechnicians} técnicos activos`;
+  return render(`Registramos el pago de Nimzo de ${input.companyName}`, input.companyName, [
+    {
+      kind: 'paragraph',
+      text: `Registramos el pago de la suscripción anual a Nimzo de ${input.companyName}. Está vigente hasta el ${formatDate(input.paidUntil)} para ${technicians}.`,
+    },
+    {
+      kind: 'paragraph',
+      text: 'Cada técnico recibió un correo para entrar a la app. Los técnicos que agreguemos durante el año quedan cubiertos hasta la misma fecha, sin otro pago.',
+    },
+    { kind: 'button', label: 'Descargar la app', url: input.downloadUrl },
+  ]);
+}
+
+function paymentBlocks(billing: BillingInfo, companyName: string): Block[] {
   return [
     {
       kind: 'paragraph',
@@ -139,12 +162,12 @@ function paymentBlocks(billing: BillingInfo): Block[] {
         ['Banco', billing.bank],
         ['Beneficiario', billing.beneficiary],
         ['CLABE', billing.clabe],
-        ['Concepto', 'Nimzo [TU NOMBRE]'],
+        ['Concepto', `Nimzo ${companyName}`],
       ],
     },
     {
       kind: 'paragraph',
-      text: 'Después manda tu comprobante por WhatsApp. En cuanto registremos tu pago te llegará un correo de confirmación.',
+      text: 'Después manda el comprobante por WhatsApp. En cuanto registremos el pago te llegará un correo de confirmación.',
     },
     { kind: 'button', label: 'Enviar comprobante por WhatsApp', url: billing.whatsappUrl },
     { kind: 'small', text: `Los mismos datos están en ${billing.contractUrl}.` },
@@ -154,31 +177,33 @@ function paymentBlocks(billing: BillingInfo): Block[] {
 export function noticeEmail(input: {
   kind: NoticeKind;
   fullName: string;
+  companyName: string;
   paidUntil: string;
   billing: BillingInfo;
 }) {
   const date = formatDate(input.paidUntil);
   const lastDay = formatDate(addDays(input.paidUntil, graceDays));
+  const company = input.companyName;
   const intro: Record<NoticeKind, { subject: string; text: string }> = {
     due_30: {
-      subject: `Tu suscripción a Nimzo vence el ${date}`,
-      text: `Tu suscripción anual a Nimzo vence el ${date}. Renuévala a tiempo para seguir usando la app sin interrupciones.`,
+      subject: `La suscripción a Nimzo de ${company} vence el ${date}`,
+      text: `La suscripción anual a Nimzo de ${company} vence el ${date}. Renuévala a tiempo para seguir usando la app sin interrupciones.`,
     },
     due_7: {
-      subject: `Tu suscripción a Nimzo vence el ${date}`,
-      text: `Tu suscripción anual a Nimzo vence en unos días, el ${date}. Renuévala para seguir usando la app sin interrupciones.`,
+      subject: `La suscripción a Nimzo de ${company} vence el ${date}`,
+      text: `La suscripción anual a Nimzo de ${company} vence en unos días, el ${date}. Renuévala para seguir usando la app sin interrupciones.`,
     },
     expired: {
-      subject: 'Tu suscripción a Nimzo venció',
-      text: `Tu suscripción anual a Nimzo venció el ${date}. Tu cuenta seguirá activa hasta el ${lastDay}; después se desactivará hasta que registremos tu pago.`,
+      subject: `La suscripción a Nimzo de ${company} venció`,
+      text: `La suscripción anual a Nimzo de ${company} venció el ${date}. Las cuentas de sus técnicos seguirán activas hasta el ${lastDay}; después se desactivarán hasta que registremos el pago.`,
     },
     deactivated: {
-      subject: 'Tu cuenta de Nimzo se desactivó',
-      text: `Tu suscripción anual a Nimzo venció el ${date} y tu cuenta se desactivó. Tus clientes, reportes y datos se conservan: en cuanto registremos tu pago, la cuenta vuelve a activarse con todo.`,
+      subject: `Las cuentas de Nimzo de ${company} se desactivaron`,
+      text: `La suscripción anual a Nimzo de ${company} venció el ${date} y las cuentas de sus técnicos se desactivaron. Los clientes, reportes y datos se conservan: en cuanto registremos el pago, las cuentas vuelven a activarse con todo.`,
     },
   };
   return render(intro[input.kind].subject, input.fullName, [
     { kind: 'paragraph', text: intro[input.kind].text },
-    ...paymentBlocks(input.billing),
+    ...paymentBlocks(input.billing, company),
   ]);
 }

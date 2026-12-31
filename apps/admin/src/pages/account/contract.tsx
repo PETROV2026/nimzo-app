@@ -70,9 +70,11 @@ function Detail({ label, value, action }: { label: string; value: string; action
 export function ContractPage() {
   const [client] = useState(createAccountClient);
   const [copied, setCopied] = useState(false);
+  const [company, setCompany] = useState('');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
+  const [technicians, setTechnicians] = useState('');
   const settings = useQuery({
     queryKey: ['public-billing-settings'],
     queryFn: async () => {
@@ -89,12 +91,14 @@ export function ContractPage() {
     setCopied(true);
   }
 
-  const ready = name.trim() !== '' && emailPattern.test(email.trim());
+  const ready = company.trim() !== '' && name.trim() !== '' && emailPattern.test(email.trim());
   const message = [
-    'Hola, envío mi comprobante de pago de la suscripción anual a Nimzo.',
-    `Nombre: ${name.trim()}`,
+    'Hola, envío el comprobante de pago de la suscripción anual a Nimzo.',
+    `Empresa: ${company.trim()}`,
+    `Contacto: ${name.trim()}`,
     `Correo: ${email.trim().toLowerCase()}`,
     phone.trim() ? `Teléfono: ${phone.trim()}` : '',
+    technicians.trim() ? `Técnicos:\n${technicians.trim()}` : '',
   ]
     .filter(Boolean)
     .join('\n');
@@ -102,7 +106,7 @@ export function ContractPage() {
   return (
     <AccountLayout
       title="Contrata Nimzo"
-      description="La suscripción anual te da acceso a la app para hacer y enviar tus reportes de servicio durante un año."
+      description="La suscripción anual da acceso a la app a todos los técnicos de tu empresa, para hacer y enviar sus reportes de servicio durante un año."
     >
       {settings.isLoading ? (
         <Skeleton height={240} />
@@ -112,12 +116,18 @@ export function ContractPage() {
         </Notice>
       ) : (
         <Stack spacing={3.5}>
-          <Typography sx={{ fontSize: 32, fontWeight: 700, lineHeight: 1.2 }}>
-            {formatMoney(Number(billing.price))}{' '}
-            <Box component="span" sx={{ fontSize: 18, fontWeight: 500, color: tokens.gray }}>
-              MXN al año
-            </Box>
-          </Typography>
+          <Box>
+            <Typography sx={{ fontSize: 32, fontWeight: 700, lineHeight: 1.2 }}>
+              {formatMoney(Number(billing.price))}{' '}
+              <Box component="span" sx={{ fontSize: 18, fontWeight: 500, color: tokens.gray }}>
+                MXN al año por empresa
+              </Box>
+            </Typography>
+            <Typography sx={{ color: tokens.gray, mt: 1 }}>
+              Un solo pago cubre a todos los técnicos de tu empresa. Si trabajas por tu cuenta, tu
+              empresa eres tú.
+            </Typography>
+          </Box>
 
           <Step number={1} title="Haz una transferencia SPEI">
             <Typography sx={{ color: tokens.gray, mb: 1 }}>
@@ -141,18 +151,27 @@ export function ContractPage() {
                   </Button>
                 }
               />
-              <Detail label="Concepto" value="Nimzo [TU NOMBRE]" />
+              <Detail label="Concepto" value="Nimzo [NOMBRE DE TU EMPRESA]" />
             </Box>
           </Step>
 
           <Step number={2} title="Manda tu comprobante por WhatsApp">
             <Typography sx={{ color: tokens.gray, mb: 2 }}>
-              Escribe tus datos: con ellos creamos tu cuenta. Al tocar el botón se abre WhatsApp con
-              el mensaje listo; adjunta la captura o el PDF de tu transferencia.
+              Escribe los datos de tu empresa: con ellos creamos las cuentas. Al tocar el botón se
+              abre WhatsApp con el mensaje listo; adjunta la captura o el PDF de tu transferencia.
             </Typography>
             <Stack spacing={2}>
               <TextField
-                label="Nombre completo"
+                label="Nombre de la empresa"
+                value={company}
+                onChange={(event) => setCompany(event.target.value)}
+                autoComplete="organization"
+                helperText="Si trabajas por tu cuenta, escribe tu nombre."
+                size="medium"
+                fullWidth
+              />
+              <TextField
+                label="Tu nombre completo"
                 value={name}
                 onChange={(event) => setName(event.target.value)}
                 autoComplete="name"
@@ -165,7 +184,7 @@ export function ContractPage() {
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 autoComplete="email"
-                helperText="Con este correo iniciarás sesión en la app."
+                helperText="Con este correo iniciarás sesión en la app y recibirás los avisos de renovación."
                 size="medium"
                 fullWidth
               />
@@ -174,6 +193,16 @@ export function ContractPage() {
                 value={phone}
                 onChange={(event) => setPhone(event.target.value)}
                 autoComplete="tel"
+                size="medium"
+                fullWidth
+              />
+              <TextField
+                label="Otros técnicos que usarán la app (opcional)"
+                value={technicians}
+                onChange={(event) => setTechnicians(event.target.value)}
+                helperText="Nombre y correo de cada uno, uno por línea. También puedes agregarlos después."
+                multiline
+                minRows={3}
                 size="medium"
                 fullWidth
               />
@@ -192,7 +221,7 @@ export function ContractPage() {
               </Button>
               {!ready ? (
                 <Typography sx={{ fontSize: 14, color: tokens.muted }}>
-                  Escribe tu nombre y un correo válido para continuar.
+                  Escribe el nombre de la empresa, tu nombre y un correo válido para continuar.
                 </Typography>
               ) : null}
             </Stack>
@@ -200,8 +229,8 @@ export function ContractPage() {
 
           <Step number={3} title="Recibe tu acceso">
             <Typography sx={{ color: tokens.gray }}>
-              Cuando registremos tu pago te llegará un correo para crear tu contraseña y descargar
-              la app.
+              Cuando registremos el pago, cada técnico recibirá un correo para crear su contraseña y
+              descargar la app.
             </Typography>
           </Step>
         </Stack>

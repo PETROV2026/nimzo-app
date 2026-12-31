@@ -2,6 +2,7 @@ import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Chip from '@mui/material/Chip';
+import Link from '@mui/material/Link';
 import Skeleton from '@mui/material/Skeleton';
 import Stack from '@mui/material/Stack';
 import Table from '@mui/material/Table';
@@ -10,43 +11,18 @@ import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
-import {
-  mexicoToday,
-  subscriptionStage,
-  subscriptionStageLabels,
-  type Subscription,
-  type SubscriptionPayment,
-} from '@nimzo/shared';
+import { mexicoToday, subscriptionStage, subscriptionStageLabels } from '@nimzo/shared';
 import { useNotification } from '@refinedev/core';
-import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import { Link as RouterLink } from 'react-router';
 
 import { DetailItem } from '@/components/detail-item';
 import { Postbox } from '@/components/postbox';
-import { formatDay, formatMoney } from '@/lib/billing';
-import { supabase } from '@/lib/supabase';
+import { formatDay, formatMoney, useBillingSettings } from '@/lib/billing';
 
-import { RegisterPaymentDialog, type PaymentTarget } from './register-payment-dialog';
-import { subscriptionQueryKey, useSubscriptionActions } from './use-subscriptions';
-
-type SubscriptionData = {
-  subscription: Subscription | null;
-  payments: SubscriptionPayment[];
-};
-
-async function loadSubscription(technicianId: string): Promise<SubscriptionData> {
-  const [subscription, payments] = await Promise.all([
-    supabase.from('subscriptions').select('*').eq('technician_id', technicianId).maybeSingle(),
-    supabase
-      .from('subscription_payments')
-      .select('*')
-      .eq('technician_id', technicianId)
-      .order('covers_from', { ascending: false }),
-  ]);
-  if (subscription.error) throw subscription.error;
-  if (payments.error) throw payments.error;
-  return { subscription: subscription.data, payments: payments.data };
-}
+import { PriceDialog } from './price-dialog';
+import { RegisterPaymentDialog, type PaymentCompany } from './register-payment-dialog';
+import { useCompanySubscription, useSubscriptionActions } from './use-subscriptions';
 
 const stageColor = {
   current: 'primary',
@@ -56,27 +32,33 @@ const stageColor = {
   deactivated: 'default',
 } as const;
 
+type SubscriptionBoxProps = {
+  company: PaymentCompany;
+  technician?: { id: string; email: string; isActive: boolean };
+  editablePrice?: boolean;
+};
+
 export function SubscriptionBox({
-  technicianId,
-  target,
-}: {
-  technicianId: string;
-  target: PaymentTarget;
-}) {
+  company,
+  technician,
+  editablePrice = false,
+}: SubscriptionBoxProps) {
   const { open: notify } = useNotification();
   const { resendEmail, pending } = useSubscriptionActions();
+  const billing = useBillingSettings();
   const [registering, setRegistering] = useState(false);
-  const query = useQuery({
-    queryKey: subscriptionQueryKey(technicianId),
-    queryFn: () => loadSubscription(technicianId),
-  });
+  const [editingPrice, setEditingPrice] = useState(false);
+  const query = useCompanySubscription(company.id);
   const subscription = query.data?.subscription;
   const payments = query.data?.payments ?? [];
+  const companyPrice = query.data?.price ? Number(query.data.price.price) : null;
+  const basePrice = billing.data ? Number(billing.data.price) : undefined;
   const stage = subscription ? subscriptionStage(subscription.paid_until, mexicoToday()) : null;
 
   async function resend() {
+    if (!technician) return;
     try {
-      const result = await resendEmail(technicianId);
+      const result = await resendEmail(technician.id);
       notify?.({
         type: result.email === 'failed' ? 'error' : 'success',
         message: result.email === 'sent' ? 'Correo reenviado' : 'No se pudo enviar el correo',
@@ -87,31 +69,49 @@ export function SubscriptionBox({
   }
 
   return (
-    <Postbox title="Suscripción">
+    <Postbox title="Suscripción de la empresa">
       {query.isLoading ? (
         <Skeleton height={96} />
       ) : query.isError ? (
         <Alert severity="error">No fue posible consultar la suscripción. Recarga la página.</Alert>
       ) : (
         <Stack spacing={2}>
-          {!subscription || !stage ? (
-            <Typography color="text.secondary">
-              Esta cuenta no tiene pagos registrados. Se administra a mano desde esta página hasta
-              que registres su primer pago.
-            </Typography>
-          ) : (
-            <Box>
-              <DetailItem label="Estado">
-                <Chip
-                  size="small"
-                  label={subscriptionStageLabels[stage]}
-                  color={stageColor[stage]}
-                  variant={stage === 'deactivated' ? 'outlined' : 'filled'}
-                />
+          <Box>
+            {technician ? (
+              <DetailItem label="Empresa">
+                <Link component={RouterLink} to={`/companies/${company.id}/edit`}>
+                  {company.name}
+                </Link>
               </DetailItem>
-              <DetailItem label="Vigente hasta">{formatDay(subscription.paid_until)}</DetailItem>
-            </Box>
-          )}
+            ) : null}
+            {subscription && stage ? (
+              <>
+                <DetailItem label="Estado">
+                  <Chip
+                    size="small"
+                    label={subscriptionStageLabels[stage]}
+                    color={stageColor[stage]}
+                    variant={stage === 'deactivated' ? 'outlined' : 'filled'}
+                  />
+                </DetailItem>
+                <DetailItem label="Vigente hasta">{formatDay(subscription.paid_until)}</DetailItem>
+              </>
+            ) : null}
+            <DetailItem label="Precio anual">
+              {companyPrice !== null
+                ? `${formatMoney(companyPrice)} (precio de la empresa)`
+                : basePrice !== undefined
+                  ? `${formatMoney(basePrice)} (precio base)`
+                  : 'Precio base'}
+            </DetailItem>
+          </Box>
+
+          {!subscription ? (
+            <Typography color="text.secondary">
+              Esta empresa no tiene pagos registrados. Sus técnicos se administran a mano hasta que
+              registres su primer pago.
+            </Typography>
+          ) : null}
 
           {payments.length > 0 ? (
             <Table size="small" aria-label="Pagos registrados">
@@ -142,7 +142,12 @@ export function SubscriptionBox({
             <Button variant="contained" onClick={() => setRegistering(true)}>
               Registrar pago
             </Button>
-            {subscription ? (
+            {editablePrice ? (
+              <Button variant="outlined" onClick={() => setEditingPrice(true)}>
+                Cambiar precio
+              </Button>
+            ) : null}
+            {technician && subscription ? (
               <Button variant="outlined" onClick={resend} disabled={pending}>
                 {pending ? 'Enviando…' : 'Reenviar correo'}
               </Button>
@@ -152,9 +157,20 @@ export function SubscriptionBox({
       )}
       <RegisterPaymentDialog
         open={registering}
-        target={target}
+        company={company}
+        reactivateEmail={technician && !technician.isActive ? technician.email : undefined}
         onClose={() => setRegistering(false)}
       />
+      {editingPrice ? (
+        <PriceDialog
+          open
+          companyId={company.id}
+          companyName={company.name}
+          price={companyPrice}
+          basePrice={basePrice}
+          onClose={() => setEditingPrice(false)}
+        />
+      ) : null}
     </Postbox>
   );
 }

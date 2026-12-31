@@ -28,6 +28,7 @@ import { RowActions } from '@/components/row-actions';
 import { SearchField } from '@/components/search-field';
 import { StatusChip } from '@/components/status-chip';
 import { StatusLinks } from '@/components/status-links';
+import { RegisterPaymentDialog } from '@/components/subscription/register-payment-dialog';
 import { statusCrudFilter, statusFilters } from '@/lib/status-filter';
 import { useDebouncedFilters } from '@/lib/use-debounced-filters';
 import { useOptionParam, useSearchParam } from '@/lib/use-list-params';
@@ -35,7 +36,6 @@ import type { Identity } from '@/providers/auth-provider';
 import { theme } from '@/theme';
 
 import { formatLastSignIn } from './format';
-import { RegisterPaymentDialog } from './register-payment-dialog';
 import { useAdminUsers } from './use-admin-users';
 
 function NameCell({

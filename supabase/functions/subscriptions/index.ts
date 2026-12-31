@@ -1,6 +1,12 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
-import { createHandler, StaleSubscription, type Account, type SubscriptionsBackend } from './handler.ts';
+import {
+  createHandler,
+  StaleSubscription,
+  type Account,
+  type Company,
+  type SubscriptionsBackend,
+} from './handler.ts';
 import { parseAllowedOrigins } from '../_shared/cors.ts';
 import { mexicoToday } from '../_shared/subscription-dates.ts';
 import { sendWithResend } from '../_shared/resend.ts';
@@ -15,7 +21,8 @@ function fail(error: { message: string } | null) {
   if (error) throw new Error(error.message);
 }
 
-const accountColumns = 'id, email, full_name, role, is_active, last_sign_in_at';
+const accountColumns = 'id, email, full_name, role, is_active, last_sign_in_at, company_id';
+const companyColumns = 'id, name, contact_email';
 
 const backend: SubscriptionsBackend = {
   async getCaller(token) {
@@ -36,12 +43,39 @@ const backend: SubscriptionsBackend = {
     return data as Account | null;
   },
 
-  async createTechnician({ email, fullName, phone }) {
+  async getCompany(id) {
+    const { data, error } = await admin.from('companies').select(companyColumns).eq('id', id).maybeSingle();
+    fail(error);
+    return data as Company | null;
+  },
+
+  async createCompany({ name, contactEmail, contactPhone }) {
+    const { data, error } = await admin
+      .from('companies')
+      .insert({ name, contact_email: contactEmail, contact_phone: contactPhone })
+      .select(companyColumns)
+      .single();
+    fail(error);
+    return data as Company;
+  },
+
+  async listTechnicians(companyId) {
+    const { data, error } = await admin
+      .from('profiles')
+      .select(accountColumns)
+      .eq('company_id', companyId)
+      .eq('role', 'technician')
+      .order('created_at');
+    fail(error);
+    return ((data ?? []) as Account[]).filter((account) => account.email);
+  },
+
+  async createTechnician({ email, fullName, phone, companyId }) {
     const { data, error } = await admin.auth.admin.createUser({
       email,
       email_confirm: true,
       user_metadata: { full_name: fullName },
-      app_metadata: { role: 'technician' },
+      app_metadata: { role: 'technician', company_id: companyId },
     });
     fail(error);
     const id = data.user!.id;
@@ -61,19 +95,29 @@ const backend: SubscriptionsBackend = {
     fail(error);
   },
 
-  async getPaidUntil(technicianId) {
+  async getSubscription(companyId) {
     const { data, error } = await admin
       .from('subscriptions')
-      .select('paid_until')
-      .eq('technician_id', technicianId)
+      .select('paid_until, deactivated_technicians')
+      .eq('company_id', companyId)
       .maybeSingle();
     fail(error);
-    return data?.paid_until ?? null;
+    return data ? { paidUntil: data.paid_until, deactivatedTechnicians: data.deactivated_technicians ?? [] } : null;
+  },
+
+  async findPayment(trackingKey) {
+    const { data, error } = await admin
+      .from('subscription_payments')
+      .select('company_id')
+      .eq('tracking_key', trackingKey)
+      .maybeSingle();
+    fail(error);
+    return data ? { companyId: data.company_id } : null;
   },
 
   async recordPayment(input) {
     const { data, error } = await admin.rpc('record_subscription_payment', {
-      target_technician: input.technicianId,
+      target_company: input.companyId,
       payment_amount: input.amount,
       payment_date: input.paidOn,
       payment_tracking_key: input.trackingKey,
@@ -88,14 +132,14 @@ const backend: SubscriptionsBackend = {
     }
     const result = data as {
       payment_id: string;
-      technician_id: string;
+      company_id: string;
       covers_from: string;
       covers_until: string;
       duplicate: boolean;
     };
     return {
       paymentId: result.payment_id,
-      technicianId: result.technician_id,
+      companyId: result.company_id,
       coversFrom: result.covers_from,
       coversUntil: result.covers_until,
       duplicate: result.duplicate,

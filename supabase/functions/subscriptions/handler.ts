@@ -1,6 +1,6 @@
-import { isFakeDomain, paymentEmail, welcomeEmail } from '../_shared/account-email.ts';
+import { companyPaymentEmail, isFakeDomain, paymentEmail, welcomeEmail } from '../_shared/account-email.ts';
 import { createCors, type CorsOptions } from '../_shared/cors.ts';
-import { coveredYear } from '../_shared/subscription-dates.ts';
+import { coveredYear, subscriptionStage } from '../_shared/subscription-dates.ts';
 
 export type Account = {
   id: string;
@@ -9,11 +9,16 @@ export type Account = {
   role: 'technician' | 'admin';
   is_active: boolean;
   last_sign_in_at: string | null;
+  company_id: string | null;
 };
+
+export type Company = { id: string; name: string; contact_email: string | null };
+
+export type CompanySubscription = { paidUntil: string; deactivatedTechnicians: string[] };
 
 export type RecordedPayment = {
   paymentId: string;
-  technicianId: string;
+  companyId: string;
   coversFrom: string;
   coversUntil: string;
   duplicate: boolean;
@@ -38,11 +43,24 @@ export type SubscriptionsBackend = {
   getCaller(token: string): Promise<{ id: string; aal: string } | null>;
   findAccount(email: string): Promise<Account | null>;
   getAccount(id: string): Promise<Account | null>;
-  createTechnician(input: { email: string; fullName: string; phone: string | null }): Promise<{ id: string }>;
+  getCompany(id: string): Promise<Company | null>;
+  createCompany(input: {
+    name: string;
+    contactEmail: string | null;
+    contactPhone: string | null;
+  }): Promise<Company>;
+  listTechnicians(companyId: string): Promise<Account[]>;
+  createTechnician(input: {
+    email: string;
+    fullName: string;
+    phone: string | null;
+    companyId: string;
+  }): Promise<{ id: string }>;
   setActive(userId: string, active: boolean): Promise<void>;
-  getPaidUntil(technicianId: string): Promise<string | null>;
+  getSubscription(companyId: string): Promise<CompanySubscription | null>;
+  findPayment(trackingKey: string): Promise<{ companyId: string } | null>;
   recordPayment(input: {
-    technicianId: string;
+    companyId: string;
     amount: number;
     paidOn: string;
     trackingKey: string | null;
@@ -69,6 +87,10 @@ class UserError extends Error {
 
 type EmailOutcome = 'sent' | 'failed' | 'not_sent';
 
+type TechnicianInput = { email: string; fullName: string; phone: string | null };
+
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 function json(status: number, body: unknown, headers: Record<string, string>) {
   return new Response(JSON.stringify(body), {
     status,
@@ -81,9 +103,13 @@ function text(value: unknown, message: string) {
   return value.trim();
 }
 
+function optionalText(value: unknown) {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
 function email(value: unknown) {
   const address = text(value, 'Ingresa el correo.').toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) throw new UserError(400, 'Ingresa un correo válido.');
+  if (!emailPattern.test(address)) throw new UserError(400, 'Ingresa un correo válido.');
   return address;
 }
 
@@ -115,9 +141,34 @@ function trackingKey(value: unknown) {
   return key === '' ? null : key.slice(0, 64);
 }
 
-function userId(value: unknown) {
-  if (typeof value !== 'string' || !/^[0-9a-f-]{36}$/i.test(value)) throw new UserError(400, 'Falta el técnico.');
+function uuid(value: unknown, message: string) {
+  if (typeof value !== 'string' || !/^[0-9a-f-]{36}$/i.test(value)) throw new UserError(400, message);
   return value;
+}
+
+function newCompany(value: unknown) {
+  const input = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
+  const name = text(input.name, 'Ingresa el nombre de la empresa.');
+  const contact = optionalText(input.contact_email).toLowerCase();
+  if (contact && !emailPattern.test(contact)) throw new UserError(400, 'Ingresa un correo de contacto válido.');
+  return { name, contactEmail: contact || null, contactPhone: phone(input.contact_phone) };
+}
+
+function technicianList(value: unknown): TechnicianInput[] {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value) || value.length > 200) throw new UserError(400, 'La lista de técnicos no es válida.');
+  const byEmail = new Map<string, TechnicianInput>();
+  for (const item of value) {
+    const input = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+    const address = email(input.email);
+    byEmail.set(address, { email: address, fullName: optionalText(input.full_name), phone: phone(input.phone) });
+  }
+  return [...byEmail.values()];
+}
+
+function combine(outcomes: EmailOutcome[]): EmailOutcome {
+  if (outcomes.includes('failed')) return 'failed';
+  return outcomes.includes('sent') ? 'sent' : 'not_sent';
 }
 
 export function createHandler(
@@ -128,31 +179,17 @@ export function createHandler(
   const cors = createCors(options);
   const panelUrl = settings.panelUrl.replace(/\/+$/, '');
 
-  async function sendAccountEmail(account: Account, paidUntil: string, idempotencyKey: string) {
-    if (isFakeDomain(account.email)) return 'not_sent' as EmailOutcome;
+  async function deliver(to: string, idempotencyKey: string, build: () => Promise<{ subject: string; html: string; text: string }>) {
+    if (isFakeDomain(to)) return 'not_sent' as EmailOutcome;
     try {
       if (!panelUrl) throw new Error('PANEL_URL is not set.');
-      const content = account.last_sign_in_at
-        ? paymentEmail({ fullName: account.full_name, paidUntil, downloadUrl: `${panelUrl}/descargar` })
-        : welcomeEmail({
-            fullName: account.full_name,
-            paidUntil,
-            activationUrl: `${panelUrl}/activar?token=${encodeURIComponent(
-              await backend.createPasswordToken(account.email),
-            )}`,
-          });
-      await backend.sendEmail({
-        from: settings.fromAddress,
-        to: account.email,
-        ...content,
-        idempotencyKey,
-      });
+      await backend.sendEmail({ from: settings.fromAddress, to, ...(await build()), idempotencyKey });
       return 'sent' as EmailOutcome;
     } catch (error) {
       console.warn(
         JSON.stringify({
           message: 'Account email failed',
-          technician: account.id,
+          idempotencyKey,
           error: error instanceof Error ? error.message : String(error),
         }),
       );
@@ -160,39 +197,83 @@ export function createHandler(
     }
   }
 
+  function sendAccountEmail(account: Account, paidUntil: string, idempotencyKey: string) {
+    return deliver(account.email, idempotencyKey, async () =>
+      account.last_sign_in_at
+        ? paymentEmail({ fullName: account.full_name, paidUntil, downloadUrl: `${panelUrl}/descargar` })
+        : welcomeEmail({
+            fullName: account.full_name,
+            paidUntil,
+            activationUrl: `${panelUrl}/activar?token=${encodeURIComponent(
+              await backend.createPasswordToken(account.email),
+            )}`,
+          }),
+    );
+  }
+
+  async function checkNewAccount(address: string, companyId: string | null) {
+    const account = await backend.findAccount(address);
+    if (!account) return null;
+    if (account.role === 'admin') {
+      throw new UserError(409, `${address} es de un administrador. Usa otro correo para el técnico.`);
+    }
+    if (account.company_id !== companyId) {
+      throw new UserError(409, `${address} es de un técnico de otra empresa.`);
+    }
+    return account;
+  }
+
   async function registerPayment(body: Record<string, unknown>, adminId: string) {
     const today = backend.today();
-    const address = email(body.email);
-    const fullName = text(body.full_name, 'Ingresa el nombre completo.');
-    const phoneNumber = phone(body.phone);
     const paid = amount(body.amount);
     const paidOn = date(body.paid_on, today);
     const key = trackingKey(body.tracking_key);
+    const people = technicianList(body.technicians);
 
-    let account = await backend.findAccount(address);
-    if (account?.role === 'admin') {
-      throw new UserError(409, 'Ese correo es de un administrador. Usa otro correo para la cuenta del técnico.');
+    let company: Company | null = null;
+    let companyInput: ReturnType<typeof newCompany> | null = null;
+    if (body.company_id !== undefined && body.company_id !== null) {
+      company = await backend.getCompany(uuid(body.company_id, 'Falta la empresa.'));
+      if (!company) throw new UserError(404, 'No encontramos la empresa.');
+    } else {
+      companyInput = newCompany(body.company);
+      if (people.length === 0) throw new UserError(400, 'Agrega al menos un técnico de la empresa.');
     }
-    let created = false;
-    if (!account) {
-      const { id } = await backend.createTechnician({ email: address, fullName, phone: phoneNumber });
-      account = { id, email: address, full_name: fullName, role: 'technician', is_active: true, last_sign_in_at: null };
-      created = true;
+
+    const listed: { person: TechnicianInput; account: Account | null }[] = [];
+    for (const person of people) {
+      const account = await checkNewAccount(person.email, company?.id ?? null);
+      if (!account && !person.fullName) {
+        throw new UserError(400, `Ingresa el nombre completo de ${person.email}.`);
+      }
+      listed.push({ person, account });
     }
+
+    if (key) {
+      const existing = await backend.findPayment(key);
+      if (existing && existing.companyId !== company?.id) {
+        throw new UserError(409, 'Esa clave de rastreo ya se registró para otra empresa.');
+      }
+    }
+
+    const companyCreated = !company;
+    if (!company) company = await backend.createCompany(companyInput!);
+    const companyId = company.id;
 
     let recorded: RecordedPayment | null = null;
+    let before: CompanySubscription | null = null;
     for (let attempt = 0; attempt < 2 && !recorded; attempt += 1) {
-      const currentPaidUntil = await backend.getPaidUntil(account.id);
-      const year = coveredYear({ paidOn, currentPaidUntil });
+      before = await backend.getSubscription(companyId);
+      const year = coveredYear({ paidOn, currentPaidUntil: before?.paidUntil ?? null });
       try {
         recorded = await backend.recordPayment({
-          technicianId: account.id,
+          companyId,
           amount: paid,
           paidOn,
           trackingKey: key,
           coversFrom: year.from,
           coversUntil: year.until,
-          expectedPaidUntil: currentPaidUntil,
+          expectedPaidUntil: before?.paidUntil ?? null,
           adminId,
         });
       } catch (error) {
@@ -200,33 +281,104 @@ export function createHandler(
       }
     }
     if (!recorded) throw new Error('The payment was not recorded.');
-
-    if (recorded.duplicate && recorded.technicianId !== account.id) {
-      throw new UserError(409, 'Esa clave de rastreo ya se registró para otra cuenta.');
+    if (recorded.companyId !== companyId) {
+      throw new UserError(409, 'Esa clave de rastreo ya se registró para otra empresa.');
     }
 
-    if (!recorded.duplicate && !account.is_active) await backend.setActive(account.id, true);
+    const listedIds = new Set(listed.flatMap(({ account }) => (account ? [account.id] : [])));
+    const reactivate = new Set([...(recorded.duplicate ? [] : (before?.deactivatedTechnicians ?? [])), ...listedIds]);
+    let reactivated = 0;
+    for (const technician of await backend.listTechnicians(companyId)) {
+      if (technician.is_active || !reactivate.has(technician.id)) continue;
+      await backend.setActive(technician.id, true);
+      reactivated += 1;
+    }
 
-    const emailOutcome: EmailOutcome = recorded.duplicate
-      ? 'not_sent'
-      : await sendAccountEmail(account, recorded.coversUntil, `payment/${recorded.paymentId}`);
+    const createdIds = new Set<string>();
+    for (const { person, account } of listed) {
+      if (account) continue;
+      const existing = await backend.findAccount(person.email);
+      if (existing) continue;
+      const { id } = await backend.createTechnician({
+        email: person.email,
+        fullName: person.fullName,
+        phone: person.phone,
+        companyId,
+      });
+      createdIds.add(id);
+    }
+
+    const technicians = (await backend.listTechnicians(companyId)).filter((t) => t.is_active);
+    const outcomes: EmailOutcome[] = [];
+    for (const technician of technicians) {
+      if (recorded.duplicate && !createdIds.has(technician.id)) continue;
+      outcomes.push(
+        await sendAccountEmail(technician, recorded.coversUntil, `payment/${recorded.paymentId}/${technician.id}`),
+      );
+    }
+    const contact = company.contact_email?.toLowerCase();
+    if (!recorded.duplicate && contact && !technicians.some((t) => t.email.toLowerCase() === contact)) {
+      outcomes.push(
+        await deliver(contact, `payment/${recorded.paymentId}/contact`, async () =>
+          companyPaymentEmail({
+            companyName: company.name,
+            paidUntil: recorded.coversUntil,
+            activeTechnicians: technicians.length,
+            downloadUrl: `${panelUrl}/descargar`,
+          }),
+        ),
+      );
+    }
 
     return {
-      technician_id: account.id,
-      created,
+      company_id: companyId,
+      company_created: companyCreated,
       duplicate: recorded.duplicate,
       covers_from: recorded.coversFrom,
       covers_until: recorded.coversUntil,
-      email: emailOutcome,
+      created: createdIds.size,
+      reactivated,
+      email: combine(outcomes),
     };
   }
 
+  async function addTechnician(body: Record<string, unknown>) {
+    const companyId = uuid(body.company_id, 'Falta la empresa.');
+    const address = email(body.email);
+    const fullName = text(body.full_name, 'Ingresa el nombre completo.');
+    const phoneNumber = phone(body.phone);
+    const company = await backend.getCompany(companyId);
+    if (!company) throw new UserError(404, 'No encontramos la empresa.');
+    const subscription = await backend.getSubscription(companyId);
+    if (!subscription) {
+      throw new UserError(409, 'Esta empresa no tiene pagos registrados. Registra su primer pago con el técnico.');
+    }
+    if (subscriptionStage(subscription.paidUntil, backend.today()) === 'deactivated') {
+      throw new UserError(409, 'La suscripción de esta empresa venció. Registra su pago con el técnico.');
+    }
+    if (await checkNewAccount(address, companyId)) {
+      throw new UserError(409, `${address} ya es técnico de esta empresa.`);
+    }
+    const { id } = await backend.createTechnician({ email: address, fullName, phone: phoneNumber, companyId });
+    const account: Account = {
+      id,
+      email: address,
+      full_name: fullName,
+      role: 'technician',
+      is_active: true,
+      last_sign_in_at: null,
+      company_id: companyId,
+    };
+    const outcome = await sendAccountEmail(account, subscription.paidUntil, `added/${id}`);
+    return { technician_id: id, covers_until: subscription.paidUntil, email: outcome };
+  }
+
   async function resendEmail(body: Record<string, unknown>) {
-    const id = userId(body.technician_id);
+    const id = uuid(body.technician_id, 'Falta el técnico.');
     const account = await backend.getAccount(id);
-    const paidUntil = account ? await backend.getPaidUntil(id) : null;
-    if (!account || !paidUntil) throw new UserError(404, 'Este técnico no tiene pagos registrados.');
-    const outcome = await sendAccountEmail(account, paidUntil, `resend/${id}/${crypto.randomUUID()}`);
+    const subscription = account?.company_id ? await backend.getSubscription(account.company_id) : null;
+    if (!account || !subscription) throw new UserError(404, 'La empresa de este técnico no tiene pagos registrados.');
+    const outcome = await sendAccountEmail(account, subscription.paidUntil, `resend/${id}/${crypto.randomUUID()}`);
     return { technician_id: id, email: outcome };
   }
 
@@ -262,6 +414,8 @@ export function createHandler(
       switch (body.action) {
         case 'register_payment':
           return reply(200, await registerPayment(body, session.id));
+        case 'add_technician':
+          return reply(200, await addTechnician(body));
         case 'resend_email':
           return reply(200, await resendEmail(body));
         default:

@@ -214,6 +214,36 @@ export type Database = {
         };
         Relationships: [];
       };
+      company_prices: {
+        Row: {
+          company_id: string;
+          created_at: string;
+          price: number;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          company_id: string;
+          created_at?: string;
+          price: number;
+          updated_at?: string;
+        };
+        Update: {
+          company_id?: string;
+          created_at?: string;
+          price?: number;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'company_prices_company_id_fkey';
+            columns: ['company_id'];
+            isOneToOne: true;
+            referencedRelation: 'companies';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       feedback_messages: {
         Row: {
           app_version: string;
@@ -646,39 +676,49 @@ export type Database = {
       subscription_payments: {
         Row: {
           amount: number;
+          company_id: string;
           covers_from: string;
           covers_until: string;
           created_at: string;
           id: string;
           paid_on: string;
           recorded_by: string | null;
-          technician_id: string;
+          technician_id: string | null;
           tracking_key: string | null;
         };
         ComputedFields: never;
         Insert: {
           amount: number;
+          company_id: string;
           covers_from: string;
           covers_until: string;
           created_at?: string;
           id?: string;
           paid_on: string;
           recorded_by?: string | null;
-          technician_id: string;
+          technician_id?: string | null;
           tracking_key?: string | null;
         };
         Update: {
           amount?: number;
+          company_id?: string;
           covers_from?: string;
           covers_until?: string;
           created_at?: string;
           id?: string;
           paid_on?: string;
           recorded_by?: string | null;
-          technician_id?: string;
+          technician_id?: string | null;
           tracking_key?: string | null;
         };
         Relationships: [
+          {
+            foreignKeyName: 'subscription_payments_company_id_fkey';
+            columns: ['company_id'];
+            isOneToOne: false;
+            referencedRelation: 'companies';
+            referencedColumns: ['id'];
+          },
           {
             foreignKeyName: 'subscription_payments_recorded_by_fkey';
             columns: ['recorded_by'];
@@ -697,36 +737,39 @@ export type Database = {
       };
       subscriptions: {
         Row: {
+          company_id: string;
           created_at: string;
           deactivated_at: string | null;
+          deactivated_technicians: string[];
           notice: Database['public']['Enums']['subscription_notice'] | null;
           paid_until: string;
-          technician_id: string;
           updated_at: string;
         };
         ComputedFields: never;
         Insert: {
+          company_id: string;
           created_at?: string;
           deactivated_at?: string | null;
+          deactivated_technicians?: string[];
           notice?: Database['public']['Enums']['subscription_notice'] | null;
           paid_until: string;
-          technician_id: string;
           updated_at?: string;
         };
         Update: {
+          company_id?: string;
           created_at?: string;
           deactivated_at?: string | null;
+          deactivated_technicians?: string[];
           notice?: Database['public']['Enums']['subscription_notice'] | null;
           paid_until?: string;
-          technician_id?: string;
           updated_at?: string;
         };
         Relationships: [
           {
-            foreignKeyName: 'subscriptions_technician_id_fkey';
-            columns: ['technician_id'];
+            foreignKeyName: 'subscriptions_company_id_fkey';
+            columns: ['company_id'];
             isOneToOne: true;
-            referencedRelation: 'profiles';
+            referencedRelation: 'companies';
             referencedColumns: ['id'];
           },
         ];
@@ -830,7 +873,7 @@ export type Database = {
           payment_amount: number;
           payment_date: string;
           payment_tracking_key: string;
-          target_technician: string;
+          target_company: string;
           year_from: string;
           year_until: string;
         };

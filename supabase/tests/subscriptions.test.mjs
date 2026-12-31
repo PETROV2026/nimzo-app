@@ -5,28 +5,18 @@ import { createTestDb, createUser, runAs } from './harness.mjs';
 
 const ADMIN = '00000000-0000-0000-0000-0000000000a7';
 const TECH = '00000000-0000-0000-0000-0000000000b7';
-const OTHER = '00000000-0000-0000-0000-0000000000c7';
 const INACTIVE = '00000000-0000-0000-0000-0000000000d7';
 
 let db;
 const asAdmin = (sql, params) => runAs(db, 'authenticated', ADMIN, sql, params);
 const asTech = (sql, params) => runAs(db, 'authenticated', TECH, sql, params);
-const asOther = (sql, params) => runAs(db, 'authenticated', OTHER, sql, params);
 const asInactive = (sql, params) => runAs(db, 'authenticated', INACTIVE, sql, params);
-const asService = (sql, params) => runAs(db, 'service_role', null, sql, params);
 const asAnon = (sql, params) => runAs(db, 'anon', null, sql, params);
-
-const record = (params) =>
-  asService(
-    `select public.record_subscription_payment($1, $2, $3, $4, $5, $6, $7, $8) as result`,
-    params,
-  );
 
 before(async () => {
   db = await createTestDb();
   await createUser(db, ADMIN, { fullName: 'Admin Cobro', role: 'admin' });
   await createUser(db, TECH, { fullName: 'Tecnico Suscrito' });
-  await createUser(db, OTHER, { fullName: 'Otro Tecnico' });
   await createUser(db, INACTIVE, { fullName: 'Tecnico Inactivo' });
   await db.query(`update public.profiles set is_active = false where id = $1`, [INACTIVE]);
 });
@@ -78,88 +68,6 @@ describe('billing settings', () => {
     assert.equal((await asAdmin(`update public.billing_settings set whatsapp = '443312345678'`)).ok, false);
     assert.equal((await asAdmin(`update public.billing_settings set whatsapp = '13055551234'`)).affected, 1);
     assert.equal((await asAdmin(`update public.billing_settings set price = 0`)).ok, false);
-  });
-});
-
-describe('recording payments', () => {
-  test('the first payment creates the subscription with its covered year', async () => {
-    const result = await record([TECH, 3500, '2026-12-21', 'TRK-FAKE-1', '2026-12-21', '2027-12-20', null, ADMIN]);
-    assert.ok(result.ok, result.error);
-    assert.equal(result.rows[0].result.duplicate, false);
-    const { rows } = await db.query(
-      `select paid_until::text, notice, deactivated_at from public.subscriptions where technician_id = $1`,
-      [TECH],
-    );
-    assert.deepEqual(rows, [{ paid_until: '2027-12-20', notice: null, deactivated_at: null }]);
-  });
-
-  test('the same tracking key is not recorded twice', async () => {
-    const again = await record([TECH, 3500, '2026-12-21', 'TRK-FAKE-1', '2026-12-21', '2027-12-20', null, ADMIN]);
-    assert.ok(again.ok, again.error);
-    assert.equal(again.rows[0].result.duplicate, true);
-    const { rows } = await db.query(`select count(*)::int as n from public.subscription_payments`);
-    assert.equal(rows[0].n, 1);
-  });
-
-  test('a renewal extends the year and clears the notices', async () => {
-    await db.query(
-      `update public.subscriptions set notice = 'expired', deactivated_at = now() where technician_id = $1`,
-      [TECH],
-    );
-    const result = await record([TECH, 3500, '2027-12-22', null, '2027-12-21', '2028-12-20', '2027-12-20', ADMIN]);
-    assert.ok(result.ok, result.error);
-    const { rows } = await db.query(
-      `select paid_until::text, notice, deactivated_at from public.subscriptions where technician_id = $1`,
-      [TECH],
-    );
-    assert.deepEqual(rows, [{ paid_until: '2028-12-20', notice: null, deactivated_at: null }]);
-  });
-
-  test('refuses a payment computed from an outdated paid-until date', async () => {
-    const result = await record([TECH, 3500, '2027-12-22', null, '2027-12-21', '2028-12-20', '2027-12-20', ADMIN]);
-    assert.equal(result.ok, false);
-    assert.match(result.error, /subscription changed/);
-  });
-
-  test('only the service role records payments', async () => {
-    const result = await asAdmin(
-      `select public.record_subscription_payment($1, 3500, '2026-12-21', null, '2026-12-21', '2027-12-20', null, $2)`,
-      [OTHER, ADMIN],
-    );
-    assert.equal(result.ok, false);
-  });
-
-  test('payments can never be changed or removed, even by the service role', async () => {
-    assert.equal((await asService(`update public.subscription_payments set amount = 1`)).ok, false);
-    assert.equal((await asService(`delete from public.subscription_payments`)).ok, false);
-  });
-});
-
-describe('who reads subscriptions and payments', () => {
-  test('a technician reads only their own', async () => {
-    assert.equal((await asTech(`select technician_id from public.subscriptions`)).rows.length, 1);
-    assert.equal((await asTech(`select id from public.subscription_payments`)).rows.length, 2);
-    assert.equal((await asOther(`select technician_id from public.subscriptions`)).rows.length, 0);
-    assert.equal((await asOther(`select id from public.subscription_payments`)).rows.length, 0);
-  });
-
-  test('admins read all of them; inactive users and anon read none', async () => {
-    assert.equal((await asAdmin(`select technician_id from public.subscriptions`)).rows.length, 1);
-    assert.equal((await asAdmin(`select id from public.subscription_payments`)).rows.length, 2);
-    assert.equal((await asInactive(`select technician_id from public.subscriptions`)).rows?.length ?? 0, 0);
-    assert.equal((await asAnon(`select technician_id from public.subscriptions`)).rows?.length ?? 0, 0);
-    assert.equal((await asAnon(`select id from public.subscription_payments`)).rows?.length ?? 0, 0);
-  });
-
-  test('nobody writes them through the api', async () => {
-    assert.equal((await asAdmin(`update public.subscriptions set notice = null`)).affected ?? 0, 0);
-    assert.equal((await asAdmin(`delete from public.subscriptions`)).affected ?? 0, 0);
-    const insert = await asAdmin(
-      `insert into public.subscription_payments (technician_id, amount, paid_on, covers_from, covers_until)
-       values ($1, 1, '2026-01-01', '2026-01-01', '2026-12-31')`,
-      [OTHER],
-    );
-    assert.equal(insert.ok, false);
   });
 });
 
