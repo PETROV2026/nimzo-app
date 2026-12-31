@@ -3,6 +3,7 @@ import type { Ref } from 'react';
 
 import { RecordAutocomplete } from '@/components/record-autocomplete';
 import { RecordFilter } from '@/components/record-filter';
+import { companyCrudFilter } from '@/lib/company-filter';
 
 type TechnicianFieldProps = {
   value: string | undefined;
@@ -32,9 +33,10 @@ export function TechnicianField(props: TechnicianFieldProps) {
 type TechnicianFilterProps = {
   value: string | undefined;
   onChange: (id: string | undefined) => void;
+  companyId?: string | undefined;
 };
 
-export function TechnicianFilter({ value, onChange }: TechnicianFilterProps) {
+export function TechnicianFilter({ value, onChange, companyId }: TechnicianFilterProps) {
   return (
     <RecordFilter<Profile>
       resource="profiles"
@@ -45,7 +47,10 @@ export function TechnicianFilter({ value, onChange }: TechnicianFilterProps) {
       onChange={onChange}
       getOptionLabel={(technician) => technician.full_name}
       sortField="full_name"
-      filters={[{ field: 'role', operator: 'eq', value: 'technician' }]}
+      filters={[
+        { field: 'role', operator: 'eq', value: 'technician' },
+        ...companyCrudFilter(companyId),
+      ]}
     />
   );
 }
