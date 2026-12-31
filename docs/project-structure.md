@@ -153,7 +153,7 @@ Short fields in Datos del reporte appear only after the view is measured, which 
 
 ### `apps/admin` — admin panel
 
-React web app built with Vite. Administrators manage users, and see and manage every technician's clients, branches, systems and service packages. A new client is always created for a chosen technician (field **Técnico**); its branches, systems and packages belong to the same technician. The lists show the technician and can be filtered by it.
+React web app built with Vite. Administrators manage users, and see and manage every technician's clients, branches, systems and service packages. A new client is created for a chosen company and one of its technicians, who is kept as its creator (**Creado por**); its branches, systems and packages belong to the same company. The lists show the company and the creator, and can be filtered by both.
 
 ```
 apps/admin/

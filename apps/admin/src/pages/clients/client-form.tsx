@@ -20,17 +20,20 @@ import {
 import type { HttpError } from '@refinedev/core';
 import { useForm } from '@refinedev/react-hook-form';
 import type { ReactNode } from 'react';
-import { Controller, type Control, type FieldPath, type Resolver } from 'react-hook-form';
+import { Controller, useWatch, type Control, type FieldPath, type Resolver } from 'react-hook-form';
 import { Link as RouterLink, useNavigate } from 'react-router';
-
+import { CompanyField } from '@/components/company-field';
 import { Postbox } from '@/components/postbox';
 import { TechnicianField } from '@/components/technician-field';
 import { listPath } from '@/lib/list-path';
 import { ADMIN_BAR_HEIGHT } from '@/theme';
 
-type ClientVariables = ClientFormInput & { technician_id?: string };
+type ClientVariables = ClientFormInput & { company_id?: string; technician_id?: string };
 
-type ClientRecord = Client & { technician: { full_name: string; email: string | null } | null };
+type ClientRecord = Client & {
+  technician: { full_name: string; email: string | null } | null;
+  company: { name: string } | null;
+};
 
 const emptyClient: ClientVariables = {
   name: '',
@@ -73,6 +76,7 @@ export function ClientForm({ action, id, children }: ClientFormProps) {
   const {
     control,
     handleSubmit,
+    setValue,
     refineCore: { onFinish, formLoading, query },
   } = useForm<ClientRecord, HttpError, ClientVariables>({
     refineCoreProps: {
@@ -80,7 +84,7 @@ export function ClientForm({ action, id, children }: ClientFormProps) {
       action,
       id,
       redirect: isEdit ? false : 'edit',
-      meta: { select: '*, technician:profiles(full_name, email)' },
+      meta: { select: '*, technician:profiles(full_name, email), company:companies(name)' },
       successNotification: (response) => ({
         type: 'success',
         message: isEdit ? 'Cliente guardado' : 'Cliente agregado',
@@ -96,6 +100,7 @@ export function ClientForm({ action, id, children }: ClientFormProps) {
     defaultValues: emptyClient,
   });
 
+  const companyId = useWatch({ control, name: 'company_id' });
   const loadingRecord = isEdit && query?.isLoading;
 
   if (query?.isError) {
@@ -123,20 +128,43 @@ export function ClientForm({ action, id, children }: ClientFormProps) {
                 fieldsSkeleton
               ) : (
                 <Grid container spacing={2}>
-                  <Grid size={12}>
-                    {isEdit ? (
-                      <Typography>
-                        <Box component="span" sx={{ color: 'text.secondary' }}>
-                          Técnico:{' '}
-                        </Box>
-                        {query?.data?.data.technician?.full_name ?? '—'}
+                  {isEdit ? (
+                    <Grid size={12}>
+                      <Typography>Empresa: {query?.data?.data.company?.name ?? '—'}</Typography>
+                      <Typography variant="body2" color="text.secondary">
+                        Creado por {query?.data?.data.technician?.full_name ?? '—'}
                       </Typography>
-                    ) : (
+                    </Grid>
+                  ) : (
+                    <Grid size={12}>
+                      <Controller
+                        control={control}
+                        name="company_id"
+                        render={({ field, fieldState }) => (
+                          <CompanyField
+                            value={field.value}
+                            onChange={(id) => {
+                              field.onChange(id);
+                              setValue('technician_id', undefined);
+                            }}
+                            onBlur={field.onBlur}
+                            inputRef={field.ref}
+                            error={fieldState.error?.message}
+                            helperText="Todos sus técnicos compartirán el cliente y sus sucursales."
+                          />
+                        )}
+                      />
+                    </Grid>
+                  )}
+                  {!isEdit && companyId && (
+                    <Grid size={12}>
                       <Controller
                         control={control}
                         name="technician_id"
                         render={({ field, fieldState }) => (
                           <TechnicianField
+                            key={companyId}
+                            companyId={companyId}
                             value={field.value}
                             onChange={field.onChange}
                             onBlur={field.onBlur}
@@ -145,8 +173,8 @@ export function ClientForm({ action, id, children }: ClientFormProps) {
                           />
                         )}
                       />
-                    )}
-                  </Grid>
+                    </Grid>
+                  )}
                   <Grid size={12}>
                     <FormTextField
                       control={control}

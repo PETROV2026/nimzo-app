@@ -25,6 +25,7 @@ export type ClientFormInput = z.input<typeof clientFormSchema>;
 export type ClientFormValues = z.output<typeof clientFormSchema>;
 
 export const clientCreateSchema = clientFormSchema.extend({
+  company_id: z.uuid({ error: 'Elige la empresa' }),
   technician_id: z.uuid({ error: 'Elige el técnico' }),
 });
 

@@ -3,8 +3,10 @@ import type { Ref } from 'react';
 
 import { RecordAutocomplete } from '@/components/record-autocomplete';
 import { RecordFilter } from '@/components/record-filter';
+import { companyCrudFilter } from '@/lib/company-filter';
 
 type TechnicianFieldProps = {
+  companyId: string;
   value: string | undefined;
   onChange: (id: string | undefined) => void;
   onBlur?: () => void;
@@ -12,19 +14,19 @@ type TechnicianFieldProps = {
   error?: string;
 };
 
-export function TechnicianField(props: TechnicianFieldProps) {
+export function TechnicianField({ companyId, ...props }: TechnicianFieldProps) {
   return (
     <RecordAutocomplete<Profile>
       {...props}
       resource="profiles"
       label="Técnico"
       sortField="full_name"
-      filters={[{ field: 'role', operator: 'eq', value: 'technician' }]}
+      filters={companyCrudFilter(companyId)}
       getOptionLabel={(profile) =>
         profile.email ? `${profile.full_name} · ${profile.email}` : profile.full_name
       }
-      helperText="El cliente, sus sucursales y sus reportes serán de este técnico."
-      noOptionsText="No hay técnicos activos"
+      helperText="Quedará en «Creado por». El cliente es de toda la empresa."
+      noOptionsText="Esta empresa no tiene técnicos activos"
     />
   );
 }
