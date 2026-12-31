@@ -171,7 +171,7 @@ export function needsSave(saved: FormValues | null, next: FormValues) {
   return saved === null || !sameAnswers(saved, next);
 }
 
-export type ReportInsert = TablesInsert<'reports'>;
+export type ReportInsert = Omit<TablesInsert<'reports'>, 'company_id'>;
 
 type ReportToSend = Pick<
   LocalReport,

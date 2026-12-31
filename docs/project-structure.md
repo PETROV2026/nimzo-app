@@ -214,7 +214,7 @@ In the panel, packages are managed from the branch page (box **Paquetes de servi
 
 #### Empresas
 
-**Empresas** (`/companies`) lists every company (`companies`) with its contact, number of technicians and status. Admins create and edit the name, contact email, contact phone and active flag; the edit page also shows the company logo, its technicians (with **Agregar técnico** while the company has a current subscription: the new account is covered until the company's paid-until date, with no new payment) and the **Suscripción de la empresa** box (state, paid-until date, price, payments, **Registrar pago** and **Cambiar precio**; see *Subscriptions* below). Companies are deactivated, never deleted: an inactive company cannot get new catalog rows, but its technicians keep their access.
+**Empresas** (`/companies`) lists every company (`companies`) with its contact, number of technicians, subscription state with its paid-until date, and status. Admins create and edit the name, contact email, contact phone and active flag; the edit page also shows the company logo, its technicians with their last sign-in ("Nunca" means they have not created their password yet) and **Agregar técnico**: while the company has a current subscription it creates the account with no new payment, covered until the company's paid-until date; otherwise it opens **Registrar pago** with a new technician row, so they are added with the payment and the **Suscripción de la empresa** box (state, paid-until date and price with **Cambiar**, payments and **Registrar pago**; see *Subscriptions* below). Companies are deactivated, never deleted: an inactive company cannot get new catalog rows, but its technicians keep their access.
 
 #### Usuarios
 
