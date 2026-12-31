@@ -18,7 +18,9 @@ import { CatalogTable } from '@/components/catalog-table';
 import { Postbox } from '@/components/postbox';
 import { StatusChip } from '@/components/status-chip';
 import { AddTechnicianDialog } from '@/components/subscription/add-technician-dialog';
+import { RegisterPaymentDialog } from '@/components/subscription/register-payment-dialog';
 import { useCompanySubscription } from '@/components/subscription/use-subscriptions';
+import { formatLastSignIn } from '@/pages/users/format';
 
 function TechniciansTable({ technicians }: { technicians: Profile[] }) {
   return (
@@ -27,7 +29,7 @@ function TechniciansTable({ technicians }: { technicians: Profile[] }) {
         <TableHead>
           <TableRow>
             <TableCell>Técnico</TableCell>
-            <TableCell>Correo</TableCell>
+            <TableCell>Último acceso</TableCell>
             <TableCell>Estado</TableCell>
           </TableRow>
         </TableHead>
@@ -45,8 +47,13 @@ function TechniciansTable({ technicians }: { technicians: Profile[] }) {
                 >
                   {technician.full_name || technician.email || 'Sin nombre'}
                 </Link>
+                {technician.email ? (
+                  <Typography variant="body2" color="text.secondary">
+                    {technician.email}
+                  </Typography>
+                ) : null}
               </TableCell>
-              <TableCell>{technician.email ?? '—'}</TableCell>
+              <TableCell>{formatLastSignIn(technician.last_sign_in_at)}</TableCell>
               <TableCell>
                 <StatusChip active={technician.is_active} />
               </TableCell>
@@ -66,7 +73,8 @@ export function TechniciansBox({
   companyName: string;
 }) {
   const [adding, setAdding] = useState(false);
-  const subscription = useCompanySubscription(companyId).data?.subscription;
+  const subscriptionQuery = useCompanySubscription(companyId);
+  const subscription = subscriptionQuery.data?.subscription;
   const paidUntil =
     subscription && subscriptionStage(subscription.paid_until, mexicoToday()) !== 'deactivated'
       ? subscription.paid_until
@@ -77,17 +85,22 @@ export function TechniciansBox({
     sorters: [{ field: 'full_name', order: 'asc' }],
     pagination: { mode: 'off' },
   });
+  const technicians = result.data;
+  const needsPayment = subscriptionQuery.isSuccess && !paidUntil;
 
   return (
     <Postbox
-      title="Técnicos"
+      title={technicians.length > 0 ? `Técnicos (${technicians.length})` : 'Técnicos'}
       flush
       action={
-        paidUntil ? (
-          <Button size="small" onClick={() => setAdding(true)}>
-            Agregar técnico
-          </Button>
-        ) : undefined
+        <Button
+          variant="outlined"
+          size="small"
+          onClick={() => setAdding(true)}
+          disabled={!subscriptionQuery.isSuccess || !companyName}
+        >
+          Agregar técnico
+        </Button>
       }
     >
       {query.isLoading ? (
@@ -101,12 +114,19 @@ export function TechniciansBox({
             No se pudieron cargar los técnicos. Recarga la página para intentar de nuevo.
           </Alert>
         </Box>
-      ) : result.data.length === 0 ? (
-        <Typography color="text.secondary" sx={{ p: 3, textAlign: 'center' }}>
-          Esta empresa aún no tiene técnicos.
-        </Typography>
+      ) : technicians.length === 0 ? (
+        <Box sx={{ p: 3, textAlign: 'center' }}>
+          <Typography sx={{ fontWeight: 600 }} gutterBottom>
+            Aún no hay técnicos
+          </Typography>
+          <Typography color="text.secondary">
+            {needsPayment
+              ? 'Se dan de alta al registrar el pago de la empresa. Cada uno recibe un correo para crear su contraseña.'
+              : 'Agrega a quienes usarán la app. Cada uno recibe un correo para crear su contraseña.'}
+          </Typography>
+        </Box>
       ) : (
-        <TechniciansTable technicians={result.data} />
+        <TechniciansTable technicians={technicians} />
       )}
       {adding && paidUntil ? (
         <AddTechnicianDialog
@@ -114,6 +134,19 @@ export function TechniciansBox({
           companyId={companyId}
           companyName={companyName}
           paidUntil={paidUntil}
+          onClose={() => setAdding(false)}
+        />
+      ) : null}
+      {adding && needsPayment ? (
+        <RegisterPaymentDialog
+          open
+          company={{ id: companyId, name: companyName }}
+          startWithTechnician
+          intro={
+            subscription
+              ? 'La suscripción de esta empresa venció. Registra su pago y agrega al técnico en el mismo paso.'
+              : 'Esta empresa aún no tiene pagos. Registra su primer pago y agrega a sus técnicos en el mismo paso.'
+          }
           onClose={() => setAdding(false)}
         />
       ) : null}

@@ -2,6 +2,9 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Link from '@mui/material/Link';
 import Paper from '@mui/material/Paper';
+import Stack from '@mui/material/Stack';
+import Typography from '@mui/material/Typography';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import { DataGrid, type GridColDef } from '@mui/x-data-grid';
 import { toSearchText, type Company } from '@nimzo/shared';
 import { useUpdate, type CrudFilter } from '@refinedev/core';
@@ -17,11 +20,41 @@ import { RowActions } from '@/components/row-actions';
 import { SearchField } from '@/components/search-field';
 import { StatusChip } from '@/components/status-chip';
 import { StatusLinks } from '@/components/status-links';
+import { SubscriptionChip } from '@/components/subscription/subscription-chip';
+import { formatShortDay } from '@/lib/billing';
 import { statusCrudFilter, statusFilters } from '@/lib/status-filter';
 import { useDebouncedFilters } from '@/lib/use-debounced-filters';
 import { useOptionParam, useSearchParam } from '@/lib/use-list-params';
+import { theme } from '@/theme';
 
-type CompanyRow = Company & { technicians?: { count: number }[] };
+type CompanyRow = Company & {
+  technicians?: { count: number }[];
+  subscription?: { paid_until: string } | { paid_until: string }[] | null;
+};
+
+function paidUntilOf(row: CompanyRow) {
+  const subscription = Array.isArray(row.subscription) ? row.subscription[0] : row.subscription;
+  return subscription?.paid_until;
+}
+
+function technicianCount(row: CompanyRow) {
+  const count = row.technicians?.[0]?.count ?? 0;
+  if (count === 0) return 'Sin técnicos';
+  return count === 1 ? '1 técnico' : `${count} técnicos`;
+}
+
+function SubscriptionCell({ paidUntil }: { paidUntil: string | undefined }) {
+  return (
+    <Stack spacing={0.25} sx={{ py: 1, alignItems: 'flex-start' }}>
+      <SubscriptionChip paidUntil={paidUntil} />
+      {paidUntil ? (
+        <Typography variant="body2" color="text.secondary">
+          Hasta el {formatShortDay(paidUntil)}
+        </Typography>
+      ) : null}
+    </Stack>
+  );
+}
 
 function NameCell({ company }: { company: Company }) {
   const { mutate: update, mutation } = useUpdate<Company>();
@@ -60,12 +93,13 @@ function NameCell({ company }: { company: Company }) {
 
 export function CompanyList() {
   const gridProps = useCatalogGridProps();
+  const isWide = useMediaQuery(theme.breakpoints.up('lg'));
   const [search, setSearch] = useSearchParam();
   const [status, setStatus] = useOptionParam('status', statusFilters, 'all');
 
   const { dataGridProps, setFilters, setCurrentPage } = useDataGrid<CompanyRow>({
     resource: 'companies',
-    meta: { select: '*, technicians:profiles(count)' },
+    meta: { select: '*, technicians:profiles(count), subscription:subscriptions(paid_until)' },
     sorters: { initial: [{ field: 'name', order: 'asc' }] },
     pagination: { pageSize: 20 },
   });
@@ -87,7 +121,7 @@ export function CompanyList() {
       },
       {
         field: 'contact_email',
-        headerName: 'Correo',
+        headerName: 'Correo de contacto',
         flex: 1,
         minWidth: 200,
         valueFormatter: (value) => value ?? '—',
@@ -102,9 +136,16 @@ export function CompanyList() {
       {
         field: 'technicians',
         headerName: 'Técnicos',
-        minWidth: 110,
+        minWidth: 120,
         sortable: false,
-        valueGetter: (_, row) => row.technicians?.[0]?.count ?? 0,
+        valueGetter: (_, row) => technicianCount(row),
+      },
+      {
+        field: 'subscription',
+        headerName: 'Suscripción',
+        minWidth: 190,
+        sortable: false,
+        renderCell: ({ row }) => <SubscriptionCell paidUntil={paidUntilOf(row)} />,
       },
       {
         field: 'is_active',
@@ -160,6 +201,7 @@ export function CompanyList() {
           {...dataGridProps}
           {...gridProps}
           columns={columns}
+          columnVisibilityModel={{ contact_email: isWide, contact_phone: isWide }}
           slots={{ noRowsOverlay: () => emptyState, noResultsOverlay: () => emptyState }}
         />
       </Paper>

@@ -32,3 +32,9 @@ const longDate = new Intl.DateTimeFormat('es-MX', { dateStyle: 'long', timeZone:
 export function formatDay(date: string) {
   return longDate.format(new Date(`${date}T00:00:00Z`));
 }
+
+const shortDate = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeZone: 'UTC' });
+
+export function formatShortDay(date: string) {
+  return shortDate.format(new Date(`${date}T00:00:00Z`));
+}
