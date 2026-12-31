@@ -8,7 +8,13 @@ export type UsersBackend = {
   getCaller(token: string): Promise<{ id: string; aal: string } | null>;
   getProfile(userId: string): Promise<ProfileSummary | null>;
   countActiveAdmins(): Promise<number>;
-  createUser(input: { email: string; password: string; fullName: string; role: Role }): Promise<{ id: string }>;
+    createUser(input: {
+    email: string;
+    password: string;
+    fullName: string;
+    role: Role;
+    companyId: string | null;
+  }): Promise<{ id: string }>;
   updateProfile(userId: string, input: { fullName: string; role: Role }): Promise<void>;
   setActive(userId: string, active: boolean): Promise<void>;
   updatePassword(userId: string, password: string): Promise<void>;
@@ -65,6 +71,14 @@ function userId(value: unknown) {
   return value;
 }
 
+function companyId(value: unknown) {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== 'string' || !/^[0-9a-f-]{36}$/i.test(value)) {
+    throw new UserError(400, 'Elige una empresa válida.');
+  }
+  return value;
+}
+
 export function createHandler(backend: UsersBackend, options: CorsOptions = {}) {
   const cors = createCors(options);
 
@@ -113,11 +127,13 @@ export function createHandler(backend: UsersBackend, options: CorsOptions = {}) 
 
       switch (body.action) {
         case 'create': {
+          const newRole = role(body.role);
           const created = await backend.createUser({
             fullName: text(body.full_name, 'Ingresa el nombre completo.'),
             email: email(body.email),
-            role: role(body.role),
+            role: newRole,
             password: password(body.password),
+            companyId: newRole === 'technician' ? companyId(body.company_id) : null,
           });
           return reply(201, { id: created.id });
         }
