@@ -19,6 +19,7 @@ type RecordAutocompleteProps<T extends BaseRecord> = {
   error?: string;
   helperText?: string;
   autoFocus?: boolean;
+  required?: boolean;
   noOptionsText: string;
 };
 
@@ -36,6 +37,7 @@ export function RecordAutocomplete<T extends BaseRecord>({
   error,
   helperText,
   autoFocus,
+  required = true,
   noOptionsText,
 }: RecordAutocompleteProps<T>) {
   const [selected, setSelected] = useState<T | null>(null);
@@ -74,7 +76,7 @@ export function RecordAutocomplete<T extends BaseRecord>({
           {...params}
           inputRef={inputRef}
           label={label}
-          required
+          required={required}
           autoFocus={autoFocus}
           error={!!error}
           helperText={error ?? helperText}
