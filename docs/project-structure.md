@@ -266,7 +266,8 @@ supabase/
 │   ├── 20261230180000_fixed_roles.sql                    the role of an account never changes
 │   ├── 20261230180002_company_catalogs.sql               catalogs shared by the technicians of a company; the most recent edit wins
 │   ├── 20261230221500_company_search.sql                 search_text column to search companies in the panel
-│   └── 20261230233000_company_subscriptions.sql          the company pays the subscription; optional price per company
+│   ├── 20261230233000_company_subscriptions.sql          the company pays the subscription; optional price per company
+│   └── 20261231160000_company_reports.sql                reports readable by the whole company, with the sender's name
 ├── functions/
 │   ├── admin-login/
 │   │   ├── handler.ts         panel sign-in: Turnstile captcha, then Supabase Auth, admins only
