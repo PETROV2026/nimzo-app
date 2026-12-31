@@ -411,6 +411,7 @@ export type Database = {
           answers: NonNullable<Json>;
           branch_id: string;
           client_id: string;
+          company_id: string;
           created_at: string;
           folio: number;
           form_code: string;
@@ -426,6 +427,7 @@ export type Database = {
           supervisor_signature_path: string;
           system_id: string | null;
           technician_id: string;
+          technician_name: string;
           technician_signature_path: string;
         };
         ComputedFields: never;
@@ -433,6 +435,7 @@ export type Database = {
           answers: NonNullable<Json>;
           branch_id: string;
           client_id: string;
+          company_id?: string;
           created_at?: string;
           folio?: never;
           form_code: string;
@@ -448,12 +451,14 @@ export type Database = {
           supervisor_signature_path: string;
           system_id?: string | null;
           technician_id: string;
+          technician_name?: string;
           technician_signature_path: string;
         };
         Update: {
           answers?: NonNullable<Json>;
           branch_id?: string;
           client_id?: string;
+          company_id?: string;
           created_at?: string;
           folio?: never;
           form_code?: string;
@@ -469,6 +474,7 @@ export type Database = {
           supervisor_signature_path?: string;
           system_id?: string | null;
           technician_id?: string;
+          technician_name?: string;
           technician_signature_path?: string;
         };
         Relationships: [
@@ -484,6 +490,13 @@ export type Database = {
             columns: ['client_id'];
             isOneToOne: false;
             referencedRelation: 'clients';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'reports_company_id_fkey';
+            columns: ['company_id'];
+            isOneToOne: false;
+            referencedRelation: 'companies';
             referencedColumns: ['id'];
           },
           {

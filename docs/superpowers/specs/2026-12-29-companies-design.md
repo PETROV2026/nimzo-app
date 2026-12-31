@@ -178,6 +178,11 @@ Migrations are checked with `pnpm db:dry` and applied only by the software lead 
   - The daily job records the technicians it deactivated in `subscriptions.deactivated_technicians`. The next payment reactivates exactly those. A technician an admin deactivated by hand is reactivated only if the admin ticks them in Registrar pago.
   - Registrar pago refuses an email of a technician of another company, because moving technicians is #230.
   - Adding a technician mid-year goes through the `subscriptions` function (`add_technician`). It needs a company with a current subscription (or in its grace period), and the new account gets the "Crea tu contraseña" email with the company's date.
+- **Shared reports (#227).**
+  - `check_report()` always sets `reports.company_id` from the sender's profile, ignoring any value the device sends.
+  - The backfill is a plain update, because `keep_report()` did not cover the new columns until the same migration redefined it. Existing reports get the sender's current name.
+  - The report-files read policy covers the folders of every technician of the company, active or not, through `private.is_company_technician()`.
+  - Technicians still read only their own profile. `check_report()` also sets `reports.technician_name`, the sender's name when the report arrived, so colleagues see who sent it, offline too, without reading other profiles. It never changes, like the rest of the report. Showing it in the app is part of #232.
 
 ## Left open
 
