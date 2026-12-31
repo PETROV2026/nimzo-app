@@ -3,6 +3,7 @@ import type { Tables } from './database.types';
 export type Subscription = Tables<'subscriptions'>;
 export type SubscriptionPayment = Tables<'subscription_payments'>;
 export type BillingSettings = Tables<'billing_settings'>;
+export type CompanyPrice = Tables<'company_prices'>;
 
 export const graceDays = 7;
 
