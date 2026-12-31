@@ -109,12 +109,12 @@ describe('reports', () => {
     assert.equal((await asAdmin('select id from public.reports')).rows.length, 2);
   });
 
-  test('report references must belong to the technician', async () => {
+  test('report references must belong to the company of the technician', async () => {
     const foreignBranch = await insertReport(
       asTechA,
       reportRow(TECH_A, { ...catalogA, branch: catalogB.branch, system: null }),
     );
-    assert.match(foreignBranch.error, /must belong to the technician/);
+    assert.match(foreignBranch.error, /must belong to the company of the technician/);
 
     const otherBranch = (
       await db.query(`insert into public.branches (client_id, name) values ($1, 'Otra A') returning id`, [
