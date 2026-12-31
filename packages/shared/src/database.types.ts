@@ -189,6 +189,7 @@ export type Database = {
           is_active: boolean;
           logo_path: string | null;
           name: string;
+          search_text: string | null;
           updated_at: string;
         };
         ComputedFields: never;
@@ -200,6 +201,7 @@ export type Database = {
           is_active?: boolean;
           logo_path?: string | null;
           name: string;
+          search_text?: never;
           updated_at?: string;
         };
         Update: {
@@ -210,6 +212,7 @@ export type Database = {
           is_active?: boolean;
           logo_path?: string | null;
           name?: string;
+          search_text?: never;
           updated_at?: string;
         };
         Relationships: [];
