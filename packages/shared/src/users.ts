@@ -55,7 +55,10 @@ export const profileDetailsSchema = z.object({
 export type ProfileDetailsInput = z.input<typeof profileDetailsSchema>;
 export type ProfileDetailsValues = z.output<typeof profileDetailsSchema>;
 
-export const userEditSchema = userUpdateSchema.extend(profileDetailsSchema.shape);
+export const userEditSchema = userUpdateSchema.extend({
+  ...profileDetailsSchema.shape,
+  company_id: z.uuid({ error: 'Elige la empresa' }).nullable(),
+});
 
 export type UserEditInput = z.input<typeof userEditSchema>;
 export type UserEditValues = z.output<typeof userEditSchema>;
