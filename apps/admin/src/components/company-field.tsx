@@ -10,6 +10,7 @@ type CompanyFieldProps = {
   inputRef?: Ref<HTMLInputElement>;
   error?: string;
   helperText?: string;
+  required?: boolean;
 };
 
 export function CompanyField(props: CompanyFieldProps) {

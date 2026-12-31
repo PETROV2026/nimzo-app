@@ -28,6 +28,7 @@ export const userCreateSchema = z.object({
     .pipe(z.email('Ingresa un correo válido')),
   role: roleField,
   password: passwordField,
+  company_id: z.uuid({ error: 'Elige la empresa' }).nullable(),
 });
 
 export type UserCreateInput = z.input<typeof userCreateSchema>;

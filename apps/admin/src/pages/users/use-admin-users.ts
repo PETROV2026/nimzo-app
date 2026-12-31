@@ -2,7 +2,14 @@ import type { UserRole } from '@nimzo/shared';
 import { useCustomMutation, useInvalidate } from '@refinedev/core';
 
 export type AdminUsersAction =
-  | { action: 'create'; full_name: string; email: string; role: UserRole; password: string }
+  | {
+      action: 'create';
+      full_name: string;
+      email: string;
+      role: UserRole;
+      password: string;
+      company_id: string | null;
+    }
   | { action: 'update'; user_id: string; full_name: string; role: UserRole }
   | { action: 'set_active'; user_id: string; active: boolean }
   | { action: 'reset_password'; user_id: string; password: string };
@@ -27,6 +34,9 @@ export function useAdminUsers() {
       }),
     });
     await invalidate({ resource: 'profiles', invalidates: ['list', 'many', 'detail'] });
+    if (values.action === 'create') {
+      await invalidate({ resource: 'companies', invalidates: ['list'] });
+    }
     return response.data;
   }
 
