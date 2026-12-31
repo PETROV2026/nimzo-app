@@ -20,6 +20,7 @@ import { useMemo, useState } from 'react';
 import { Link as RouterLink } from 'react-router';
 
 import { useCatalogGridProps } from '@/components/catalog-grid';
+import { CompanyFilter } from '@/components/company-filter';
 import { GridEmptyState } from '@/components/grid-empty-state';
 import { ListToolbar } from '@/components/list-toolbar';
 import { PageHeader } from '@/components/page-header';
@@ -28,6 +29,7 @@ import { SearchField } from '@/components/search-field';
 import { StatusChip } from '@/components/status-chip';
 import { StatusLinks } from '@/components/status-links';
 import { TechnicianFilter } from '@/components/technician-field';
+import { companyCrudFilter } from '@/lib/company-filter';
 import { statusCrudFilter, statusFilters } from '@/lib/status-filter';
 import { technicianCrudFilter } from '@/lib/technician-filter';
 import { useDebouncedFilters } from '@/lib/use-debounced-filters';
@@ -39,6 +41,7 @@ import { SystemDialog } from './system-dialog';
 type SystemRow = System & {
   branches: { name: string; clients: { name: string } | null } | null;
   technician?: { full_name: string } | null;
+  company?: { name: string } | null;
 };
 
 type DialogState = { mode: 'closed' } | { mode: 'create' } | { mode: 'edit'; systemId: string };
@@ -83,18 +86,23 @@ export function SystemList() {
   const [search, setSearch] = useSearchParam();
   const [status, setStatus] = useOptionParam('status', statusFilters, 'all');
   const [type, setType] = useOptionParam<SystemType | ''>('type', systemTypeSchema.options, '');
+  const [companyId, setCompanyId] = useIdParam('company');
   const [technicianId, setTechnicianId] = useIdParam('technician');
   const [dialog, setDialog] = useState<DialogState>({ mode: 'closed' });
 
   const { dataGridProps, setFilters, setCurrentPage } = useDataGrid<SystemRow>({
     resource: 'systems',
-    meta: { select: '*, branches(name, clients(name)), technician:profiles(full_name)' },
+    meta: {
+      select:
+        '*, branches(name, clients(name)), technician:profiles(full_name), company:companies(name)',
+    },
     sorters: { initial: [{ field: 'name', order: 'asc' }] },
     pagination: { pageSize: 20 },
   });
 
   const filters: CrudFilter[] = [
     ...statusCrudFilter(status),
+    ...companyCrudFilter(companyId),
     ...technicianCrudFilter(technicianId),
   ];
   if (type) filters.push({ field: 'system_type', operator: 'eq', value: type });
@@ -141,8 +149,15 @@ export function SystemList() {
         ),
       },
       {
+        field: 'company',
+        headerName: 'Empresa',
+        minWidth: 180,
+        sortable: false,
+        valueGetter: (_, row) => row.company?.name ?? '—',
+      },
+      {
         field: 'technician',
-        headerName: 'Técnico',
+        headerName: 'Creado por',
         minWidth: 180,
         sortable: false,
         valueGetter: (_, row) => row.technician?.full_name ?? '—',
@@ -165,7 +180,11 @@ export function SystemList() {
   );
 
   const filtering =
-    search.trim().length > 0 || status !== 'all' || type !== '' || technicianId !== undefined;
+    search.trim().length > 0 ||
+    status !== 'all' ||
+    type !== '' ||
+    companyId !== undefined ||
+    technicianId !== undefined;
   const emptyState = filtering ? (
     <GridEmptyState
       title="No se encontraron sistemas"
@@ -199,6 +218,7 @@ export function SystemList() {
         <Box
           sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, width: { xs: '100%', sm: 'auto' } }}
         >
+          <CompanyFilter value={companyId} onChange={setCompanyId} />
           <TechnicianFilter value={technicianId} onChange={setTechnicianId} />
           <TextField
             select

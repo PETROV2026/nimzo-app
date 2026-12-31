@@ -12,6 +12,7 @@ import { useMemo } from 'react';
 import { Link as RouterLink } from 'react-router';
 
 import { useCatalogGridProps } from '@/components/catalog-grid';
+import { CompanyFilter } from '@/components/company-filter';
 import { GridEmptyState } from '@/components/grid-empty-state';
 import { ListToolbar } from '@/components/list-toolbar';
 import { PageHeader } from '@/components/page-header';
@@ -20,6 +21,7 @@ import { SearchField } from '@/components/search-field';
 import { StatusChip } from '@/components/status-chip';
 import { StatusLinks } from '@/components/status-links';
 import { TechnicianFilter } from '@/components/technician-field';
+import { companyCrudFilter } from '@/lib/company-filter';
 import { statusCrudFilter, statusFilters } from '@/lib/status-filter';
 import { technicianCrudFilter } from '@/lib/technician-filter';
 import { useDebouncedFilters } from '@/lib/use-debounced-filters';
@@ -29,6 +31,7 @@ import { theme } from '@/theme';
 type ClientRow = Client & {
   branches?: { count: number }[];
   technician?: { full_name: string } | null;
+  company?: { name: string } | null;
 };
 
 function NameCell({ client }: { client: Client }) {
@@ -71,17 +74,19 @@ export function ClientList() {
   const isWide = useMediaQuery(theme.breakpoints.up('lg'));
   const [search, setSearch] = useSearchParam();
   const [status, setStatus] = useOptionParam('status', statusFilters, 'all');
+  const [companyId, setCompanyId] = useIdParam('company');
   const [technicianId, setTechnicianId] = useIdParam('technician');
 
   const { dataGridProps, setFilters, setCurrentPage } = useDataGrid<ClientRow>({
     resource: 'clients',
-    meta: { select: '*, branches(count), technician:profiles(full_name)' },
+    meta: { select: '*, branches(count), technician:profiles(full_name), company:companies(name)' },
     sorters: { initial: [{ field: 'name', order: 'asc' }] },
     pagination: { pageSize: 20 },
   });
 
   const filters: CrudFilter[] = [
     ...statusCrudFilter(status),
+    ...companyCrudFilter(companyId),
     ...technicianCrudFilter(technicianId),
   ];
   if (search.trim()) {
@@ -105,8 +110,15 @@ export function ClientList() {
         valueFormatter: (value) => value ?? '—',
       },
       {
+        field: 'company',
+        headerName: 'Empresa',
+        minWidth: 180,
+        sortable: false,
+        valueGetter: (_, row) => row.company?.name ?? '—',
+      },
+      {
         field: 'technician',
-        headerName: 'Técnico',
+        headerName: 'Creado por',
         minWidth: 180,
         sortable: false,
         valueGetter: (_, row) => row.technician?.full_name ?? '—',
@@ -155,7 +167,11 @@ export function ClientList() {
     [],
   );
 
-  const filtering = search.trim().length > 0 || status !== 'all' || technicianId !== undefined;
+  const filtering =
+    search.trim().length > 0 ||
+    status !== 'all' ||
+    companyId !== undefined ||
+    technicianId !== undefined;
   const emptyState = filtering ? (
     <GridEmptyState
       title="No se encontraron clientes"
@@ -189,6 +205,7 @@ export function ClientList() {
         <Box
           sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, width: { xs: '100%', sm: 'auto' } }}
         >
+          <CompanyFilter value={companyId} onChange={setCompanyId} />
           <TechnicianFilter value={technicianId} onChange={setTechnicianId} />
           <SearchField
             value={search}
