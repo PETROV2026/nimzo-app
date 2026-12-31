@@ -3,6 +3,7 @@ export * from './answer-format';
 export * from './auth';
 export * from './branches';
 export * from './clients';
+export * from './companies';
 export * from './company-logo';
 export * from './database-errors';
 export * from './feedback';

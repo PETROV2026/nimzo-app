@@ -1,3 +1,4 @@
+import ApartmentOutlined from '@mui/icons-material/ApartmentOutlined';
 import BuildOutlined from '@mui/icons-material/BuildOutlined';
 import BusinessOutlined from '@mui/icons-material/BusinessOutlined';
 import ChatOutlined from '@mui/icons-material/ChatOutlined';
@@ -86,6 +87,14 @@ const loadAccount = () => import('@/pages/account');
 const ActivatePage = lazy(() => loadAccount().then((module) => ({ default: module.ActivatePage })));
 const DownloadPage = lazy(() => loadAccount().then((module) => ({ default: module.DownloadPage })));
 const ContractPage = lazy(() => loadAccount().then((module) => ({ default: module.ContractPage })));
+
+const loadCompanies = () => import('@/pages/companies');
+
+const CompanyList = lazy(() => loadCompanies().then((module) => ({ default: module.CompanyList })));
+const CompanyCreate = lazy(() =>
+  loadCompanies().then((module) => ({ default: module.CompanyCreate })),
+);
+const CompanyEdit = lazy(() => loadCompanies().then((module) => ({ default: module.CompanyEdit })));
 
 const loadUsers = () => import('@/pages/users');
 
@@ -223,6 +232,22 @@ const resources = [
     meta: { label: 'Mensajes', group: 'Actividad', icon: <ChatOutlined />, canDelete: false },
   },
   {
+    name: 'companies',
+    list: '/companies',
+    create: '/companies/create',
+    edit: '/companies/:id/edit',
+    meta: {
+      label: 'Empresas',
+      group: 'Administración',
+      icon: <ApartmentOutlined />,
+      canDelete: false,
+      submenu: [
+        { label: 'Todas las empresas', to: '/companies' },
+        { label: 'Agregar empresa', to: '/companies/create' },
+      ],
+    },
+  },
+  {
     name: 'profiles',
     list: '/users',
     create: '/users/create',
@@ -265,6 +290,7 @@ const titles: Record<string, Partial<Record<'list' | 'create' | 'edit' | 'show',
   service_packages: { edit: 'Paquete de servicio' },
   reports: { list: 'Reportes', show: 'Reporte' },
   feedback_messages: { list: 'Mensajes', show: 'Mensaje' },
+  companies: { list: 'Empresas', create: 'Agregar empresa', edit: 'Editar empresa' },
   profiles: { list: 'Usuarios', create: 'Agregar usuario', edit: 'Editar usuario' },
   tools: { list: 'Herramientas' },
 };
@@ -400,6 +426,18 @@ export default function App() {
                 >
                   <Route index element={<MessageList />} />
                   <Route path=":id" element={<MessageShow />} />
+                </Route>
+                <Route
+                  path="/companies"
+                  element={
+                    <Suspense fallback={<PageLoader label="Cargando empresas…" />}>
+                      <Outlet />
+                    </Suspense>
+                  }
+                >
+                  <Route index element={<CompanyList />} />
+                  <Route path="create" element={<CompanyCreate />} />
+                  <Route path=":id/edit" element={<CompanyEdit />} />
                 </Route>
                 <Route
                   path="/users"

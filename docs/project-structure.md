@@ -212,6 +212,10 @@ A **service package** (`public.service_packages`) is the set of forms a technici
 
 In the panel, packages are managed from the branch page (box **Paquetes de servicio**) and each one has its own page (`/packages/:id`). When adding a form, the forms whose subtitle matches the frequency are suggested first, and several systems can be picked at once. Packages are deactivated, not deleted; forms can be removed from a package.
 
+#### Empresas
+
+**Empresas** (`/companies`) lists every company (`companies`) with its contact, number of technicians and status. Admins create and edit the name, contact email, contact phone and active flag; the edit page also shows the company logo and its technicians. Companies are deactivated, never deleted: an inactive company cannot get new catalog rows, but its technicians keep their access.
+
 #### Usuarios
 
 **Usuarios** (`/users`) lists every account (`profiles`) with its email, role, last sign-in and status. Admins create accounts with a temporary password, change name and role, reset passwords and deactivate or reactivate accounts. Deactivating also bans the account in Supabase Auth, so it cannot sign in or refresh its session. Nobody can change their own role or deactivate themselves, and there is always at least one active admin.
@@ -260,7 +264,8 @@ supabase/
 │   ├── 20261229201708_companies.sql                      companies; every technician belongs to one (profiles.company_id)
 │   ├── 20261229225955_company_logo.sql                   logo per company: permissions and company-logos folder
 │   ├── 20261230180000_fixed_roles.sql                    the role of an account never changes
-│   └── 20261230180002_company_catalogs.sql               catalogs shared by the technicians of a company; the most recent edit wins
+│   ├── 20261230180002_company_catalogs.sql               catalogs shared by the technicians of a company; the most recent edit wins
+│   └── 20261230221500_company_search.sql                 search_text column to search companies in the panel
 ├── functions/
 │   ├── admin-login/
 │   │   ├── handler.ts         panel sign-in: Turnstile captcha, then Supabase Auth, admins only

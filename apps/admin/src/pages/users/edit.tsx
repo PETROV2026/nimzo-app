@@ -30,6 +30,7 @@ import { Link as RouterLink, useParams } from 'react-router';
 
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { LogoBox } from '@/components/logo-box';
 import { PageHeader } from '@/components/page-header';
 import { Postbox } from '@/components/postbox';
 import { StatusChip } from '@/components/status-chip';
@@ -43,7 +44,6 @@ import { CredentialsDialog } from './credentials-dialog';
 import { PasswordInput } from './password-input';
 import { RoleField } from './role-field';
 import { SignatureBox } from './signature-box';
-import { LogoBox } from './logo-box';
 import { SubscriptionBox } from './subscription-box';
 import { formatLastSignIn } from './format';
 import { useAdminUsers } from './use-admin-users';

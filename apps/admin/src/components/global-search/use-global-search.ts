@@ -3,6 +3,7 @@ import {
   userRoleLabels,
   type Branch,
   type Client,
+  type Company,
   type Profile,
   type ServiceForm,
   type System,
@@ -10,7 +11,7 @@ import {
 } from '@nimzo/shared';
 import { useList, type CrudFilter } from '@refinedev/core';
 
-export type SearchKind = 'page' | 'client' | 'branch' | 'system' | 'form' | 'user';
+export type SearchKind = 'page' | 'client' | 'branch' | 'system' | 'form' | 'company' | 'user';
 
 export type SearchResult = {
   key: string;
@@ -27,14 +28,16 @@ type PageEntry = { label: string; to: string; keywords: string; quick?: boolean 
 
 const pages: PageEntry[] = [
   { label: 'Escritorio', to: '/', keywords: 'inicio resumen' },
-  { label: 'Clientes', to: '/clients', keywords: 'empresas lista' },
-  { label: 'Agregar cliente', to: '/clients/create', keywords: 'nuevo crear empresa', quick: true },
+  { label: 'Clientes', to: '/clients', keywords: 'lista' },
+  { label: 'Agregar cliente', to: '/clients/create', keywords: 'nuevo crear', quick: true },
   { label: 'Sucursales', to: '/branches', keywords: 'lugares sitios lista' },
   { label: 'Agregar sucursal', to: '/branches/create', keywords: 'nueva crear lugar', quick: true },
   { label: 'Sistemas', to: '/systems', keywords: 'rociadores hidrantes extintores lista' },
   { label: 'Formatos', to: '/forms', keywords: 'f-ser reportes catalogo' },
   { label: 'Agregar formato', to: '/forms/create', keywords: 'nuevo crear f-ser' },
   { label: 'Mensajes', to: '/messages', keywords: 'comentarios fallas ideas sugerencias' },
+  { label: 'Empresas', to: '/companies', keywords: 'lista tecnicos logotipo' },
+  { label: 'Agregar empresa', to: '/companies/create', keywords: 'nueva crear' },
   { label: 'Usuarios', to: '/users', keywords: 'cuentas tecnicos administradores equipo' },
   {
     label: 'Agregar usuario',
@@ -126,6 +129,12 @@ export function useGlobalSearch(term: string) {
     ],
     ...common,
   });
+  const companies = useList<Company>({
+    resource: 'companies',
+    filters: searchFilter(term),
+    sorters: [{ field: 'name', order: 'asc' }],
+    ...common,
+  });
   const users = useList<Profile>({
     resource: 'profiles',
     filters: searchFilter(term),
@@ -194,6 +203,18 @@ export function useGlobalSearch(term: string) {
         })),
       },
       {
+        kind: 'company',
+        title: 'Empresas',
+        results: companies.result.data.map((company) => ({
+          key: `company:${company.id}`,
+          kind: 'company',
+          label: company.name,
+          detail: company.contact_email ?? undefined,
+          to: `/companies/${company.id}/edit`,
+          inactive: !company.is_active,
+        })),
+      },
+      {
         kind: 'user',
         title: 'Usuarios',
         results: users.result.data.map((user) => ({
@@ -208,7 +229,14 @@ export function useGlobalSearch(term: string) {
     );
   }
 
-  const queries = [clients.query, branches.query, systems.query, forms.query, users.query];
+  const queries = [
+    clients.query,
+    branches.query,
+    systems.query,
+    forms.query,
+    companies.query,
+    users.query,
+  ];
 
   return {
     groups: groups.filter((group) => group.results.length > 0),
