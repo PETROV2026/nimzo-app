@@ -31,6 +31,7 @@ import { Link as RouterLink, useParams } from 'react-router';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { LogoBox } from '@/components/logo-box';
+import { SubscriptionBox } from '@/components/subscription/subscription-box';
 import { PageHeader } from '@/components/page-header';
 import { Postbox } from '@/components/postbox';
 import { StatusChip } from '@/components/status-chip';
@@ -44,7 +45,6 @@ import { CredentialsDialog } from './credentials-dialog';
 import { PasswordInput } from './password-input';
 import { RoleField } from './role-field';
 import { SignatureBox } from './signature-box';
-import { SubscriptionBox } from './subscription-box';
 import { formatLastSignIn } from './format';
 import { useAdminUsers } from './use-admin-users';
 
@@ -318,14 +318,10 @@ export function UserEdit() {
                   </Postbox>
                 ))}
 
-              {user?.role === 'technician' && (
+              {user?.role === 'technician' && company && (
                 <SubscriptionBox
-                  technicianId={user.id}
-                  target={{
-                    email: user.email ?? '',
-                    fullName: user.full_name,
-                    phone: user.phone ?? '',
-                  }}
+                  company={{ id: company.id, name: company.name }}
+                  technician={{ id: user.id, email: user.email ?? '', isActive: user.is_active }}
                 />
               )}
 

@@ -112,11 +112,11 @@ function BillingForm({ settings }: { settings: BillingSettings }) {
       <Grid container spacing={2}>
         <Grid size={{ xs: 12, sm: 4 }}>
           <TextField
-            label="Precio anual"
+            label="Precio base anual"
             required
             type="number"
             {...field('price')}
-            helperText={shown.price ?? 'IVA incluido.'}
+            helperText={shown.price ?? 'IVA incluido. Lo pagan las empresas sin precio propio.'}
             slotProps={{
               input: {
                 startAdornment: <InputAdornment position="start">$</InputAdornment>,

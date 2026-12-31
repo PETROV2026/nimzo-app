@@ -1,5 +1,6 @@
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
 import Link from '@mui/material/Link';
 import Skeleton from '@mui/material/Skeleton';
 import TableBody from '@mui/material/TableBody';
@@ -8,13 +9,16 @@ import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
-import type { Profile } from '@nimzo/shared';
+import { mexicoToday, subscriptionStage, type Profile } from '@nimzo/shared';
 import { useList } from '@refinedev/core';
+import { useState } from 'react';
 import { Link as RouterLink } from 'react-router';
 
 import { CatalogTable } from '@/components/catalog-table';
 import { Postbox } from '@/components/postbox';
 import { StatusChip } from '@/components/status-chip';
+import { AddTechnicianDialog } from '@/components/subscription/add-technician-dialog';
+import { useCompanySubscription } from '@/components/subscription/use-subscriptions';
 
 function TechniciansTable({ technicians }: { technicians: Profile[] }) {
   return (
@@ -54,7 +58,19 @@ function TechniciansTable({ technicians }: { technicians: Profile[] }) {
   );
 }
 
-export function TechniciansBox({ companyId }: { companyId: string }) {
+export function TechniciansBox({
+  companyId,
+  companyName,
+}: {
+  companyId: string;
+  companyName: string;
+}) {
+  const [adding, setAdding] = useState(false);
+  const subscription = useCompanySubscription(companyId).data?.subscription;
+  const paidUntil =
+    subscription && subscriptionStage(subscription.paid_until, mexicoToday()) !== 'deactivated'
+      ? subscription.paid_until
+      : null;
   const { result, query } = useList<Profile>({
     resource: 'profiles',
     filters: [{ field: 'company_id', operator: 'eq', value: companyId }],
@@ -63,7 +79,17 @@ export function TechniciansBox({ companyId }: { companyId: string }) {
   });
 
   return (
-    <Postbox title="Técnicos" flush>
+    <Postbox
+      title="Técnicos"
+      flush
+      action={
+        paidUntil ? (
+          <Button size="small" onClick={() => setAdding(true)}>
+            Agregar técnico
+          </Button>
+        ) : undefined
+      }
+    >
       {query.isLoading ? (
         <Box sx={{ p: 2 }}>
           <Skeleton height={40} />
@@ -82,6 +108,15 @@ export function TechniciansBox({ companyId }: { companyId: string }) {
       ) : (
         <TechniciansTable technicians={result.data} />
       )}
+      {adding && paidUntil ? (
+        <AddTechnicianDialog
+          open
+          companyId={companyId}
+          companyName={companyName}
+          paidUntil={paidUntil}
+          onClose={() => setAdding(false)}
+        />
+      ) : null}
     </Postbox>
   );
 }
