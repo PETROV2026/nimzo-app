@@ -435,7 +435,7 @@ export type Database = {
           answers: NonNullable<Json>;
           branch_id: string;
           client_id: string;
-          company_id?: string;
+          company_id: string;
           created_at?: string;
           folio?: never;
           form_code: string;
