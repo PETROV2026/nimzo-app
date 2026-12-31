@@ -6,6 +6,7 @@ import { createHandler, UserError } from '../functions/admin-users/handler.ts';
 const ADMIN = '00000000-0000-0000-0000-0000000000a6';
 const OTHER_ADMIN = '00000000-0000-0000-0000-0000000000b6';
 const TECH = '00000000-0000-0000-0000-0000000000c6';
+const COMPANY = '00000000-0000-0000-0000-0000000000e6';
 
 let profiles;
 let calls;
@@ -110,15 +111,43 @@ describe('admin-users function: create', () => {
     });
     assert.equal(result.status, 201);
     assert.deepEqual(calls, [
-      ['createUser', { fullName: 'Ana Técnica', email: 'ana@ejemplo.com', role: 'technician', password: 'Temporal123' }],
+        [
+        'createUser',
+        {
+          fullName: 'Ana Técnica',
+          email: 'ana@ejemplo.com',
+          role: 'technician',
+          password: 'Temporal123',
+          companyId: null,
+        },
+      ],
     ]);
   });
+
+    for (const [name, role, expected] of [
+    ['a technician joins the chosen company', 'technician', COMPANY],
+    ['an admin never gets a company', 'admin', null],
+  ]) {
+    test(name, async () => {
+      const result = await call({
+        action: 'create',
+        full_name: 'Ana',
+        email: 'ana@ejemplo.com',
+        role,
+        password: 'Temporal123',
+        company_id: COMPANY,
+      });
+      assert.equal(result.status, 201);
+      assert.equal(calls[0][1].companyId, expected);
+    });
+  }
 
   for (const [field, body] of [
     ['name', { full_name: '', email: 'a@ejemplo.com', role: 'technician', password: 'Temporal123' }],
     ['email', { full_name: 'Ana', email: 'no-es-correo', role: 'technician', password: 'Temporal123' }],
     ['role', { full_name: 'Ana', email: 'a@ejemplo.com', role: 'tecnico', password: 'Temporal123' }],
     ['supervisor role', { full_name: 'Ana', email: 'a@ejemplo.com', role: 'supervisor', password: 'Temporal123' }],
+    ['company', { full_name: 'Ana', email: 'a@ejemplo.com', role: 'technician', password: 'Temporal123', company_id: 'x' }],
     ['password', { full_name: 'Ana', email: 'a@ejemplo.com', role: 'technician', password: 'corta' }],
     ['password without upper case', { full_name: 'Ana', email: 'a@ejemplo.com', role: 'technician', password: 'temporal123' }],
     ['password without digits', { full_name: 'Ana', email: 'a@ejemplo.com', role: 'technician', password: 'TemporalTemporal' }],

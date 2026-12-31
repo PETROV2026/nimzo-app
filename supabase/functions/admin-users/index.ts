@@ -40,13 +40,13 @@ const backend: UsersBackend = {
     return count ?? 0;
   },
 
-  async createUser({ email, password, fullName, role }) {
+    async createUser({ email, password, fullName, role, companyId }) {
     const { data, error } = await admin.auth.admin.createUser({
       email,
       password,
       email_confirm: true,
       user_metadata: { full_name: fullName },
-      app_metadata: { role },
+      app_metadata: companyId ? { role, company_id: companyId } : { role },
     });
     if (error) {
       if (error.code === 'email_exists' || error.code === 'user_already_exists') {

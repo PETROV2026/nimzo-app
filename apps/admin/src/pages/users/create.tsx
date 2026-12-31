@@ -9,10 +9,11 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { userCreateSchema, type UserCreateInput, type UserCreateValues } from '@nimzo/shared';
 import { useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { Link as RouterLink, useNavigate } from 'react-router';
 
 import { Breadcrumbs } from '@/components/breadcrumbs';
+import { CompanyField } from '@/components/company-field';
 import { PageHeader } from '@/components/page-header';
 import { Postbox } from '@/components/postbox';
 import { listPath } from '@/lib/list-path';
@@ -28,6 +29,7 @@ const emptyUser: UserCreateInput = {
   email: '',
   role: 'technician',
   password: '',
+  company_id: null,
 };
 
 export function UserCreate() {
@@ -38,6 +40,8 @@ export function UserCreate() {
     resolver: zodResolver(userCreateSchema),
     defaultValues: emptyUser,
   });
+
+  const role = useWatch({ control, name: 'role' });
 
   async function submit(values: UserCreateValues) {
     try {
@@ -113,6 +117,26 @@ export function UserCreate() {
                   )}
                 />
               </Postbox>
+
+              {role === 'technician' && (
+                <Postbox title="Empresa">
+                  <Controller
+                    control={control}
+                    name="company_id"
+                    render={({ field, fieldState }) => (
+                      <CompanyField
+                        value={field.value ?? undefined}
+                        onChange={(companyId) => field.onChange(companyId ?? null)}
+                        onBlur={field.onBlur}
+                        inputRef={field.ref}
+                        error={fieldState.error?.message}
+                        required={false}
+                        helperText="Si la dejas vacía, se crea una empresa con el nombre del técnico."
+                      />
+                    )}
+                  />
+                </Postbox>
+              )}
 
               <Postbox title="Contraseña temporal">
                 <Controller

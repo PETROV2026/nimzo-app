@@ -218,7 +218,7 @@ In the panel, packages are managed from the branch page (box **Paquetes de servi
 
 #### Usuarios
 
-**Usuarios** (`/users`) lists every account (`profiles`) with its email, role, last sign-in and status. Admins create accounts with a temporary password, change name and role, reset passwords and deactivate or reactivate accounts. Deactivating also bans the account in Supabase Auth, so it cannot sign in or refresh its session. Nobody can change their own role or deactivate themselves, and there is always at least one active admin.
+**Usuarios** (`/users`) lists every account (`profiles`) with its email, role, last sign-in and status. Admins create accounts with a temporary password, change name and role, reset passwords and deactivate or reactivate accounts.  A new technician joins the chosen company, or gets a company of one when it is left empty; an admin can move a technician to another company from their edit page, and the clients and reports stay with the old company. Deactivating also bans the account in Supabase Auth, so it cannot sign in or refresh its session. Nobody can change their own role or deactivate themselves, and there is always at least one active admin.
 
 Admins register subscription payments with **Registrar pago** (above the list, and in the **Suscripción de la empresa** box of a technician, which shows their company's paid-until date, state and payments; see *Subscriptions* below). Those actions need the service role key, so they go through the Edge Function `supabase/functions/admin-users` (called with `useCustomMutation({ url: 'functions/admin-users' })`). Email and last sign-in are copied from `auth.users` into `profiles` by triggers, so the list can show and search them.
 
@@ -268,7 +268,8 @@ supabase/
 │   ├── 20261230221500_company_search.sql                 search_text column to search companies in the panel
 │   ├── 20261230233000_company_subscriptions.sql          the company pays the subscription; optional price per company
 │   ├── 20261231160000_company_reports.sql                reports readable by the whole company, with the sender's name
-│   └── 20261231180000_new_user_metadata.sql              role and company from the app_metadata auth writes after creating a user
+│   ├── 20261231180000_new_user_metadata.sql              role and company from the app_metadata auth writes after creating a user
+│   └── 20261231224500_inherited_catalog_creator.sql      admins add rows to a client whose creator left the company
 ├── functions/
 │   ├── admin-login/
 │   │   ├── handler.ts         panel sign-in: Turnstile captcha, then Supabase Auth, admins only
