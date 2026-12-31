@@ -1,6 +1,7 @@
 import type { Client } from '@nimzo/shared';
 
 import { RecordFilter } from '@/components/record-filter';
+import { companyCrudFilter } from '@/lib/company-filter';
 import { technicianCrudFilter } from '@/lib/technician-filter';
 
 type ClientOption = Client & { technician: { full_name: string } | null };
@@ -9,9 +10,10 @@ type ClientFilterProps = {
   value: string | undefined;
   onChange: (id: string | undefined) => void;
   technicianId: string | undefined;
+  companyId?: string;
 };
 
-export function ClientFilter({ value, onChange, technicianId }: ClientFilterProps) {
+export function ClientFilter({ value, onChange, technicianId, companyId }: ClientFilterProps) {
   return (
     <RecordFilter<ClientOption>
       resource="clients"
@@ -24,7 +26,7 @@ export function ClientFilter({ value, onChange, technicianId }: ClientFilterProp
       getOptionDetail={(client) => client.technician?.full_name}
       sortField="name"
       select="*, technician:profiles(full_name)"
-      filters={technicianCrudFilter(technicianId)}
+      filters={[...companyCrudFilter(companyId), ...technicianCrudFilter(technicianId)]}
     />
   );
 }

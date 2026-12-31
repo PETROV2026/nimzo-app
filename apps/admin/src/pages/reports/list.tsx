@@ -19,12 +19,14 @@ import { useMemo } from 'react';
 import { Link as RouterLink, useNavigate } from 'react-router';
 
 import { ClientFilter } from '@/components/client-filter';
+import { CompanyFilter } from '@/components/company-filter';
 import { useCatalogGridProps } from '@/components/catalog-grid';
 import { GridEmptyState } from '@/components/grid-empty-state';
 import { ListToolbar } from '@/components/list-toolbar';
 import { PageHeader } from '@/components/page-header';
 import { ServiceFormFilter } from '@/components/service-form-filter';
 import { TechnicianFilter } from '@/components/technician-field';
+import { companyCrudFilter } from '@/lib/company-filter';
 import { technicianCrudFilter } from '@/lib/technician-filter';
 import { useDebouncedFilters } from '@/lib/use-debounced-filters';
 import { useClearParams, useDateParam, useIdParam, useTextParam } from '@/lib/use-list-params';
@@ -33,8 +35,17 @@ import { formatSentAt } from './format';
 import type { ReportDetail } from './show';
 import { MIN_DATE, reportCrudFilters } from './report-filter';
 
-const filterKeys = ['folio', 'technician', 'client', 'package', 'form', 'from', 'to'] as const;
-const technicianClears = ['client', 'package'] as const;
+const filterKeys = [
+  'folio',
+  'company',
+  'technician',
+  'client',
+  'package',
+  'form',
+  'from',
+  'to',
+] as const;
+const ownerClears = ['client', 'package'] as const;
 const clientClears = ['package'] as const;
 const dateLimits = { min: MIN_DATE, max: '9999-12-31' };
 
@@ -51,7 +62,8 @@ type PackageFilter = { frequency: ServiceFrequency; branch: { name: string } | n
 export function ReportList() {
   const gridProps = useCatalogGridProps();
   const navigate = useNavigate();
-  const [technicianId, setTechnicianId] = useIdParam('technician', technicianClears);
+  const [companyId, setCompanyId] = useIdParam('company', ownerClears);
+  const [technicianId, setTechnicianId] = useIdParam('technician', ownerClears);
   const [clientId, setClientId] = useIdParam('client', clientClears);
   const [packageId, setPackageId] = useIdParam('package');
   const [formId, setFormId] = useTextParam('form');
@@ -71,6 +83,7 @@ export function ReportList() {
   });
 
   const filters = [
+    ...companyCrudFilter(companyId),
     ...technicianCrudFilter(technicianId),
     ...reportCrudFilters({ folio, clientId, packageId, formId, from, to }),
   ];
@@ -228,12 +241,14 @@ export function ReportList() {
             }}
             sx={{ width: { xs: '100%', sm: 130 } }}
           />
+          <CompanyFilter value={companyId} onChange={setCompanyId} />
           <TechnicianFilter value={technicianId} onChange={setTechnicianId} />
           <ClientFilter
-            key={technicianId ?? ''}
+            key={`${companyId ?? ''}:${technicianId ?? ''}`}
             value={clientId}
             onChange={setClientId}
             technicianId={technicianId}
+            companyId={companyId}
           />
           <ServiceFormFilter value={formId || undefined} onChange={(id) => setFormId(id ?? '')} />
           {packageId && (
