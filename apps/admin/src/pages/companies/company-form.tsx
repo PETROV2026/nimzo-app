@@ -100,6 +100,7 @@ export function CompanyForm({ action, id, children }: CompanyFormProps) {
                       label="Correo de contacto (opcional)"
                       type="email"
                       autoComplete="off"
+                      helperText="Recibe la confirmación de cada pago y los avisos de renovación."
                     />
                   </Grid>
                   <Grid size={{ xs: 12, sm: 6 }}>
@@ -149,7 +150,8 @@ export function CompanyForm({ action, id, children }: CompanyFormProps) {
                 />
               ) : (
                 <Typography variant="body2" color="text.secondary">
-                  La empresa se agregará como activa. Al guardarla podrás cargar su logotipo.
+                  La empresa se agregará como activa. Al guardarla podrás registrar su pago, agregar
+                  a sus técnicos y cargar su logotipo.
                 </Typography>
               )}
             </Box>

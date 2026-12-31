@@ -8,6 +8,7 @@ import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
+import Divider from '@mui/material/Divider';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import Grid from '@mui/material/Grid2';
 import IconButton from '@mui/material/IconButton';
@@ -41,6 +42,8 @@ type RegisterPaymentDialogProps = {
   open: boolean;
   company?: PaymentCompany;
   reactivateEmail?: string;
+  startWithTechnician?: boolean;
+  intro?: string;
   onClose: () => void;
 };
 
@@ -80,6 +83,8 @@ export function RegisterPaymentDialog({
   open,
   company,
   reactivateEmail,
+  startWithTechnician,
+  intro,
   onClose,
 }: RegisterPaymentDialogProps) {
   const titleId = useId();
@@ -98,6 +103,8 @@ export function RegisterPaymentDialog({
           titleId={titleId}
           company={company}
           reactivateEmail={reactivateEmail}
+          startWithTechnician={startWithTechnician}
+          intro={intro}
           onBusy={setBusy}
           onClose={onClose}
         />
@@ -170,16 +177,39 @@ function CurrentTechnicians({
   );
 }
 
+type Problems = {
+  companyName?: string;
+  contactEmail?: string;
+  contactPhone?: string;
+  company?: string;
+  technicians: { email?: string; full_name?: string; phone?: string }[];
+  noTechnicians?: string;
+  amount?: string;
+  paidOn?: string;
+};
+
+function hasProblems(problems: Problems) {
+  const { technicians, ...rest } = problems;
+  return (
+    Object.values(rest).some(Boolean) ||
+    technicians.some((row) => Boolean(row.email || row.full_name || row.phone))
+  );
+}
+
 function PaymentForm({
   titleId,
   company,
   reactivateEmail,
+  startWithTechnician,
+  intro,
   onBusy,
   onClose,
 }: {
   titleId: string;
   company?: PaymentCompany;
   reactivateEmail?: string;
+  startWithTechnician?: boolean;
+  intro?: string;
   onBusy: (busy: boolean) => void;
   onClose: () => void;
 }) {
@@ -189,14 +219,16 @@ function PaymentForm({
   const [mode, setMode] = useState<'existing' | 'new'>('existing');
   const [companyId, setCompanyId] = useState<string | undefined>(company?.id);
   const [newCompany, setNewCompany] = useState<NewCompany>(emptyCompany);
-  const [technicians, setTechnicians] = useState<NewTechnician[]>([]);
+  const [technicians, setTechnicians] = useState<NewTechnician[]>(
+    startWithTechnician ? [emptyTechnician] : [],
+  );
   const [reactivate, setReactivate] = useState<Set<string>>(
     () => new Set(reactivateEmail ? [reactivateEmail] : []),
   );
   const [typedAmount, setTypedAmount] = useState<string | null>(null);
   const [paidOn, setPaidOn] = useState(mexicoToday());
   const [trackingKey, setTrackingKey] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [submitted, setSubmitted] = useState(false);
 
   const isNew = mode === 'new';
   const subscription = useCompanySubscription(isNew ? undefined : companyId);
@@ -225,45 +257,55 @@ function PaymentForm({
     );
   }
 
-  function problem() {
-    if (isNew && !newCompany.name.trim()) return 'Ingresa el nombre de la empresa.';
-    if (
-      isNew &&
-      newCompany.contact_email.trim() &&
-      !emailPattern.test(newCompany.contact_email.trim())
-    ) {
-      return 'Ingresa un correo de contacto válido.';
-    }
-    if (
-      isNew &&
-      newCompany.contact_phone.trim() &&
-      !/^\d{10}$/.test(digits(newCompany.contact_phone))
-    ) {
-      return 'El teléfono de la empresa debe tener 10 dígitos.';
-    }
-    if (!isNew && !companyId) return 'Elige la empresa que pagó.';
+  function findProblems(): Problems {
+    const contactEmail = newCompany.contact_email.trim();
+    const contactPhone = newCompany.contact_phone.trim();
     const filled = technicians.filter((row) => row.email.trim() || row.full_name.trim());
-    if (isNew && filled.length === 0) return 'Agrega al menos un técnico de la empresa.';
-    for (const row of filled) {
-      if (!emailPattern.test(row.email.trim()))
-        return 'Ingresa un correo válido para cada técnico.';
-      if (!row.full_name.trim()) return `Ingresa el nombre completo de ${row.email.trim()}.`;
-      if (row.phone.trim() && !/^\d{10}$/.test(digits(row.phone))) {
-        return 'El teléfono de cada técnico debe tener 10 dígitos.';
-      }
-    }
     const value = Number(amount);
-    if (!Number.isFinite(value) || value <= 0) return 'Ingresa el monto pagado.';
-    if (!validDate) return 'Ingresa la fecha del pago.';
-    if (paidOn > mexicoToday()) return 'La fecha del pago no puede ser posterior a hoy.';
-    return null;
+    return {
+      companyName:
+        isNew && !newCompany.name.trim() ? 'Ingresa el nombre de la empresa.' : undefined,
+      contactEmail:
+        isNew && contactEmail && !emailPattern.test(contactEmail)
+          ? 'Ingresa un correo válido.'
+          : undefined,
+      contactPhone:
+        isNew && contactPhone && !/^\d{10}$/.test(digits(contactPhone))
+          ? 'Debe tener 10 dígitos.'
+          : undefined,
+      company: !isNew && !companyId ? 'Elige la empresa que pagó.' : undefined,
+      technicians: technicians.map((row) => {
+        const empty = !row.email.trim() && !row.full_name.trim();
+        if (empty) return {};
+        return {
+          email: emailPattern.test(row.email.trim()) ? undefined : 'Ingresa un correo válido.',
+          full_name: row.full_name.trim() ? undefined : 'Ingresa su nombre completo.',
+          phone:
+            row.phone.trim() && !/^\d{10}$/.test(digits(row.phone))
+              ? 'Debe tener 10 dígitos.'
+              : undefined,
+        };
+      }),
+      noTechnicians:
+        isNew && filled.length === 0
+          ? 'Agrega al menos un técnico: con su correo entra a la app.'
+          : undefined,
+      amount: !Number.isFinite(value) || value <= 0 ? 'Ingresa el monto pagado.' : undefined,
+      paidOn: !validDate
+        ? 'Ingresa la fecha del pago.'
+        : paidOn > mexicoToday()
+          ? 'No puede ser posterior a hoy.'
+          : undefined,
+    };
   }
+
+  const problems = findProblems();
+  const shown: Problems = submitted ? problems : { technicians: [] };
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const found = problem();
-    if (found) return setError(found);
-    setError(null);
+    setSubmitted(true);
+    if (hasProblems(problems)) return;
 
     const listed = technicians
       .filter((row) => row.email.trim())
@@ -309,19 +351,23 @@ function PaymentForm({
         {company ? `Registrar pago de ${company.name}` : 'Registrar pago'}
       </DialogTitle>
       <DialogContent>
-        <Typography color="text.secondary" sx={{ mb: 2.5 }}>
+        {intro ? (
+          <Alert severity="info" sx={{ mb: 2 }}>
+            {intro}
+          </Alert>
+        ) : null}
+        <Typography color="text.secondary" sx={{ mb: 3 }}>
           Registra una transferencia que ya viste en la cuenta bancaria. Un pago cubre a todos los
           técnicos de la empresa hasta la misma fecha y a cada uno le llega un correo.
         </Typography>
 
-        <Stack spacing={3}>
+        <Stack spacing={3.5} divider={<Divider flexItem />}>
           {company ? null : (
-            <Box component="section" aria-label="Empresa">
-              <Typography component="h3" sx={{ fontWeight: 700, mb: 1 }}>
-                Empresa
-              </Typography>
+            <Box component="section" aria-labelledby={`${titleId}-company`}>
+              <SectionTitle id={`${titleId}-company`}>Empresa</SectionTitle>
               <RadioGroup
                 row
+                aria-label="¿La empresa ya está registrada?"
                 value={mode}
                 onChange={(event) => chooseMode(event.target.value as 'existing' | 'new')}
                 sx={{ mb: 1.5 }}
@@ -335,32 +381,43 @@ function PaymentForm({
                     <TextField
                       label="Nombre de la empresa"
                       required
+                      autoFocus
                       value={newCompany.name}
                       onChange={(event) =>
                         setNewCompany((value) => ({ ...value, name: event.target.value }))
                       }
-                      helperText="Si es un técnico independiente, puede ser su nombre."
+                      error={Boolean(shown.companyName)}
+                      helperText={
+                        shown.companyName ?? 'Si es un técnico independiente, puede ser su nombre.'
+                      }
                     />
                   </Grid>
                   <Grid size={{ xs: 12, sm: 7 }}>
                     <TextField
                       label="Correo de contacto (opcional)"
                       type="email"
+                      autoComplete="off"
                       value={newCompany.contact_email}
                       onChange={(event) =>
                         setNewCompany((value) => ({ ...value, contact_email: event.target.value }))
                       }
-                      helperText="Recibe los avisos de renovación, además de los técnicos."
+                      error={Boolean(shown.contactEmail)}
+                      helperText={
+                        shown.contactEmail ??
+                        'Recibe los avisos de renovación, además de los técnicos.'
+                      }
                     />
                   </Grid>
                   <Grid size={{ xs: 12, sm: 5 }}>
                     <TextField
                       label="Teléfono (opcional)"
+                      type="tel"
                       value={newCompany.contact_phone}
                       onChange={(event) =>
                         setNewCompany((value) => ({ ...value, contact_phone: event.target.value }))
                       }
-                      helperText="10 dígitos"
+                      error={Boolean(shown.contactPhone)}
+                      helperText={shown.contactPhone ?? '10 dígitos'}
                     />
                   </Grid>
                 </Grid>
@@ -376,18 +433,17 @@ function PaymentForm({
                   }}
                   getOptionLabel={(option) => option.name}
                   noOptionsText="No hay empresas activas con ese nombre"
+                  error={shown.company}
                   autoFocus
                 />
               )}
             </Box>
           )}
 
-          <Box component="section" aria-label="Técnicos">
-            <Typography component="h3" sx={{ fontWeight: 700, mb: 1 }}>
-              Técnicos
-            </Typography>
+          <Box component="section" aria-labelledby={`${titleId}-technicians`}>
+            <SectionTitle id={`${titleId}-technicians`}>Técnicos</SectionTitle>
             {!isNew && companyId ? (
-              <Box sx={{ mb: 2 }}>
+              <Box sx={{ mb: technicians.length > 0 ? 2.5 : 1 }}>
                 <CurrentTechnicians
                   companyId={companyId}
                   deactivatedByJob={current?.subscription?.deactivated_technicians ?? []}
@@ -403,59 +459,78 @@ function PaymentForm({
                 />
               </Box>
             ) : null}
-            <Stack spacing={1.5}>
-              {technicians.map((row, index) => (
-                <Grid container spacing={1.5} key={index} sx={{ alignItems: 'flex-start' }}>
-                  <Grid size={{ xs: 12, sm: 4 }}>
-                    <TextField
-                      label="Correo del técnico nuevo"
-                      type="email"
-                      required
-                      value={row.email}
-                      onChange={(event) => updateTechnician(index, 'email', event.target.value)}
-                      helperText="Con este correo inicia sesión."
-                    />
-                  </Grid>
-                  <Grid size={{ xs: 12, sm: 4 }}>
-                    <TextField
-                      label="Nombre completo"
-                      required
-                      value={row.full_name}
-                      onChange={(event) => updateTechnician(index, 'full_name', event.target.value)}
-                    />
-                  </Grid>
-                  <Grid size={{ xs: 10, sm: 3 }}>
-                    <TextField
-                      label="Teléfono (opcional)"
-                      value={row.phone}
-                      onChange={(event) => updateTechnician(index, 'phone', event.target.value)}
-                    />
-                  </Grid>
-                  <Grid size={{ xs: 2, sm: 1 }} sx={{ display: 'flex', justifyContent: 'center' }}>
-                    <IconButton
-                      aria-label={`Quitar al técnico ${index + 1}`}
-                      onClick={() => setTechnicians((rows) => rows.filter((_, i) => i !== index))}
-                      sx={{ mt: 1 }}
+            <Stack spacing={2}>
+              {technicians.map((row, index) => {
+                const rowProblems = shown.technicians[index] ?? {};
+                return (
+                  <Grid container spacing={1.5} key={index} sx={{ alignItems: 'flex-start' }}>
+                    <Grid size={{ xs: 12, sm: 4 }}>
+                      <TextField
+                        label="Correo del técnico nuevo"
+                        type="email"
+                        required
+                        autoComplete="off"
+                        autoFocus={Boolean(company) && index === 0}
+                        value={row.email}
+                        onChange={(event) => updateTechnician(index, 'email', event.target.value)}
+                        error={Boolean(rowProblems.email)}
+                        helperText={rowProblems.email ?? 'Con este correo entra a la app.'}
+                      />
+                    </Grid>
+                    <Grid size={{ xs: 12, sm: 4 }}>
+                      <TextField
+                        label="Nombre completo"
+                        required
+                        value={row.full_name}
+                        onChange={(event) =>
+                          updateTechnician(index, 'full_name', event.target.value)
+                        }
+                        error={Boolean(rowProblems.full_name)}
+                        helperText={rowProblems.full_name ?? ' '}
+                      />
+                    </Grid>
+                    <Grid size={{ xs: 10, sm: 3 }}>
+                      <TextField
+                        label="Teléfono (opcional)"
+                        type="tel"
+                        value={row.phone}
+                        onChange={(event) => updateTechnician(index, 'phone', event.target.value)}
+                        error={Boolean(rowProblems.phone)}
+                        helperText={rowProblems.phone ?? ' '}
+                      />
+                    </Grid>
+                    <Grid
+                      size={{ xs: 2, sm: 1 }}
+                      sx={{ display: 'flex', justifyContent: 'center' }}
                     >
-                      <Close />
-                    </IconButton>
+                      <IconButton
+                        aria-label={`Quitar al técnico nuevo ${index + 1}`}
+                        onClick={() => setTechnicians((rows) => rows.filter((_, i) => i !== index))}
+                        sx={{ mt: 0.5 }}
+                      >
+                        <Close />
+                      </IconButton>
+                    </Grid>
                   </Grid>
-                </Grid>
-              ))}
+                );
+              })}
             </Stack>
             <Button
               startIcon={<Add />}
               onClick={() => setTechnicians((rows) => [...rows, emptyTechnician])}
-              sx={{ mt: 1 }}
+              sx={{ mt: technicians.length > 0 ? 1 : 0 }}
             >
-              Agregar técnico nuevo
+              {technicians.length > 0 ? 'Agregar otro técnico' : 'Agregar técnico nuevo'}
             </Button>
+            {shown.noTechnicians ? (
+              <Typography role="alert" color="error" variant="body2" sx={{ mt: 1 }}>
+                {shown.noTechnicians}
+              </Typography>
+            ) : null}
           </Box>
 
-          <Box component="section" aria-label="Pago">
-            <Typography component="h3" sx={{ fontWeight: 700, mb: 1.5 }}>
-              Pago
-            </Typography>
+          <Box component="section" aria-labelledby={`${titleId}-payment`}>
+            <SectionTitle id={`${titleId}-payment`}>Pago</SectionTitle>
             <Grid container spacing={2}>
               <Grid size={{ xs: 12, sm: 4 }}>
                 <TextField
@@ -464,7 +539,10 @@ function PaymentForm({
                   type="number"
                   value={amount}
                   onChange={(event) => setTypedAmount(event.target.value)}
-                  helperText={current?.price ? 'Precio de esta empresa.' : 'Precio base.'}
+                  error={Boolean(shown.amount)}
+                  helperText={
+                    shown.amount ?? (current?.price ? 'Precio de esta empresa.' : 'Precio base.')
+                  }
                   slotProps={{
                     input: { startAdornment: <InputAdornment position="start">$</InputAdornment> },
                   }}
@@ -477,12 +555,14 @@ function PaymentForm({
                   type="date"
                   value={paidOn}
                   onChange={(event) => setPaidOn(event.target.value)}
+                  error={Boolean(shown.paidOn)}
+                  helperText={shown.paidOn ?? ' '}
                   slotProps={{ inputLabel: { shrink: true }, htmlInput: { max: mexicoToday() } }}
                 />
               </Grid>
               <Grid size={{ xs: 12, sm: 4 }}>
                 <TextField
-                  label="Clave de rastreo"
+                  label="Clave de rastreo (opcional)"
                   value={trackingKey}
                   onChange={(event) => setTrackingKey(event.target.value)}
                   helperText="Evita registrar el mismo pago dos veces."
@@ -493,15 +573,9 @@ function PaymentForm({
         </Stack>
 
         {year ? (
-          <Alert severity="info" sx={{ mt: 2.5 }}>
+          <Alert severity="success" icon={false} sx={{ mt: 3 }}>
             {isNew ? 'Se creará la empresa con sus técnicos. ' : ''}
-            La empresa quedará vigente del {formatDay(year.from)} al{' '}
-            <strong>{formatDay(year.until)}</strong>.
-          </Alert>
-        ) : null}
-        {error ? (
-          <Alert severity="error" sx={{ mt: 2 }}>
-            {error}
+            Quedará vigente del {formatDay(year.from)} al <strong>{formatDay(year.until)}</strong>.
           </Alert>
         ) : null}
       </DialogContent>
@@ -509,10 +583,18 @@ function PaymentForm({
         <Button onClick={onClose} disabled={pending}>
           Cancelar
         </Button>
-        <Button type="submit" variant="contained" disabled={pending}>
-          {pending ? 'Registrando…' : 'Registrar pago'}
+        <Button type="submit" variant="contained" loading={pending}>
+          Registrar pago
         </Button>
       </DialogActions>
     </Box>
+  );
+}
+
+function SectionTitle({ id, children }: { id: string; children: string }) {
+  return (
+    <Typography id={id} component="h3" variant="subtitle1" sx={{ fontWeight: 700, mb: 1.5 }}>
+      {children}
+    </Typography>
   );
 }

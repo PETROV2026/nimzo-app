@@ -1,4 +1,3 @@
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
@@ -42,22 +41,28 @@ export function AddTechnicianDialog({
   const { open: notify } = useNotification();
   const { addTechnician, pending } = useSubscriptionActions();
   const [values, setValues] = useState<NewTechnician>({ email: '', full_name: '', phone: '' });
-  const [error, setError] = useState<string | null>(null);
+  const [submitted, setSubmitted] = useState(false);
+
+  const email = values.email.trim().toLowerCase();
+  const phone = values.phone.replace(/[\s-]/g, '');
+  const problems = {
+    email: emailPattern.test(email) ? null : 'Ingresa un correo válido.',
+    full_name: values.full_name.trim() ? null : 'Ingresa su nombre completo.',
+    phone: phone && !/^\d{10}$/.test(phone) ? 'Debe tener 10 dígitos.' : null,
+  };
+  const shown = submitted ? problems : { email: null, full_name: null, phone: null };
 
   const field = (name: keyof NewTechnician) => ({
     value: values[name],
     onChange: (event: { target: { value: string } }) =>
       setValues((current) => ({ ...current, [name]: event.target.value })),
+    error: Boolean(shown[name]),
   });
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const email = values.email.trim().toLowerCase();
-    const phone = values.phone.replace(/[\s-]/g, '');
-    if (!emailPattern.test(email)) return setError('Ingresa un correo válido.');
-    if (!values.full_name.trim()) return setError('Ingresa el nombre completo.');
-    if (phone && !/^\d{10}$/.test(phone)) return setError('El teléfono debe tener 10 dígitos.');
-    setError(null);
+    setSubmitted(true);
+    if (Object.values(problems).some(Boolean)) return;
     try {
       const result = await addTechnician(companyId, {
         email,
@@ -97,22 +102,28 @@ export function AddTechnicianDialog({
                 type="email"
                 required
                 autoFocus
+                autoComplete="off"
                 {...field('email')}
-                helperText="Con este correo inicia sesión en la app."
+                helperText={shown.email ?? 'Con este correo entra a la app.'}
               />
             </Grid>
             <Grid size={{ xs: 12, sm: 7 }}>
-              <TextField label="Nombre completo" required {...field('full_name')} />
+              <TextField
+                label="Nombre completo"
+                required
+                {...field('full_name')}
+                helperText={shown.full_name ?? ' '}
+              />
             </Grid>
             <Grid size={{ xs: 12, sm: 5 }}>
-              <TextField label="Teléfono" {...field('phone')} helperText="10 dígitos (opcional)" />
+              <TextField
+                label="Teléfono (opcional)"
+                type="tel"
+                {...field('phone')}
+                helperText={shown.phone ?? '10 dígitos'}
+              />
             </Grid>
           </Grid>
-          {error ? (
-            <Alert severity="error" sx={{ mt: 2 }}>
-              {error}
-            </Alert>
-          ) : null}
         </DialogContent>
         <DialogActions>
           <Button onClick={onClose} disabled={pending}>
