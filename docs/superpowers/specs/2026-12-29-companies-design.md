@@ -181,7 +181,7 @@ Migrations are checked with `pnpm db:dry` and applied only by the software lead 
 - **Shared reports (#227).**
   - `check_report()` always sets `reports.company_id` from the sender's profile, ignoring any value the device sends.
   - The backfill is a plain update, because `keep_report()` did not cover the new columns until the same migration redefined it. Existing reports get the sender's current name.
-  - The report-files read policy covers the folders of every technician of the company, active or not, through `private.is_company_technician()`.
+  - The report-files read policy follows the company of each report (`private.can_read_report_file()`), so a technician who moves to another company leaves the files of their old reports with the old company. While a report has not arrived yet, only its sender reads its folder.
   - Technicians still read only their own profile. `check_report()` also sets `reports.technician_name`, the sender's name when the report arrived, so colleagues see who sent it, offline too, without reading other profiles. It never changes, like the rest of the report. Showing it in the app is part of #232.
 
 ## Left open
