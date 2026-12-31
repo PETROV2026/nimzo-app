@@ -172,6 +172,12 @@ Migrations are checked with `pnpm db:dry` and applied only by the software lead 
 ## Decided after the design
 
 - **Roles never change (#226).** Turning a technician into an admin and back would leave them in a new, empty company, without their clients, reports or paid time. The database rejects any change of `profiles.role`, `admin-users` refuses it and the panel shows the role read-only. Someone who needs the other role gets a separate account.
+- **Billing per company (#229).**
+  - `subscription_payments.technician_id` stays, optional, for the payments registered before companies; new payments leave it empty.
+  - Payments are readable only by admins, because their amounts reveal the company price. Technicians still read their company's `subscriptions` row (dates only).
+  - The daily job records the technicians it deactivated in `subscriptions.deactivated_technicians`. The next payment reactivates exactly those. A technician an admin deactivated by hand is reactivated only if the admin ticks them in Registrar pago.
+  - Registrar pago refuses an email of a technician of another company, because moving technicians is #230.
+  - Adding a technician mid-year goes through the `subscriptions` function (`add_technician`). It needs a company with a current subscription (or in its grace period), and the new account gets the "Crea tu contraseña" email with the company's date.
 
 ## Left open
 
