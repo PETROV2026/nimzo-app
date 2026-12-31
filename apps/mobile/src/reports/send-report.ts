@@ -1,4 +1,4 @@
-import { describeDatabaseError } from '@nimzo/shared';
+import { describeDatabaseError, type TablesInsert } from '@nimzo/shared';
 import { File } from 'expo-file-system';
 import { syncClients, targetSyncState } from '@/clients/clients-sync';
 import { uploadReportFile, uploadReportSignatures } from '@/forms/signature-files';
@@ -42,7 +42,12 @@ function uploadPhotos(report: LocalReport) {
 
 async function insertReport(row: ReportInsert) {
   const { data, error } = await withTimeout((signal) =>
-    supabase.from('reports').insert(row).select('folio').abortSignal(signal).single(),
+    supabase
+      .from('reports')
+      .insert(row as TablesInsert<'reports'>)
+      .select('folio')
+      .abortSignal(signal)
+      .single(),
   );
   if (!error) return data.folio;
   if (sendOutcome(error) !== 'sent') throw error;
