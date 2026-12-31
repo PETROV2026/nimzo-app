@@ -28,6 +28,7 @@ export const userCreateSchema = z.object({
     .pipe(z.email('Ingresa un correo válido')),
   role: roleField,
   password: passwordField,
+  company_id: z.uuid({ error: 'Elige la empresa' }).nullable(),
 });
 
 export type UserCreateInput = z.input<typeof userCreateSchema>;
@@ -55,7 +56,10 @@ export const profileDetailsSchema = z.object({
 export type ProfileDetailsInput = z.input<typeof profileDetailsSchema>;
 export type ProfileDetailsValues = z.output<typeof profileDetailsSchema>;
 
-export const userEditSchema = userUpdateSchema.extend(profileDetailsSchema.shape);
+export const userEditSchema = userUpdateSchema.extend({
+  ...profileDetailsSchema.shape,
+  company_id: z.uuid({ error: 'Elige la empresa' }).nullable(),
+});
 
 export type UserEditInput = z.input<typeof userEditSchema>;
 export type UserEditValues = z.output<typeof userEditSchema>;

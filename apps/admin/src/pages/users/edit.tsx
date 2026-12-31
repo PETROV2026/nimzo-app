@@ -23,12 +23,13 @@ import {
   type UserEditValues,
   type Tables,
 } from '@nimzo/shared';
-import { useGetIdentity, useOne, useUpdate } from '@refinedev/core';
+import { useGetIdentity, useInvalidate, useOne, useUpdate } from '@refinedev/core';
 import { useEffect, useId, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { Link as RouterLink, useParams } from 'react-router';
 
 import { Breadcrumbs } from '@/components/breadcrumbs';
+import { CompanyField } from '@/components/company-field';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { LogoBox } from '@/components/logo-box';
 import { SubscriptionBox } from '@/components/subscription/subscription-box';
@@ -149,6 +150,7 @@ export function UserEdit() {
   const { mutateAsync: updateProfile, mutation: profileMutation } = useUpdate<Profile>();
   const [confirmActive, setConfirmActive] = useState(false);
   const [resetting, setResetting] = useState(false);
+  const invalidate = useInvalidate();
   const isSelf = identity?.id === id;
 
   const { control, handleSubmit, reset, formState } = useForm<
@@ -157,7 +159,14 @@ export function UserEdit() {
     UserEditValues
   >({
     resolver: zodResolver(userEditSchema),
-    defaultValues: { full_name: '', role: 'technician', phone: '', state: null, city: '' },
+    defaultValues: {
+      full_name: '',
+      role: 'technician',
+      phone: '',
+      state: null,
+      city: '',
+      company_id: null,
+    },
   });
 
   useEffect(() => {
@@ -168,6 +177,7 @@ export function UserEdit() {
         phone: user.phone ?? '',
         state: (user.state as UserEditInput['state']) ?? null,
         city: user.city ?? '',
+        company_id: user.company_id,
       });
     }
   }, [user, reset]);
@@ -176,14 +186,29 @@ export function UserEdit() {
     if (!user) return;
     const { dirtyFields } = formState;
     const accountChanged = !!dirtyFields.full_name;
+    const companyChanged = !!dirtyFields.company_id;
     const detailsChanged = !!(dirtyFields.phone || dirtyFields.state || dirtyFields.city);
     const notification = { message: 'Usuario guardado', description: values.full_name };
     try {
       if (accountChanged) {
         await run(
           { action: 'update', user_id: user.id, full_name: values.full_name, role: user.role },
-          detailsChanged ? undefined : notification,
+          detailsChanged || companyChanged ? undefined : notification,
         );
+      }
+      if (companyChanged) {
+        await updateProfile({
+          resource: 'profiles',
+          id: user.id,
+          values: { company_id: values.company_id },
+          successNotification: detailsChanged ? false : { type: 'success', ...notification },
+          errorNotification: (error) => ({
+            type: 'error',
+            message: 'No se pudo cambiar la empresa',
+            description: error?.message,
+          }),
+        });
+        await invalidate({ resource: 'companies', invalidates: ['list'] });
       }
       if (detailsChanged) {
         await updateProfile({
@@ -296,6 +321,25 @@ export function UserEdit() {
                   <ContactFields control={control} />
                 )}
               </Postbox>
+
+              {user?.role === 'technician' && (
+                <Postbox title="Empresa">
+                  <Controller
+                    control={control}
+                    name="company_id"
+                    render={({ field, fieldState }) => (
+                      <CompanyField
+                        value={field.value || undefined}
+                        onChange={(companyId) => field.onChange(companyId ?? '')}
+                        onBlur={field.onBlur}
+                        inputRef={field.ref}
+                        error={fieldState.error?.message}
+                        helperText="Si la cambias, dejará de ver los clientes de la empresa anterior."
+                      />
+                    )}
+                  />
+                </Postbox>
+              )}
 
               {user?.role === 'technician' && (
                 <SignatureBox
