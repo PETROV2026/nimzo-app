@@ -10,7 +10,7 @@ type ClientFilterProps = {
   value: string | undefined;
   onChange: (id: string | undefined) => void;
   technicianId: string | undefined;
-  companyId?: string;
+  companyId?: string | undefined;
 };
 
 export function ClientFilter({ value, onChange, technicianId, companyId }: ClientFilterProps) {

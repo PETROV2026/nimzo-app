@@ -45,7 +45,8 @@ const filterKeys = [
   'from',
   'to',
 ] as const;
-const ownerClears = ['client', 'package'] as const;
+const companyClears = ['technician', 'client', 'package'] as const;
+const technicianClears = ['client', 'package'] as const;
 const clientClears = ['package'] as const;
 const dateLimits = { min: MIN_DATE, max: '9999-12-31' };
 
@@ -62,8 +63,8 @@ type PackageFilter = { frequency: ServiceFrequency; branch: { name: string } | n
 export function ReportList() {
   const gridProps = useCatalogGridProps();
   const navigate = useNavigate();
-  const [companyId, setCompanyId] = useIdParam('company', ownerClears);
-  const [technicianId, setTechnicianId] = useIdParam('technician', ownerClears);
+  const [companyId, setCompanyId] = useIdParam('company', companyClears);
+  const [technicianId, setTechnicianId] = useIdParam('technician', technicianClears);
   const [clientId, setClientId] = useIdParam('client', clientClears);
   const [packageId, setPackageId] = useIdParam('package');
   const [formId, setFormId] = useTextParam('form');
@@ -242,7 +243,12 @@ export function ReportList() {
             sx={{ width: { xs: '100%', sm: 130 } }}
           />
           <CompanyFilter value={companyId} onChange={setCompanyId} />
-          <TechnicianFilter value={technicianId} onChange={setTechnicianId} />
+          <TechnicianFilter
+            key={companyId ?? ''}
+            value={technicianId}
+            onChange={setTechnicianId}
+            companyId={companyId}
+          />
           <ClientFilter
             key={`${companyId ?? ''}:${technicianId ?? ''}`}
             value={clientId}
