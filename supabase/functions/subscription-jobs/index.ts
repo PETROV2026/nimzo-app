@@ -14,32 +14,54 @@ function fail(error: { message: string } | null) {
   if (error) throw new Error(error.message);
 }
 
+type PriceRow = { price: number | string };
+
 type Row = {
-  technician_id: string;
+  company_id: string;
   paid_until: string;
   notice: 'due_30' | 'due_7' | 'expired' | 'deactivated' | null;
   deactivated_at: string | null;
-  profile: { email: string | null; full_name: string; is_active: boolean } | null;
+  deactivated_technicians: string[] | null;
+  company: {
+    name: string;
+    contact_email: string | null;
+    price: PriceRow | PriceRow[] | null;
+    technicians: { id: string; email: string | null; full_name: string; is_active: boolean; role: string }[];
+  } | null;
 };
+
+function priceOf(price: PriceRow | PriceRow[] | null) {
+  const row = Array.isArray(price) ? price[0] : price;
+  return row ? Number(row.price) : null;
+}
 
 const backend: JobsBackend = {
   async listSubscriptions() {
     const { data, error } = await admin
       .from('subscriptions')
       .select(
-        'technician_id, paid_until, notice, deactivated_at, profile:profiles!subscriptions_technician_id_fkey(email, full_name, is_active)',
+        'company_id, paid_until, notice, deactivated_at, deactivated_technicians, company:companies(name, contact_email, price:company_prices(price), technicians:profiles(id, email, full_name, is_active, role))',
       );
     fail(error);
     return ((data ?? []) as unknown as Row[])
-      .filter((row) => row.profile?.email)
+      .filter((row) => row.company)
       .map((row) => ({
-        technician_id: row.technician_id,
+        company_id: row.company_id,
+        company_name: row.company!.name,
+        contact_email: row.company!.contact_email,
+        price: priceOf(row.company!.price),
         paid_until: row.paid_until,
         notice: row.notice,
         deactivated_at: row.deactivated_at,
-        email: row.profile!.email!,
-        full_name: row.profile!.full_name,
-        is_active: row.profile!.is_active,
+        deactivated_technicians: row.deactivated_technicians ?? [],
+        technicians: row.company!.technicians
+          .filter((technician) => technician.role === 'technician' && technician.email)
+          .map((technician) => ({
+            id: technician.id,
+            email: technician.email!,
+            full_name: technician.full_name,
+            is_active: technician.is_active,
+          })),
       }));
   },
 
@@ -52,20 +74,34 @@ const backend: JobsBackend = {
     return data ? { ...data, price: Number(data.price) } : null;
   },
 
-  async saveNotice(technicianId, notice) {
-    const { error } = await admin.from('subscriptions').update({ notice }).eq('technician_id', technicianId);
+  async saveNotice(companyId, notice) {
+    const { error } = await admin.from('subscriptions').update({ notice }).eq('company_id', companyId);
     fail(error);
   },
 
-  async markDeactivated(technicianId) {
-    const { error: authError } = await admin.auth.admin.updateUserById(technicianId, { ban_duration: BANNED_FOR });
-    fail(authError);
-    const { error: profileError } = await admin.from('profiles').update({ is_active: false }).eq('id', technicianId);
-    fail(profileError);
+  async markDeactivated(companyId, technicianIds) {
+    const { data, error: readError } = await admin
+      .from('subscriptions')
+      .select('deactivated_technicians')
+      .eq('company_id', companyId)
+      .single();
+    fail(readError);
+    const remembered = [...new Set([...(data?.deactivated_technicians ?? []), ...technicianIds])];
+    const { error: listError } = await admin
+      .from('subscriptions')
+      .update({ deactivated_technicians: remembered })
+      .eq('company_id', companyId);
+    fail(listError);
+    for (const technicianId of technicianIds) {
+      const { error: authError } = await admin.auth.admin.updateUserById(technicianId, { ban_duration: BANNED_FOR });
+      fail(authError);
+      const { error: profileError } = await admin.from('profiles').update({ is_active: false }).eq('id', technicianId);
+      fail(profileError);
+    }
     const { error } = await admin
       .from('subscriptions')
       .update({ deactivated_at: new Date().toISOString() })
-      .eq('technician_id', technicianId);
+      .eq('company_id', companyId);
     fail(error);
   },
 

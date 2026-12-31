@@ -1,14 +1,23 @@
 import { isFakeDomain, noticeEmail, type NoticeKind } from '../_shared/account-email.ts';
 import { subscriptionStage } from '../_shared/subscription-dates.ts';
 
-export type JobSubscription = {
-  technician_id: string;
-  paid_until: string;
-  notice: NoticeKind | null;
-  deactivated_at: string | null;
+export type JobTechnician = {
+  id: string;
   email: string;
   full_name: string;
   is_active: boolean;
+};
+
+export type JobSubscription = {
+  company_id: string;
+  company_name: string;
+  contact_email: string | null;
+  price: number | null;
+  paid_until: string;
+  notice: NoticeKind | null;
+  deactivated_at: string | null;
+  deactivated_technicians: string[];
+  technicians: JobTechnician[];
 };
 
 export type Billing = {
@@ -31,8 +40,8 @@ export type JobEmail = {
 export type JobsBackend = {
   listSubscriptions(): Promise<JobSubscription[]>;
   getBilling(): Promise<Billing | null>;
-  saveNotice(technicianId: string, notice: NoticeKind): Promise<void>;
-  markDeactivated(technicianId: string): Promise<void>;
+  saveNotice(companyId: string, notice: NoticeKind): Promise<void>;
+  markDeactivated(companyId: string, technicianIds: string[]): Promise<void>;
   sendEmail(email: JobEmail): Promise<void>;
   today(): string;
 };
@@ -56,6 +65,14 @@ function configured(billing: Billing | null): billing is Billing {
   return Boolean(billing && billing.bank && billing.beneficiary && billing.clabe && billing.whatsapp);
 }
 
+function recipientsOf(subscription: JobSubscription, technicians: JobTechnician[]) {
+  const recipients = new Map<string, string>();
+  for (const technician of technicians) recipients.set(technician.email.toLowerCase(), technician.full_name);
+  const contact = subscription.contact_email?.trim().toLowerCase();
+  if (contact && !recipients.has(contact)) recipients.set(contact, subscription.company_name);
+  return [...recipients].filter(([email]) => !isFakeDomain(email));
+}
+
 export function createHandler(backend: JobsBackend, settings: JobsSettings) {
   const panelUrl = settings.panelUrl.replace(/\/+$/, '');
 
@@ -75,25 +92,39 @@ export function createHandler(backend: JobsBackend, settings: JobsSettings) {
 
     for (const subscription of await backend.listSubscriptions()) {
       result.processed += 1;
-      if (!subscription.is_active && !subscription.deactivated_at) continue;
+      const active = subscription.technicians.filter((technician) => technician.is_active);
+      if (active.length === 0 && !subscription.deactivated_at) continue;
       const stage = subscriptionStage(subscription.paid_until, today);
       if (stage === 'current') continue;
       const alreadySent = subscription.notice ? noticeOrder.indexOf(subscription.notice) : -1;
       if (noticeOrder.indexOf(stage) <= alreadySent) continue;
 
       try {
-        if (stage === 'deactivated' && !subscription.deactivated_at) {
-          await backend.markDeactivated(subscription.technician_id);
-          result.deactivated += 1;
+        let told = active;
+        if (stage === 'deactivated') {
+          if (!subscription.deactivated_at) {
+            await backend.markDeactivated(
+              subscription.company_id,
+              active.map((technician) => technician.id),
+            );
+            result.deactivated += active.length;
+          }
+          const deactivated = new Set([
+            ...subscription.deactivated_technicians,
+            ...active.map((technician) => technician.id),
+          ]);
+          told = subscription.technicians.filter((technician) => deactivated.has(technician.id));
         }
-        if (!isFakeDomain(subscription.email)) {
-          const message = `Hola, envío mi comprobante de pago de la suscripción a Nimzo. Correo: ${subscription.email}`;
+
+        for (const [email, fullName] of recipientsOf(subscription, told)) {
+          const message = `Hola, envío el comprobante de pago de la suscripción a Nimzo de ${subscription.company_name}. Correo: ${email}`;
           const content = noticeEmail({
             kind: stage,
-            fullName: subscription.full_name,
+            fullName,
+            companyName: subscription.company_name,
             paidUntil: subscription.paid_until,
             billing: {
-              price: billing.price,
+              price: subscription.price ?? billing.price,
               bank: billing.bank,
               beneficiary: billing.beneficiary,
               clabe: billing.clabe,
@@ -103,19 +134,19 @@ export function createHandler(backend: JobsBackend, settings: JobsSettings) {
           });
           await backend.sendEmail({
             from: settings.fromAddress,
-            to: subscription.email,
+            to: email,
             ...content,
-            idempotencyKey: `notice/${subscription.technician_id}/${subscription.paid_until}/${stage}`,
+            idempotencyKey: `notice/${subscription.company_id}/${subscription.paid_until}/${stage}/${email}`,
           });
         }
-        await backend.saveNotice(subscription.technician_id, stage);
+        await backend.saveNotice(subscription.company_id, stage);
         result.notices += 1;
       } catch (error) {
         result.failed += 1;
         console.warn(
           JSON.stringify({
             message: 'Subscription notice failed',
-            technician: subscription.technician_id,
+            company: subscription.company_id,
             stage,
             error: error instanceof Error ? error.message : String(error),
           }),

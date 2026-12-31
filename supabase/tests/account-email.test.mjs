@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
+  companyPaymentEmail,
   isFakeDomain,
   noticeEmail,
   paymentEmail,
@@ -48,26 +49,40 @@ test('the payment email gives the new date and the download page', () => {
   assert.ok(email.text.includes('https://panel.example.test/descargar'));
 });
 
-test('every notice repeats how to pay', () => {
+test('every notice repeats how to pay, with the company as the transfer concept', () => {
   for (const kind of ['due_30', 'due_7', 'expired', 'deactivated']) {
-    const email = noticeEmail({ kind, fullName: 'Ana', paidUntil: '2027-12-20', billing });
+    const email = noticeEmail({ kind, fullName: 'Ana', companyName: 'Extintores Norte', paidUntil: '2027-12-20', billing });
     assert.ok(email.text.includes('$3,500.00'), kind);
     assert.ok(email.text.includes('Banco Ficticio'), kind);
     assert.ok(email.text.includes('Empresa de Prueba'), kind);
     assert.ok(email.text.includes('032180000118359719'), kind);
+    assert.ok(email.text.includes('Concepto: Nimzo Extintores Norte'), kind);
     assert.ok(email.text.includes('https://wa.me/523312345678?text=Hola'), kind);
     assert.ok(email.html.includes('href="https://wa.me/523312345678?text=Hola"'), kind);
   }
 });
 
-test('each notice says what happens next', () => {
-  const notice = (kind) => noticeEmail({ kind, fullName: 'Ana', paidUntil: '2027-12-20', billing });
-  assert.equal(notice('due_30').subject, 'Tu suscripción a Nimzo vence el 20 de diciembre de 2027');
-  assert.equal(notice('due_7').subject, 'Tu suscripción a Nimzo vence el 20 de diciembre de 2027');
-  assert.equal(notice('expired').subject, 'Tu suscripción a Nimzo venció');
-  assert.ok(notice('expired').text.includes('seguirá activa hasta el 27 de diciembre de 2027'));
-  assert.equal(notice('deactivated').subject, 'Tu cuenta de Nimzo se desactivó');
-  assert.ok(notice('deactivated').text.includes('Tus clientes, reportes y datos se conservan'));
+test('each notice names the company and says what happens next', () => {
+  const notice = (kind) =>
+    noticeEmail({ kind, fullName: 'Ana', companyName: 'Extintores Norte', paidUntil: '2027-12-20', billing });
+  assert.equal(notice('due_30').subject, 'La suscripción a Nimzo de Extintores Norte vence el 20 de diciembre de 2027');
+  assert.equal(notice('due_7').subject, 'La suscripción a Nimzo de Extintores Norte vence el 20 de diciembre de 2027');
+  assert.equal(notice('expired').subject, 'La suscripción a Nimzo de Extintores Norte venció');
+  assert.ok(notice('expired').text.includes('seguirán activas hasta el 27 de diciembre de 2027'));
+  assert.equal(notice('deactivated').subject, 'Las cuentas de Nimzo de Extintores Norte se desactivaron');
+  assert.ok(notice('deactivated').text.includes('Los clientes, reportes y datos se conservan'));
+});
+
+test('the company contact gets the date and how many technicians are covered', () => {
+  const email = companyPaymentEmail({
+    companyName: 'Extintores Norte',
+    paidUntil: '2027-12-20',
+    activeTechnicians: 1,
+    downloadUrl: 'https://panel.example.test/descargar',
+  });
+  assert.equal(email.subject, 'Registramos el pago de Nimzo de Extintores Norte');
+  assert.ok(email.text.startsWith('Hola, Extintores Norte:'));
+  assert.ok(email.text.includes('vigente hasta el 20 de diciembre de 2027 para su técnico activo'));
 });
 
 test('html escapes names', () => {
